@@ -495,6 +495,16 @@ function hostnameOf(value: string, isUrl: boolean): string | null {
   }
 }
 
+/** The port of "host[:port]" or an origin URL, with http's 80 / https's 443 filled in; null when it doesn't parse. */
+function portOf(value: string, isUrl: boolean): string | null {
+  try {
+    const u = new URL(isUrl ? value : `http://${value}`);
+    return u.port || (u.protocol === "https:" ? "443" : "80");
+  } catch {
+    return null;
+  }
+}
+
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -639,8 +649,10 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       }
       const origin = c.req.header("origin");
       if (origin !== undefined) {
+        // A page on this computer, and on this desk's own port: another local dev server's page (another port) is
+        // another origin and gets no say here, even though its hostname is local too.
         const from = hostnameOf(origin, true);
-        if (!from || !LOCAL_HOSTS.has(from)) {
+        if (!from || !LOCAL_HOSTS.has(from) || portOf(origin, true) !== portOf(host, false)) {
           return c.json({ error: "forbidden_origin", message: `Rushes doesn't accept changes from pages on "${origin}"` }, 403);
         }
       }

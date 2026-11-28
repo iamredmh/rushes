@@ -72,7 +72,15 @@ describe("local-only guard", () => {
     const evil = await app.request("/api/notes", { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: note });
     expect(evil.status).toBe(403);
     expect(await evil.json()).toMatchObject({ error: "forbidden_origin" });
-    const local = await app.request("/api/notes", { method: "POST", headers: { "content-type": "application/json; charset=utf-8", origin: "http://localhost:4317" }, body: note });
+    // Another local dev server's page (same hostname, another port) is another origin: refused.
+    const otherPort = await app.request("/api/notes", { method: "POST", headers: { host: "localhost:4317", "content-type": "application/json", origin: "http://localhost:3000" }, body: note });
+    expect(otherPort.status).toBe(403);
+    expect(await otherPort.json()).toMatchObject({ error: "forbidden_origin" });
+    const noPort = await app.request("/api/notes", { method: "POST", headers: { host: "localhost:4317", "content-type": "application/json", origin: "http://localhost" }, body: note });
+    expect(noPort.status).toBe(403);
+    expect((await store.read("notes")).notes).toHaveLength(0);
+    // The desk's own page, on its own port (either local name), is accepted.
+    const local = await app.request("/api/notes", { method: "POST", headers: { host: "localhost:4317", "content-type": "application/json; charset=utf-8", origin: "http://localhost:4317" }, body: note });
     expect(local.status).toBe(201);
     expect((await store.read("notes")).notes).toHaveLength(1);
   });
