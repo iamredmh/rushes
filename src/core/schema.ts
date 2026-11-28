@@ -344,6 +344,13 @@ function withThread(raw: unknown): unknown {
   return { ...o, replies: [{ by: "agent", text: o.reply, at: o.createdAt }] };
 }
 
+// §39: someone who isn't the user, who left the note on a share link (Rushes Cloud). Only their name and how it came.
+export const GUEST_NAME_MAX = 40;
+export const GuestSchema = fileObject({
+  name: z.string().trim().min(1).max(GUEST_NAME_MAX),
+  via: z.literal("share"),
+});
+
 export const NoteSchema = z.preprocess(withThread, z
   .object({
     id,
@@ -383,6 +390,8 @@ export const NoteSchema = z.preprocess(withThread, z
     batch: z.string().nullable().default(null),
     createdAt: z.string(),
     by: z.enum(["user", "agent"]).default("user"),
+    // §39: set when a guest left the note on a share link; null for the user's own notes and every older note.
+    guest: GuestSchema.nullable().default(null),
   })
   .superRefine((n, ctx) => {
     if (n.scope === "point" && n.t === null) ctx.addIssue({ code: "custom", path: ["t"], message: "a point note needs t" });
@@ -417,6 +426,7 @@ export const NoteSchema = z.preprocess(withThread, z
     }
   }));
 export type Note = z.infer<typeof NoteSchema>;
+export type Guest = z.infer<typeof GuestSchema>;
 
 export const NotesFileSchema = fileObject({
   schema: z.literal(1),

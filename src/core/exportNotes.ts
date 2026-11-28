@@ -69,7 +69,7 @@ function noteLines(n: Note, base: OnContext & { scriptOf?: (video: string | null
   const marks = n.marks.length ? ` · ${n.marks.map(markLabel).join(" · ")}` : "";
   const shot = n.shot ? ` · shot ${pad(n.shot.n)}` : "";
   const status = n.status === "done" ? "done" : "to do";
-  const lines = [`- **${noteTime(n.t, n.tOut)}**${fmtPart}${on}${marks}${shot} · ${status} — ${continued(n.text, "  ")}`];
+  const lines = [`- **${noteTime(n.t, n.tOut)}**${fmtPart}${on}${marks}${shot} · ${status} — ${n.guest ? `${n.guest.name} (guest, from a share link): ` : ""}${continued(n.text, "  ")}`];
   if (n.reply) lines.push(`  - Reply: ${continued(n.reply, "    ")}`);
   if (n.grab) lines.push(`  - Screenshot: ${n.grab}`);
   return lines;

@@ -529,7 +529,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
           const fmtCol = tag ? `${stripControl(tag)}  ` : "";
           const shot = n.shot ? `shot ${String(n.shot.n).padStart(2, "0")} ` : "";
           const marks = (n.marks as Mark[] | undefined)?.length ? `${(n.marks as Mark[]).map(markLabel).join(" · ")}  ` : "";
-          io.out(`${n.id}  ${n.status === "done" ? "done" : "todo"}  ${n.stage.padEnd(7)} ${when(n).padEnd(17)} ${fmtCol}${on}${marks}${shot}${n.text}`);
+          io.out(`${n.id}  ${n.status === "done" ? "done" : "todo"}  ${n.stage.padEnd(7)} ${when(n).padEnd(17)} ${fmtCol}${on}${marks}${shot}${n.guest ? `${stripControl(n.guest.name)} (guest): ` : ""}${n.text}`);
         }
         if (!notes.length) io.out("No notes");
         return 0;

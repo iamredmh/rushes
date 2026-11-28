@@ -204,6 +204,8 @@ export function Notes({
                 return tag && <span class={`ftag${tag === "All" ? " all" : ""}`}>{tag}</span>;
               })()}
               {at.from && <span class="from">from {at.from}</span>}
+              {/* §39: a note a guest left on a share link names them. */}
+              {n.guest && <span class="guest" data-tip="Left on a share link">{n.guest.name} · guest</span>}
             </div>
             {marksLabel(n.marks) && <div class="nmarks">{marksLabel(n.marks)}</div>}
             {n.shot && n.stage !== "storyboard" && <div class="shotref">Shot {shotLabel(n.shot.n)} · {n.shot.name}</div>}

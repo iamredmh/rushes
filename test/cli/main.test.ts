@@ -1016,6 +1016,23 @@ describe("formats on the CLI (§21.4)", () => {
     await s.close();
   });
 
+  it("notes names a guest who left the note on a share link (§39)", async () => {
+    const { root, s } = await server(["renders/hero_1920x1080.mp4"]);
+    const a = io(root);
+    await main(["add", "version", "renders/hero_1920x1080.mp4", "--video", "Hero"], a.x);
+    const post = (body: object) => fetch(`${s.url}/api/notes`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    await post({ stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text: "More of the cliff.", guest: { name: "Sam", via: "share" } });
+    await post({ stage: "picture", video: "hero", version: "v1", scope: "point", t: 2, text: "My own note." });
+    const b = io(root);
+    expect(await main(["notes"], b.x)).toBe(0);
+    expect(b.out.find((l) => l.includes("More of the cliff"))).toMatch(/Sam \(guest\): More of the cliff\./);
+    expect(b.out.find((l) => l.includes("My own note"))).not.toMatch(/guest/);
+    const c = io(root);
+    expect(await main(["notes", "--json"], c.x)).toBe(0);
+    expect(JSON.parse(c.out.join("\n")).find((n: { text: string }) => n.text === "More of the cliff.").guest).toEqual({ name: "Sam", via: "share" });
+    await s.close();
+  });
+
   it("help lists add format", async () => {
     const a = io("/tmp");
     await main([], a.x);
