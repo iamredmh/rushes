@@ -5,7 +5,7 @@ import { api } from "../../api.js";
 import type { Video } from "../../types.js";
 import { Icon } from "../Icon.js";
 import { useDismiss } from "../useDismiss.js";
-import { untilLabel } from "./shareLabels.js";
+import { planLine, untilLabel, type SharePlan } from "./shareLabels.js";
 
 export interface Share {
   id: string;
@@ -35,6 +35,7 @@ async function copy(text: string): Promise<boolean> {
 export function ShareMenu({ video, toast }: ShareMenuProps) {
   const [available, setAvailable] = useState(false);
   const [shares, setShares] = useState<Share[]>([]);
+  const [plan, setPlan] = useState<SharePlan | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,9 +50,10 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
   const load = async () => {
     if (!video) return;
     try {
-      const r = await api.get<{ available: boolean; shares: Share[] }>(`/api/shares?video=${encodeURIComponent(video.id)}`);
+      const r = await api.get<{ available: boolean; shares: Share[]; plan?: SharePlan | null }>(`/api/shares?video=${encodeURIComponent(video.id)}`);
       setAvailable(r.available);
       setShares(r.shares);
+      setPlan(r.plan ?? null);
       setError(null);
     } catch (e) {
       // Sharing is set up but the cloud didn't answer: keep the button, say why inside.
@@ -101,6 +103,7 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
             <b dir="auto">Share {video.name}</b>
             <p>Anyone with the link can watch the cut and leave notes. Their notes come here.</p>
           </div>
+          {plan && <p class="sp-plan">{planLine(plan)}</p>}
           {newest ? (
             <button type="button" class="btn primary sp-make" disabled={busy} onClick={() => void create()}>
               <Icon name="copy" />

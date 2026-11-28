@@ -11,3 +11,25 @@ export function untilLabel(made: string | undefined, until: string | null, now =
   const end = until ? `until ${dayLabel(until, now)}` : "no end date";
   return made ? `Made ${dayLabel(made, now)}, ${end}` : end[0].toUpperCase() + end.slice(1);
 }
+
+/** What Rushes Cloud says about the plan in force (GET /api/shares → plan). */
+export interface SharePlan {
+  name: string;
+  trial: boolean;
+  trialEndsAt: string | null;
+  limits: { liveLinks: number | null; days: number; cutMinutes: number; storageBytes: number };
+  usage: { liveLinks: number; bytes: number };
+}
+
+/** "15 MB" under a gigabyte, "1.3 GB" under ten, "20 GB" above. */
+export const gb = (b: number) => (b < 1024 ** 3 ? `${Math.max(b > 0 ? 1 : 0, Math.round(b / 1024 ** 2))} MB` : `${(b / 1024 ** 3).toFixed(b < 10 * 1024 ** 3 ? 1 : 0)} GB`);
+
+/** "Pro trial, 12 days left · 1.2 of 20 GB used" or "Free · 1 live link, each lasts 7 days". */
+export function planLine(p: SharePlan, now = Date.now()): string {
+  if (p.trial && p.trialEndsAt) {
+    const days = Math.max(1, Math.ceil((Date.parse(p.trialEndsAt) - now) / 864e5));
+    return `${p.name} trial, ${days} day${days === 1 ? "" : "s"} left · ${gb(p.usage.bytes)} of ${gb(p.limits.storageBytes)} used`;
+  }
+  if (p.limits.liveLinks !== null) return `${p.name} · ${p.limits.liveLinks} live link${p.limits.liveLinks === 1 ? "" : "s"}, each lasts ${p.limits.days} days`;
+  return `${p.name} · ${gb(p.usage.bytes)} of ${gb(p.limits.storageBytes)} used`;
+}
