@@ -1944,7 +1944,7 @@ for (const width of [1440, 900]) {
 
 // §32: Send to AI is set up once per Mac. The second project here is a new folder on a new server with the same
 // XDG_CONFIG_HOME, as a second project on the same Mac is.
-test("set up on one project, a new project's Send goes straight to the agent with no sheet (§32)", async ({ page, startWithAgent }) => {
+test("set up on one project, a new project starts off with no sheet; turned on, Send goes straight to the agent (§32)", async ({ page, startWithAgent }) => {
   const rushes = await startWithAgent({ turns: [[{ stop: "end_turn" }], [{ stop: "end_turn" }]] });
   await withNote(rushes, false);
   await page.goto(rushes.url);
@@ -1954,12 +1954,17 @@ test("set up on one project, a new project's Send goes straight to the agent wit
   await primary(page, "Send to Claude Code").click();
   await expect(toastEl(page)).toHaveText(/^(Sent to|Starting) Claude Code$/);
   expect(JSON.parse(await readFile(join(rushes.configDir, "rushes", "agent-defaults.json"), "utf8"))).toEqual({ agent: "claude", permissions: "project-edits" });
-  // Project B: a new folder, never set up.
+  // Project B: a new folder, never set up. It takes the Mac-wide agent and permissions, so there is no sheet, but
+  // Send to AI stays off until the user turns it on: a new project never starts an agent by itself.
   await rushes.swapProject();
   await withNote(rushes, false);
   await page.goto(rushes.url);
   await videoReady(page);
   await expect(row(page).getByRole("button", { name: "Set up Send to AI" })).toHaveCount(0);
+  await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
+  await expect(who(page)).toHaveText("Copies a prompt for your own chat");
+  expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: false, agent: "claude", asked: true });
+  await toggle(page).click();
   await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
   await sendBtn(page).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -2040,7 +2045,7 @@ test("the sheet's second step offers the four rows, Accept edits picked and Bypa
   await expect(may.getByText(BYPASS_WARNING, { exact: true })).toHaveCount(0);
 });
 
-test("Auto chosen on one project is the default: a second project starts in Auto (§33 with §32)", async ({ page, startWithAgent }) => {
+test("Auto chosen on one project is the default: a second project starts off, and in Auto once turned on (§33 with §32)", async ({ page, startWithAgent }) => {
   const rushes = await startWithAgent({ modes: ["default", "auto", "read-only", "agent"], turns: [[{ stop: "end_turn" }], [{ stop: "end_turn" }]] });
   await withNote(rushes, false);
   await page.goto(rushes.url);
@@ -2055,6 +2060,10 @@ test("Auto chosen on one project is the default: a second project starts in Auto
   await withNote(rushes, false);
   await page.goto(rushes.url);
   await videoReady(page);
+  // Off until the user turns it on, but the Mac-wide permissions came across.
+  await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
+  expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: false, agent: "claude", asked: true, permissions: "auto" });
+  await toggle(page).click();
   await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
   await expect(who(page)).toHaveText(/^Auto: Claude Code decides what to ask/);
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: true, agent: "claude", asked: true, permissions: "auto" });
