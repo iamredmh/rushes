@@ -33,3 +33,10 @@ export function planLine(p: SharePlan, now = Date.now()): string {
   if (p.limits.liveLinks !== null) return `${p.name} · ${p.limits.liveLinks} live link${p.limits.liveLinks === 1 ? "" : "s"}, each lasts ${p.limits.days} days`;
   return `${p.name} · ${gb(p.usage.bytes)} of ${gb(p.limits.storageBytes)} used`;
 }
+
+/** Who signed off a link's newest cut, from the guests' approvals: "Approved by Sam" or "Approved by Sam and Jo". */
+export function approvedLabel(version: string, approvals: { name: string; version: string }[] | undefined): string | null {
+  const names = (approvals ?? []).filter((a) => a.version === version).map((a) => a.name);
+  if (!names.length) return null;
+  return `Approved by ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}`;
+}

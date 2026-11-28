@@ -5,7 +5,7 @@ import { api } from "../../api.js";
 import type { Video } from "../../types.js";
 import { Icon } from "../Icon.js";
 import { useDismiss } from "../useDismiss.js";
-import { planLine, untilLabel, type SharePlan } from "./shareLabels.js";
+import { approvedLabel, planLine, untilLabel, type SharePlan } from "./shareLabels.js";
 
 export interface Share {
   id: string;
@@ -14,6 +14,7 @@ export interface Share {
   version: string;
   versionLabel: string;
   createdAt?: string;
+  approvals?: { name: string; version: string; at: string }[];
   expiresAt: string | null;
   closed: "expired" | "revoked" | null;
 }
@@ -133,7 +134,11 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
               {(allLinks ? live : live.slice(0, SHOWN)).map((s) => (
                 <div class="sp-row" key={s.id}>
                   <span class="sp-v">{s.versionLabel}</span>
-                  <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
+                  {approvedLabel(s.version, s.approvals) ? (
+                    <span class="sp-until sp-approved" data-tip={untilLabel(s.createdAt, s.expiresAt)}>{approvedLabel(s.version, s.approvals)}</span>
+                  ) : (
+                    <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
+                  )}
                   {newest && s.version !== newest.id ? (
                     <button type="button" class="sp-send" onClick={() => void sendNewest(s)}>
                       Send Cut {newest.id}

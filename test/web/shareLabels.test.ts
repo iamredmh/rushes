@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gb, planLine, untilLabel } from "../../web/src/ui/desk/shareLabels.js";
+import { approvedLabel, gb, planLine, untilLabel } from "../../web/src/ui/desk/shareLabels.js";
 
 describe("share link rows (§40)", () => {
   it("say when each link was made and until when it works", () => {
@@ -22,5 +22,13 @@ describe("share link rows (§40)", () => {
     expect(gb(3 * 1024 ** 2)).toBe("3 MB");
     expect(gb(1.25 * 1024 ** 3)).toBe("1.3 GB");
     expect(gb(20 * 1024 ** 3)).toBe("20 GB");
+  });
+
+  it("names who signed off the newest cut", () => {
+    const a = [{ name: "Sam", version: "v4" }, { name: "Jo", version: "v4" }, { name: "Ali", version: "v3" }];
+    expect(approvedLabel("v4", a)).toBe("Approved by Sam and Jo");
+    expect(approvedLabel("v3", a)).toBe("Approved by Ali");
+    expect(approvedLabel("v5", a)).toBeNull();
+    expect(approvedLabel("v4", undefined)).toBeNull();
   });
 });
