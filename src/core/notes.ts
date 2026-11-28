@@ -21,6 +21,8 @@ export interface NewNote {
   box?: Note["box"];
   /** §25.4: a point on a visual's image, as fractions of it. */
   pin?: Note["pin"];
+  /** §39: who left it on a share link, when a guest did. */
+  guest?: Note["guest"];
   grab?: string | null;
   /** Stamped by the server (Task 2) from the version's shots; passed through here. */
   shot?: Note["shot"];
