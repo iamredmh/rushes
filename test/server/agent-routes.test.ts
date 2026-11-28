@@ -802,7 +802,7 @@ describe("Send to AI is set up once per Mac (§32)", () => {
     await a.call("POST", "/api/agent/setup", { on: true, permissions: "auto" });
     expect(readDefault()).toEqual({ agent: "claude", permissions: "auto" });
     const b = await rig();
-    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude", asked: true, permissions: "auto" });
+    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "claude", asked: true, permissions: "auto" });
   });
 
   it("§33: Bypass picked in the menu is kept for that project, but a second project starts in Accept edits", async () => {
@@ -811,7 +811,7 @@ describe("Send to AI is set up once per Mac (§32)", () => {
     await a.call("POST", "/api/agent/setup", { on: true, permissions: "bypass" });
     expect((await a.call("GET", "/api/agent")).json.status).toMatchObject({ permissions: "bypass" });
     const b = await rig();
-    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude", asked: true, permissions: "project-edits" });
+    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "claude", asked: true, permissions: "project-edits" });
   });
 
   it("with no default yet the sheet asks once, and its answer becomes the default (0600 in a 0700 folder)", async () => {
@@ -824,30 +824,36 @@ describe("Send to AI is set up once per Mac (§32)", () => {
     if (process.platform !== "win32") expect(statSync(dirname(defaultsPath())).mode & 0o777).toBe(0o700);
   });
 
-  it("a new project starts from the default: set up, on for that agent, its permissions, no Always rules, and Send goes straight to the agent", async () => {
+  it("a new project starts from the default: set up, its agent and permissions, no Always rules, and Send to AI off until the user turns it on", async () => {
     const a = await rig({ settings: { on: true, agent: "claude" } });
     await a.call("POST", "/api/agent/setup", { on: true, agent: "claude", permissions: "ask-all" });
     await agentRulesFor(a.store).update((f) => void f.always.push({ kind: "execute", command: "ffmpeg" }));
     const b = await rig({ scenario: { turns: [[{ stop: "end_turn" }]] } });
     expect(existsSync(agentRulesFor(b.store).path)).toBe(false);
-    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude", asked: true, permissions: "ask-all", always: [] });
+    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "claude", asked: true, permissions: "ask-all", always: [] });
     expect(await agentRulesFor(b.store).read()).toEqual({ setUp: true, agent: "claude", permissions: "ask-all", always: [] });
-    expect(await b.store.read("agent")).toMatchObject({ on: true, agent: "claude" });
+    expect(await b.store.read("agent")).toMatchObject({ on: false, agent: "claude" });
     // Always rules stay per project: A keeps its own.
     expect((await agentRulesFor(a.store).read()).always).toHaveLength(1);
     await b.note("Tighten the opening");
+    expect((await b.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: null, why: "Send to AI is off" });
+    expect(b.log()).toEqual([]);
+    // The user turns it on after connecting an agent: then Send goes through.
+    await b.call("POST", "/api/agent/setup", { on: true });
+    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude" });
     expect((await b.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: "claude" });
     await waitFor("the agent to be handed the batch", () => b.log().some((m) => m.method === "session/prompt"));
     await waitFor("the run to finish", () => !b.runner.busy());
   });
 
-  it("a Send before the desk has loaded still starts from the default", async () => {
+  it("a Send before the desk has loaded still adopts the default agent, and stays off", async () => {
     const a = await rig();
     await a.call("POST", "/api/agent/setup", { on: true, agent: "claude" });
     const b = await rig({ scenario: { turns: [[{ stop: "end_turn" }]] } });
     await b.note("Tighten the opening");
-    expect((await b.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: "claude" });
-    await waitFor("the run to finish", () => !b.runner.busy());
+    expect((await b.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: null, why: "Send to AI is off" });
+    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "claude", asked: true });
+    expect(b.log()).toEqual([]);
   });
 
   it("Copy a prompt sets no agent: a new project is set up (no sheet) with Send to AI off", async () => {
@@ -866,7 +872,7 @@ describe("Send to AI is set up once per Mac (§32)", () => {
     await a.call("POST", "/api/agent/setup", { on: false });
     expect(readDefault()).toMatchObject({ agent: "codex" });
     const b = await rig();
-    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "codex", asked: true });
+    expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "codex", asked: true });
   });
 
   it("the agent menu and the switch turned on are the default too: last choice wins", async () => {
@@ -908,9 +914,11 @@ describe("Send to AI is set up once per Mac (§32)", () => {
     expect((await r.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude", session: null });
   });
 
-  it("a default agent that isn't signed in is not swapped for another: Send is refused and waits for Send again", async () => {
+  it("a default agent that isn't signed in is not swapped for another: after the user turns Send to AI on, Send is refused and waits for Send again", async () => {
     await defaults().set({ agent: "claude" }, { agent: null, permissions: "project-edits" });
     const r = await rig({ agents: [claude({ signedIn: false }), codex()] });
+    expect((await r.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "claude" });
+    await r.call("POST", "/api/agent/setup", { on: true });
     expect((await r.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude" });
     await r.note("Tighten the opening");
     const sent = await r.call("POST", "/api/batches", {});

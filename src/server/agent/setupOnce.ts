@@ -1,7 +1,7 @@
 // §32: Send to AI is set up once per Mac, not once per project. A project with no rules file of its own yet starts from
 // the Mac-wide default (rules.ts AgentDefaultsFile): its rules file is written from it (set up, the default agent and
-// permissions, no Always rules), and when the default names an agent the project's agent.json is turned on for that
-// agent, so Send goes straight to it with no sheet. With no default yet, nothing happens and the sheet asks once.
+// permissions, no Always rules). Send to AI itself stays off until the user turns it on, after they have connected an
+// agent. With no default yet, nothing happens and the sheet asks once.
 //
 // R10 holds: the default is the user's own file outside every project, the agent.json switch only counts when the
 // user's rules file names the same agent (runner.ts switchedOn), and nothing in the project is read to decide anything.
@@ -14,8 +14,9 @@ import { agentDefaultsFile, agentRulesFor } from "./rules.js";
 const adopted = new WeakMap<Store, Promise<AgentRules | null>>();
 
 /**
- * Starts a new project from the Mac-wide default, once per store. Resolves to the rules it wrote, or null when the
- * project had rules already, or there is no default. Never rejects: a failure is logged and the sheet asks as before.
+ * Starts a new project from the Mac-wide default, once per store: the default agent and permissions are adopted, but
+ * Send to AI stays off until the user turns it on. Resolves to the rules it wrote, or null when the project had rules
+ * already, or there is no default. Never rejects: a failure is logged and the sheet asks as before.
  */
 export function adoptAgentDefaultsOnce(store: Store): Promise<AgentRules | null> {
   let run = adopted.get(store);
@@ -39,7 +40,8 @@ async function adopt(store: Store): Promise<AgentRules | null> {
       f.agent = id;
       f.session = null;
     }
-    f.on = true;
+    // Leave `on` as it is. A new project stays off; an existing one that was already on stays on.
+    // The user turns Send to AI on themselves, after connecting an agent.
   });
   return rules;
 }

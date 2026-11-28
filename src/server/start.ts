@@ -247,7 +247,7 @@ export async function startServer(rootDir: string, opts: StartOptions = {}): Pro
   await moveToFirstFilmOnce(store).catch((e: unknown) => console.error(`Rushes: couldn't move what was on no film: ${(e as Error).message}`));
   // §35: notes left asking the user (the old Needs you) go back to to do, keeping their replies.
   await settleOldQuestions(store).catch((e: unknown) => console.error(`Rushes: couldn't give back the notes left asking: ${(e as Error).message}`));
-  // §32: a project with no Send to AI rules of its own yet starts from the Mac-wide default.
+  // §32: a project with no Send to AI rules of its own yet adopts the Mac-wide default agent and permissions; Send to AI stays off until the user turns it on.
   await adoptAgentDefaultsOnce(store);
   const stopBrief = briefs.start();
   const stopStoryboard = storyboards.start();
