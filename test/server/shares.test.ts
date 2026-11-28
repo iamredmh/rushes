@@ -122,3 +122,23 @@ describe("share links (§40)", () => {
   });
 });
 
+
+describe("the next cut on the same link (§40.4)", () => {
+  it("sends the film's newest cut to an existing link", async () => {
+    const c = await fakeCloud(() => [201, { ...SHARE, version: "v2" }]);
+    const { root, call } = await setup(c.url);
+    const res = await call("POST", `/api/shares/${"a".repeat(32)}/cuts`, { video: "hero" });
+    expect(res.status).toBe(201);
+    expect(c.seen[0].path).toBe(`/api/shares/${"a".repeat(32)}/cuts`);
+    expect(c.seen[0].body).toMatchObject({ version: "v2", versionLabel: "Cut v2", file: join(root, "renders/hero_v2.mp4") });
+  });
+
+  it("passes on the cloud's 'already on this link' and refuses a bad id", async () => {
+    const c = await fakeCloud(() => [409, { error: "Cut v2 is already on this link." }]);
+    const { call } = await setup(c.url);
+    const dup = await call("POST", `/api/shares/${"a".repeat(32)}/cuts`, { video: "hero" });
+    expect(dup.status).toBe(409);
+    expect((await dup.json()).message).toBe("Cut v2 is already on this link.");
+    expect((await call("POST", "/api/shares/nope/cuts", { video: "hero" })).status).toBe(400);
+  });
+});

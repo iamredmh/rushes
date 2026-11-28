@@ -19,3 +19,10 @@ Share, in the top bar, makes a link to the film's newest cut through Rushes Clou
 - A filled Share button, first on the right of the top bar.
 - Its popover: the film's name, one line on what a link does, "Copy a link to Cut vN" (makes and copies), then Live links: the cut, "Made 28 Nov, until 28 Dec", Copy and Turn off.
 - Errors show inside the popover. Escape and a click outside close it.
+
+## §40.4 The next cut on the same link
+
+- `POST /api/shares/:id/cuts { video, version? }`: puts the film's newest cut (or `version`) on a link a guest already has. The cloud keeps every cut on the link, oldest first, up to 20; a version already there is a 409, a link that's off is a 410.
+- The Share menu shows "Send Cut vN" on any live link whose newest cut is older than the film's.
+- Guests open the link on its newest cut, can switch to the earlier ones, and their notes carry the cut they were on, so the desk gets them on that version.
+- Rushes Cloud reads back from the desk which guest notes are done and their `fixVersion`, and the guest sees "Fixed in Cut vN" with "See it in Cut vN". Only done and the version go back to the guest: never the agent's reply.

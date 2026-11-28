@@ -82,6 +82,15 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
       setBusy(false);
     }
   };
+  const sendNewest = async (s: Share) => {
+    try {
+      await api.post(`/api/shares/${s.id}/cuts`, { video: video.id });
+      toast(`Cut ${newest!.id} is on the link. Guests see it first.`);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const revoke = async (s: Share) => {
     try {
       await api.post(`/api/shares/${s.id}/revoke`, {});
@@ -121,6 +130,13 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
                 <div class="sp-row" key={s.id}>
                   <span class="sp-v">{s.versionLabel}</span>
                   <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
+                  {newest && s.version !== newest.id ? (
+                    <button type="button" class="sp-send" onClick={() => void sendNewest(s)}>
+                      Send Cut {newest.id}
+                    </button>
+                  ) : (
+                    <span />
+                  )}
                   <button type="button" class="ibtn" aria-label={`Copy the link to ${s.versionLabel}`} data-tip="Copy link" onClick={() => void copy(s.url).then((ok) => toast(ok ? "Link copied" : s.url))}>
                     <Icon name="copy" />
                   </button>

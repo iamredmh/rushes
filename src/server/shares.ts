@@ -51,7 +51,7 @@ export function registerShareRoutes(app: Hono, store: Store, cloud: string | nul
       throw new CloudError("Rushes Cloud isn't answering. Check it's running, then try again.");
     }
     const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new CloudError(json.error || `Rushes Cloud said ${res.status}.`, res.status === 413 || res.status === 429 || res.status === 400 || res.status === 402 ? res.status : 502);
+    if (!res.ok) throw new CloudError(json.error || `Rushes Cloud said ${res.status}.`, [400, 402, 409, 410, 413, 429].includes(res.status) ? res.status : 502);
     return json as T;
   };
   // The address the browser reached this desk on: Rushes Cloud sends guests' notes back to it.
@@ -84,6 +84,26 @@ export function registerShareRoutes(app: Hono, store: Store, cloud: string | nul
         deskUrl: deskOrigin(c.req.url), film: film.id, filmName: film.name, version: version.id, versionLabel: `Cut ${version.id}`,
         file: fromManifestPath(store.root, version.file), duration: version.duration, fps: version.fps,
       }),
+    });
+    return c.json({ share }, 201);
+  });
+
+  // §40.4: the film's newest cut onto a link a guest already has, so they see the fixes on the same link.
+  app.post("/api/shares/:id/cuts", async (c) => {
+    const id = c.req.param("id");
+    if (!SHARE_ID.test(id)) throw new InvalidError("That isn't a share id.");
+    let b: z.infer<typeof NewShareBody>;
+    try {
+      b = NewShareBody.parse(await c.req.json());
+    } catch (e) {
+      throw new InvalidError("Request body is invalid", e instanceof z.ZodError ? e.issues : []);
+    }
+    const film = chooseFilm(await store.read("project"), b.video, "the share");
+    const version = film && (b.version ? film.versions.find((v) => v.id === b.version) : film.versions.at(-1));
+    if (!film || !version) throw new InvalidError("There's no cut to send.");
+    const share = await call<ShareInfo>(`/api/shares/${id}/cuts`, {
+      method: "POST",
+      body: JSON.stringify({ version: version.id, versionLabel: `Cut ${version.id}`, file: fromManifestPath(store.root, version.file), duration: version.duration, fps: version.fps }),
     });
     return c.json({ share }, 201);
   });
