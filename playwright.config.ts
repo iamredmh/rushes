@@ -16,6 +16,8 @@ export default defineConfig({
   projects: [
     // Muted, as WebKit is in e2e/fixture.ts: the fixtures are 440 Hz tones and a run shouldn't beep.
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport, launchOptions: { args: ["--mute-audio"] } } },
-    { name: "webkit", use: { ...devices["Desktop Safari"], viewport } },
+    // Capped at two: each WebKit browser playing video holds 5-6 GB in its GPU process, and the default
+    // (half the cores, nine on the Mac mini) used 52 GB and took the screen session down (14 Nov 2026).
+    { name: "webkit", workers: 2, use: { ...devices["Desktop Safari"], viewport } },
   ],
 });
