@@ -347,7 +347,8 @@ function withThread(raw: unknown): unknown {
 // §39: someone who isn't the user, who left the note on a share link (Rushes Cloud). Only their name and how it came.
 export const GUEST_NAME_MAX = 40;
 export const GuestSchema = fileObject({
-  name: z.string().trim().min(1).max(GUEST_NAME_MAX),
+  // No control characters: a name is shown on cards and printed by `rushes notes`, so it can't carry terminal escapes.
+  name: z.string().trim().min(1).max(GUEST_NAME_MAX).regex(/^[^\p{Cc}]*$/u, "a name can't contain control characters"),
   via: z.literal("share"),
 });
 

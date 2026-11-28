@@ -21,8 +21,8 @@ describe("guest notes (§39)", () => {
     expect(older.guest).toBeNull();
   });
 
-  it("refuses a guest with no name, a name over 40 characters, or another route in", () => {
-    const bad = [{ name: "  ", via: "share" }, { name: "x".repeat(41), via: "share" }, { name: "Sam", via: "email" }, { name: "Sam" }];
+  it("refuses a guest with no name, a name over 40 characters, control characters, or another route in", () => {
+    const bad = [{ name: "\u001b[31mRed", via: "share" }, { name: "Sam\nSmith", via: "share" }, { name: "  ", via: "share" }, { name: "x".repeat(41), via: "share" }, { name: "Sam", via: "email" }, { name: "Sam" }];
     for (const guest of bad) expect(() => addNote(file(), { stage: "picture", scope: "point", t: 1, text: "x", guest } as never)).toThrow(/invalid/i);
   });
 
