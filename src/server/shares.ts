@@ -60,7 +60,8 @@ export function registerShareRoutes(app: Hono, store: Store, cloud: string | nul
   app.get("/api/shares", async (c) => {
     if (!cloud) return c.json({ available: false, shares: [] });
     const video = c.req.query("video");
-    const q = new URLSearchParams({ desk: deskOrigin(c.req.url) });
+    // A desk is its address and its project: another project later served on the same port doesn't see these links.
+    const q = new URLSearchParams({ desk: deskOrigin(c.req.url), project: (await store.read("project")).id ?? "" });
     if (video) q.set("film", video);
     const { shares, plan } = await call<{ shares: ShareInfo[]; plan?: unknown }>(`/api/shares?${q}`);
     return c.json({ available: true, shares, plan: plan ?? null });
@@ -81,7 +82,7 @@ export function registerShareRoutes(app: Hono, store: Store, cloud: string | nul
     const share = await call<ShareInfo>("/api/shares", {
       method: "POST",
       body: JSON.stringify({
-        deskUrl: deskOrigin(c.req.url), film: film.id, filmName: film.name, version: version.id, versionLabel: `Cut ${version.id}`,
+        deskUrl: deskOrigin(c.req.url), project: project.id ?? null, film: film.id, filmName: film.name, version: version.id, versionLabel: `Cut ${version.id}`,
         file: fromManifestPath(store.root, version.file), duration: version.duration, fps: version.fps,
       }),
     });

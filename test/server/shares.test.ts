@@ -80,6 +80,7 @@ describe("share links (§40)", () => {
     const q = new URL(c.seen[0].path, "http://x").searchParams;
     expect(q.get("desk")).toBe("http://127.0.0.1:4731");
     expect(q.get("film")).toBe("hero");
+    expect(q.has("project")).toBe(true);
   });
 
   it("turns a link off through the cloud, and refuses something that isn't a share id", async () => {
