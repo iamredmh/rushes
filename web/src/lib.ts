@@ -1931,3 +1931,6 @@ export function wordDiff(before: string, after: string): DiffRun[] {
   }
   return out;
 }
+
+/** A note long enough to fold on its card: over 280 characters or 6 lines. */
+export const longNote = (text: string): boolean => text.length > 280 || text.split("\n").length > 6;

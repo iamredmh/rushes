@@ -685,3 +685,4 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .sharepop .sp-v { font-weight: 600; }
 .sharepop .sp-until { color: var(--text-3); font-size: var(--t-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sharepop .sp-plan { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--tint); color: var(--text-2); font-size: var(--t-small); }
+.sharepop .sp-more { justify-self: start; margin: 2px 0 0 8px; border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: var(--t-small); font-weight: 600; cursor: pointer; }

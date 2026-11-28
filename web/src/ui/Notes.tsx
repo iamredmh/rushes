@@ -1,7 +1,7 @@
 import type { ComponentChildren, RefObject } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { api, mediaUrl } from "../api.js";
-import { MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
+import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
 import type { Mark, Note } from "../types.js";
 import { markTitle, noteState } from "../desk.js";
 import { NoteBadge, NoteThread, type NotesAgent } from "./agent/NoteThread.js";
@@ -149,6 +149,9 @@ export function Notes({
   const box = inputRef ?? ownInput;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // A long note folds to six lines on its card until it's opened (guest notes can run long).
+  const [opened, setOpened] = useState<Set<string>>(() => new Set());
+  const toggleOpen = (id: string) => setOpened((s) => { const next = new Set(s); next.has(id) ? next.delete(id) : next.add(id); return next; });
   const todo = notes.filter((n) => n.status === "todo").length;
   const footer = listFooter?.(filter) ?? null;
   const placed = notes
@@ -189,7 +192,7 @@ export function Notes({
         </div>
       )}
       <div class="list">
-        {placed.length === 0 && <div class="none">{filter !== "all" ? "Nothing here." : footer ? "None on this format." : "No notes yet."}</div>}
+        {placed.length === 0 && <div class="none">{filter !== "all" ? "Nothing here." : footer ? "None on this format." : readOnly ? "No notes yet." : "No notes yet. Pause on a moment and write one below."}</div>}
         {placed.map(({ n, at }) => (
           // Keyed (review M3): a card that shows on the next format keeps its node, and its focus.
           <div key={n.id} class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}`} data-note={n.id} aria-current={selectedId === n.id ? "true" : undefined}>
@@ -209,7 +212,12 @@ export function Notes({
             </div>
             {marksLabel(n.marks) && <div class="nmarks">{marksLabel(n.marks)}</div>}
             {n.shot && n.stage !== "storyboard" && <div class="shotref">Shot {shotLabel(n.shot.n)} · {n.shot.name}</div>}
-            <div class="nx">{n.text}</div>
+            <div class={`nx${longNote(n.text) && !opened.has(n.id) ? " folded" : ""}`}>{n.text}</div>
+            {longNote(n.text) && (
+              <button type="button" class="nmore" aria-expanded={opened.has(n.id)} onClick={() => toggleOpen(n.id)}>
+                {opened.has(n.id) ? "Show less" : "Show all"}
+              </button>
+            )}
             {n.grab && (
               <div class="att">
                 <img class="thumb" src={mediaUrl(n.grab)} alt="Frame grab" />

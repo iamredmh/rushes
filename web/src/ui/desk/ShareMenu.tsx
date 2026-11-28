@@ -32,6 +32,9 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
+/** Live links shown before "Show N more": the newest first. */
+const SHOWN = 3;
+
 export function ShareMenu({ video, toast }: ShareMenuProps) {
   const [available, setAvailable] = useState(false);
   const [shares, setShares] = useState<Share[]>([]);
@@ -39,6 +42,7 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [allLinks, setAllLinks] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = (focusButton: boolean) => {
@@ -126,7 +130,7 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
             <>
               <hr />
               <div class="hd">Live links</div>
-              {live.map((s) => (
+              {(allLinks ? live : live.slice(0, SHOWN)).map((s) => (
                 <div class="sp-row" key={s.id}>
                   <span class="sp-v">{s.versionLabel}</span>
                   <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
@@ -145,6 +149,11 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
                   </button>
                 </div>
               ))}
+              {live.length > SHOWN && (
+                <button type="button" class="sp-more" onClick={() => setAllLinks(!allLinks)}>
+                  {allLinks ? "Show fewer" : `Show ${live.length - SHOWN} more`}
+                </button>
+              )}
             </>
           )}
         </div>

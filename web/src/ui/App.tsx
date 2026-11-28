@@ -65,6 +65,44 @@ type View = DeskView;
 type Sent = Pick<Batch, "id" | "prompt"> & { title?: string; why?: string | null; lead?: string | null };
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
+/**
+ * First run: the empty Picture page's one line for people who aren't starting with an agent. "Look for videos" scans the
+ * project's folder now (as opening the desk does), so a video just put there comes in as the first cut.
+ */
+function FirstCut({ onReview, toast }: { onReview: (kind: FoundKind) => void; toast: (m: string) => void }) {
+  const [looking, setLooking] = useState(false);
+  const look = async () => {
+    setLooking(true);
+    try {
+      const r = await api.post<{ added?: unknown[]; found?: Record<string, number> }>("/api/found/scan", { wait: true });
+      let added = r.added?.length ?? 0;
+      // Asked for on an empty Picture page, the videos the scan sees as cuts come in, up to five; more go to Found.
+      if (!added && (r.found?.cut ?? 0) > 0) {
+        const { files } = await api.get<{ files: { path: string; kind: string }[] }>("/api/found");
+        const cuts = files.filter((f) => f.kind === "cut");
+        if (cuts.length > 5) return onReview("cut");
+        const b = await api.post<{ added?: unknown[] }>("/api/found/bring-in", { files: cuts.map((f) => ({ path: f.path, kind: "cut" })) });
+        added = b.added?.length ?? 0;
+      }
+      if (added) toast(`Brought in ${added === 1 ? "your video" : `${added} videos`}`);
+      else toast("No videos in this folder yet. Put one in, then look again.");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setLooking(false);
+    }
+  };
+  return (
+    <p class="firstline">
+      Have a video already? Put it in this project's folder, then{" "}
+      <button type="button" class="linkbtn" disabled={looking} onClick={() => void look()}>
+        {looking ? "looking…" : "look for videos"}
+      </button>
+      . Just looking? Run <code>npx -y rushes demo</code>.
+    </p>
+  );
+}
+
 /** §19.1: a locked tab's own page -- what it's for, what unlocks it, and a prompt to copy for your agent. */
 function Locked({ tab, projectName, filmName, video = null, found, onReview, toast, paths = ROOT_PLAN }: { tab: Stage | "assets" | "brief" | "storyboard"; projectName: string; filmName: string | null; video?: string | null; found: FoundCounts | undefined; onReview: (kind: FoundKind) => void; toast: (m: string) => void; paths?: PlanPaths }) {
   const planning = tab === "brief" || tab === "storyboard";
@@ -94,6 +132,7 @@ function Locked({ tab, projectName, filmName, video = null, found, onReview, toa
           return `Prompt selected: press ${copyShortcut(navigator.platform)}`;
         }}
       />
+      {!files && tab === "picture" && <FirstCut onReview={onReview} toast={toast} />}
       {files && (
         <p class="foundline">
           <span>{files.text}</span>
