@@ -20,6 +20,7 @@ import { readPicture } from "./visuals.js";
 import { shotNoteLabel, shotNoteWhere } from "../core/shotNotes.js";
 import { filmKey, recordVersion, shownVersions } from "../core/scriptVersions.js";
 import { fromManifestPath, toManifestPath } from "../core/paths.js";
+import { cloudBase, registerShareRoutes } from "./shares.js";
 import { AUDIO_FORMATS, PROBE_TIMEOUT_MS, VIDEO_EXT, giveUpAfter, probe, probeVideo, videoGaveUp, type VideoProbe, type VideoProber } from "../core/media.js";
 import { PROXY_PATH, ProxyJobs, type ProxyEvent, type ProxyJob } from "./proxy.js";
 import { ladderOrder, missingPresets, proxyList } from "../core/proxyPresets.js";
@@ -393,6 +394,8 @@ export interface AppOptions {
    * twice.
    */
   projectId?: string;
+  /** §40: Rushes Cloud's address, for share links. Defaults to RUSHES_CLOUD; unset means sharing is off. */
+  cloud?: string;
   /** Reveals a file in the system file manager for POST /api/reveal. Defaults to osRevealer. */
   reveal?: Revealer;
   /** Opens a file in its default application for POST /api/open. Defaults to osOpener. */
@@ -1123,6 +1126,9 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   });
 
   // ---- notes ----
+  // §40: share links, through Rushes Cloud.
+  registerShareRoutes(app, store, cloudBase(opts.cloud ?? process.env.RUSHES_CLOUD));
+
   app.get("/api/notes", async (c) => {
     const q = NoteQuery.safeParse(c.req.query());
     if (!q.success) throw new InvalidError("Query is invalid", q.error.issues);

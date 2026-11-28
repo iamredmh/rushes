@@ -30,6 +30,7 @@ import { CutMenu } from "./desk/CutMenu.js";
 import { NoCutTimeline } from "./desk/NoCut.js";
 import { AllShelved, FilmSelect, ShelvedBanner } from "./desk/FilmSelect.js";
 import { MoreMenu } from "./desk/MoreMenu.js";
+import { ShareMenu } from "./desk/ShareMenu.js";
 import { NotesPanel, PanelContext, PanelToggle, usePanelPlace, type NotesPanelProps, type PanelShared } from "./desk/NotesPanel.js";
 import { ReviewTabs, type ReviewTabRow } from "./desk/ReviewTabs.js";
 import { StatusBar } from "./desk/StatusBar.js";
@@ -897,6 +898,7 @@ export function App() {
             onStop={() => void api.post("/api/agent/stop", {}).catch((e) => toast((e as Error).message))}
           />
         }
+        share={<ShareMenu video={video} toast={(m) => toast(m)} />}
         notesToggle={panelHere ? <PanelToggle shown={panel.shown} onToggle={panel.toggle} buttonRef={panelToggle} /> : null}
         more={
           <MoreMenu

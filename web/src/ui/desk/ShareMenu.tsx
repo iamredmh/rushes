@@ -1,0 +1,135 @@
+// §40: Share, in the top bar. Makes a link to the film's newest cut through Rushes Cloud, copies it, and lists the
+// film's live links with Copy and Turn off. Shown only when this desk has Rushes Cloud (GET /api/shares says available).
+import { useEffect, useRef, useState } from "preact/hooks";
+import { api } from "../../api.js";
+import type { Video } from "../../types.js";
+import { Icon } from "../Icon.js";
+import { useDismiss } from "../useDismiss.js";
+import { untilLabel } from "./shareLabels.js";
+
+export interface Share {
+  id: string;
+  url: string;
+  film: string;
+  version: string;
+  versionLabel: string;
+  createdAt?: string;
+  expiresAt: string | null;
+  closed: "expired" | "revoked" | null;
+}
+
+export interface ShareMenuProps {
+  video: Video | undefined;
+  toast(message: string): void;
+}
+
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function ShareMenu({ video, toast }: ShareMenuProps) {
+  const [available, setAvailable] = useState(false);
+  const [shares, setShares] = useState<Share[]>([]);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const close = (focusButton: boolean) => {
+    setOpen(false);
+    if (focusButton) button.current?.focus();
+  };
+  useDismiss(open, wrap, close);
+
+  const load = async () => {
+    if (!video) return;
+    try {
+      const r = await api.get<{ available: boolean; shares: Share[] }>(`/api/shares?video=${encodeURIComponent(video.id)}`);
+      setAvailable(r.available);
+      setShares(r.shares);
+      setError(null);
+    } catch (e) {
+      // Sharing is set up but the cloud didn't answer: keep the button, say why inside.
+      setAvailable(true);
+      setError((e as Error).message);
+    }
+  };
+  useEffect(() => {
+    void load();
+  }, [video?.id]);
+
+  if (!available || !video) return null;
+  const newest = video.versions.at(-1);
+  const live = shares.filter((s) => !s.closed);
+
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { share } = await api.post<{ share: Share }>("/api/shares", { video: video.id });
+      await load();
+      toast((await copy(share.url)) ? `Link to ${share.versionLabel} copied` : "Link made. Copy it from the list.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const revoke = async (s: Share) => {
+    try {
+      await api.post(`/api/shares/${s.id}/revoke`, {});
+      toast(`Link to ${s.versionLabel} turned off`);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <span class="mwrap sharemenu" ref={wrap}>
+      <button ref={button} type="button" class="sharebtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close(false) : (setOpen(true), void load()))}>
+        Share
+      </button>
+      {open && (
+        <div class="dmenu sharepop" role="dialog" aria-label={`Share ${video.name}`} onKeyDown={(e) => e.key === "Escape" && close(true)}>
+          <div class="sp-head">
+            <b dir="auto">Share {video.name}</b>
+            <p>Anyone with the link can watch the cut and leave notes. Their notes come here.</p>
+          </div>
+          {newest ? (
+            <button type="button" class="btn primary sp-make" disabled={busy} onClick={() => void create()}>
+              <Icon name="copy" />
+              {busy ? "Making the link…" : `Copy a link to Cut ${newest.id}`}
+            </button>
+          ) : (
+            <p class="sp-none">This film has no cut to share yet.</p>
+          )}
+          {error && <p class="sp-err" role="alert">{error}</p>}
+          {live.length > 0 && (
+            <>
+              <hr />
+              <div class="hd">Live links</div>
+              {live.map((s) => (
+                <div class="sp-row" key={s.id}>
+                  <span class="sp-v">{s.versionLabel}</span>
+                  <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
+                  <button type="button" class="ibtn" aria-label={`Copy the link to ${s.versionLabel}`} data-tip="Copy link" onClick={() => void copy(s.url).then((ok) => toast(ok ? "Link copied" : s.url))}>
+                    <Icon name="copy" />
+                  </button>
+                  <button type="button" class="ibtn" aria-label={`Turn off the link to ${s.versionLabel}`} data-tip="Turn off" onClick={() => void revoke(s)}>
+                    <Icon name="x" />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </span>
+  );
+}
