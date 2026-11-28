@@ -140,7 +140,7 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
                     <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
                   )}
                   {newest && s.version !== newest.id ? (
-                    <button type="button" class="sp-send" onClick={() => void sendNewest(s)}>
+                    <button type="button" class="sp-send" aria-label={`Send Cut ${newest.id} to this link`} data-tip="Your guest sees it on the same link" onClick={() => void sendNewest(s)}>
                       Send Cut {newest.id}
                     </button>
                   ) : (
