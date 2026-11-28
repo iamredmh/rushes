@@ -838,9 +838,10 @@ describe("Send to AI is set up once per Mac (§32)", () => {
     await b.note("Tighten the opening");
     expect((await b.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: null, why: "Send to AI is off" });
     expect(b.log()).toEqual([]);
-    // The user turns it on after connecting an agent: then Send goes through.
+    // The user turns it on after connecting an agent: then a new Send goes through.
     await b.call("POST", "/api/agent/setup", { on: true });
     expect((await b.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude" });
+    await b.note("Hold the first line");
     expect((await b.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: "claude" });
     await waitFor("the agent to be handed the batch", () => b.log().some((m) => m.method === "session/prompt"));
     await waitFor("the run to finish", () => !b.runner.busy());
@@ -914,16 +915,16 @@ describe("Send to AI is set up once per Mac (§32)", () => {
     expect((await r.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude", session: null });
   });
 
-  it("a default agent that isn't signed in is not swapped for another: after the user turns Send to AI on, Send is refused and waits for Send again", async () => {
+  it("a default agent that isn't signed in is not swapped for another: turning Send to AI on is refused, and Send stays off", async () => {
     await defaults().set({ agent: "claude" }, { agent: null, permissions: "project-edits" });
     const r = await rig({ agents: [claude({ signedIn: false }), codex()] });
     expect((await r.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "claude" });
-    await r.call("POST", "/api/agent/setup", { on: true });
-    expect((await r.call("GET", "/api/agent")).json.status).toMatchObject({ on: true, agent: "claude" });
+    const setup = await r.call("POST", "/api/agent/setup", { on: true });
+    expect(setup.status).toBe(409);
+    expect(setup.json).toMatchObject({ error: "agent_not_signed_in" });
+    expect((await r.call("GET", "/api/agent")).json.status).toMatchObject({ on: false, agent: "claude" });
     await r.note("Tighten the opening");
-    const sent = await r.call("POST", "/api/batches", {});
-    expect(sent.json.agent).toEqual({ handedTo: null, why: "Claude Code is not signed in" });
-    expect((await r.store.read("batches")).batches[0].undelivered).toBeTruthy();
+    expect((await r.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: null, why: "Send to AI is off" });
     expect(r.log()).toEqual([]);
   });
 
