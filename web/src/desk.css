@@ -695,11 +695,12 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .sharepop .sp-more { justify-self: start; margin: 2px 0 0 8px; border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: var(--t-small); font-weight: 600; cursor: pointer; }
 .sharepop .sp-approved { color: var(--done); font-weight: 600; }
 
-/* Before / After on a fixed note: the switch on its card, and over the picture the cut on screen and the switch. */
+/* Before / After on a fixed note: the switch on its card, and over the picture (bottom left, clear of titles and logos, which
+   sit high in most frames) the cut on screen and the switch. */
 .note .ncmp { grid-column: 2; margin-top: 6px; }
 .cmpseg { padding: 2px; }
 .cmpseg button { height: 26px; padding: 0 10px; font-size: var(--t-small); }
-.cmpbar { position: absolute; left: 10px; top: 10px; z-index: 6; display: flex; align-items: center; gap: 8px; }
+.cmpbar { position: absolute; left: 10px; bottom: 10px; z-index: 6; display: flex; align-items: center; gap: 8px; }
 .cmpbar .cmpseg { background: var(--scrim); }
 .cmpbar .cmpseg button { color: var(--on-black); }
 .cmpbar .cmpseg button[aria-pressed="true"] { background: var(--on-black); color: var(--black); }
