@@ -135,7 +135,10 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
                 <div class="sp-row" key={s.id}>
                   <span class="sp-v">{s.versionLabel}</span>
                   {approvedLabel(s.version, s.approvals) ? (
-                    <span class="sp-until sp-approved" data-tip={untilLabel(s.createdAt, s.expiresAt)}>{approvedLabel(s.version, s.approvals)}</span>
+                    // An earlier cut's approval is said plainly, without the approved colour: the cut showing now isn't approved.
+                    <span class={`sp-until${approvedLabel(s.version, s.approvals)!.startsWith("Approved") ? " sp-approved" : ""}`} data-tip={untilLabel(s.createdAt, s.expiresAt)}>
+                      {approvedLabel(s.version, s.approvals)}
+                    </span>
                   ) : (
                     <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
                   )}

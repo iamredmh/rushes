@@ -37,7 +37,13 @@ describe("share link rows (§40)", () => {
     const a = [{ name: "Sam", version: "v4" }, { name: "Jo", version: "v4" }, { name: "Ali", version: "v3" }];
     expect(approvedLabel("v4", a)).toBe("Approved by Sam and Jo");
     expect(approvedLabel("v3", a)).toBe("Approved by Ali");
-    expect(approvedLabel("v5", a)).toBeNull();
     expect(approvedLabel("v4", undefined)).toBeNull();
+    expect(approvedLabel("v2", [])).toBeNull();
+  });
+
+  it("says which cut an earlier approval was for, so it never reads as the new cut's", () => {
+    const a = [{ name: "Ali", version: "v3" }, { name: "Sam", version: "v4" }, { name: "Jo", version: "v4" }, { name: "Sam", version: "v4" }];
+    expect(approvedLabel("v5", a)).toBe("Cut v4 approved by Sam and Jo");
+    expect(approvedLabel("v5", [{ name: "Ali", version: "v3" }])).toBe("Cut v3 approved by Ali");
   });
 });

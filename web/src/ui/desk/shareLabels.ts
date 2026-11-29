@@ -43,9 +43,20 @@ export function planLine(p: SharePlan, now = Date.now()): string {
   return `${p.name} · ${gb(p.usage.bytes)} of ${gb(p.limits.storageBytes)} used`;
 }
 
-/** Who signed off a link's newest cut, from the guests' approvals: "Approved by Sam" or "Approved by Sam and Jo". */
+/** "Sam", "Sam and Jo", "Sam, Jo and Ana". */
+const nameList = (names: string[]) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * Who signed off a link's cuts, from the guests' approvals. The cut the link shows now: "Approved by Sam" or "Approved by
+ * Sam and Jo". When no one has approved that cut yet but an earlier cut on the link was approved, that is said with its
+ * cut, so it's never read as approving the new one: "Cut v1 approved by Sam".
+ */
 export function approvedLabel(version: string, approvals: { name: string; version: string }[] | undefined): string | null {
-  const names = (approvals ?? []).filter((a) => a.version === version).map((a) => a.name);
-  if (!names.length) return null;
-  return `Approved by ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}`;
+  const all = approvals ?? [];
+  const names = (v: string) => [...new Set(all.filter((a) => a.version === v).map((a) => a.name))];
+  const now = names(version);
+  if (now.length) return `Approved by ${nameList(now)}`;
+  // The newest earlier cut someone approved: approvals are kept in the order they came.
+  const earlier = all.filter((a) => a.version !== version).at(-1)?.version;
+  return earlier ? `Cut ${earlier} approved by ${nameList(names(earlier))}` : null;
 }
