@@ -221,6 +221,19 @@ export function repliesEvent(notes: Pick<Note, "id" | "status" | "stage">[], vid
   };
 }
 
+/**
+ * The fix check: the user sent back a note the agent had fixed, as not fixed. "Sent back: Hold the title longer";
+ * merged, "2 fixes sent back". The line opens the note's tab, and a retry of the same note isn't counted twice.
+ */
+export function sentBackEvent(note: Pick<Note, "id" | "text" | "stage" | "video">): LogEvent {
+  const what = named(note.text, 80);
+  return {
+    area: "notes", kind: "sent-back", merge: "count", tab: note.stage, video: note.video ?? null, ref: `note:${note.id}`,
+    text: what ? `Sent back: ${what}` : "A fix sent back",
+    many: (n) => `${plural(n, "fix", "fixes")} sent back`,
+  };
+}
+
 /** "File added: Creative brief (Scripts & docs)"; merged, "2 files added: Scripts & docs". */
 export function fileEvent(entry: Pick<FileEntry, "kind" | "name">): LogEvent {
   const folder = FILE_FOLDERS[entry.kind];

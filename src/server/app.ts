@@ -46,7 +46,7 @@ import type { StoryboardService } from "./storyboard.js";
 import { slugify, uniqueId } from "../core/ids.js";
 import { buildState, planWarning } from "../core/plan.js";
 import {
-  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, scriptEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
+  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
 } from "../core/logEvents.js";
 import { LOG_AREAS, LOG_MAX, changeLogFileName, logText, recentChanges } from "../core/logText.js";
 import { defaultRunner, measureMix, type LoudnessRunner } from "./loudness.js";
@@ -1211,6 +1211,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   app.post("/api/notes/:id/send-back", async (c) => {
     const b = await body(c, SendBackBody);
     const { result } = await store.update("notes", (f) => sendBackFix(f, c.req.param("id"), b.reply ?? ""));
+    // Sending a fix back is the user's alone (the agent has no tool for it), so the line is theirs.
+    await log.add(() => sentBackEvent(result), "user");
     return c.json({ note: withState(result) });
   });
 

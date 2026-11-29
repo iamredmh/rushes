@@ -55,6 +55,20 @@ describe("the fix check over HTTP", () => {
     expect(n.replies.map((r) => [r.by, r.text, r.back ?? false])).toEqual([["agent", "Cut the first line.", false], ["user", "Still two lines", true]]);
   });
 
+  it("Send back writes a Change Log line that opens the note's tab; two in a row make one line", async () => {
+    const { call, fixed } = await setup();
+    const a = await fixed();
+    await call("POST", `/api/notes/${a}/send-back`, { reply: "Still two lines" });
+    let lines = (await call("GET", "/api/log")).json.entries.filter((e: { kind: string }) => e.kind === "sent-back");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ area: "notes", text: "Sent back: Tighten the opening", tab: "script", by: "user" });
+    const b = await fixed();
+    await call("POST", `/api/notes/${b}/send-back`, {});
+    lines = (await call("GET", "/api/log")).json.entries.filter((e: { kind: string }) => e.kind === "sent-back");
+    expect(lines).toHaveLength(1);
+    expect(lines[0].text).toBe("2 fixes sent back");
+  });
+
   it("a to-do note can't be sent back, and a missing note is a 404", async () => {
     const { call } = await setup();
     const { json } = await call("POST", "/api/notes", { stage: "script", scope: "whole", text: "Open" });

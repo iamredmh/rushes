@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appendEvent, backfillLog, logView, undatedLines, undatedRefs } from "../../src/core/log.js";
 import {
-  FILE_FOLDERS, broughtInEvent, cutEvent, fileEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, scriptEvent, takeEvent, variantEvent, visualEvent,
+  FILE_FOLDERS, broughtInEvent, cutEvent, fileEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, visualEvent,
 } from "../../src/core/logEvents.js";
 import { LOG_MAX } from "../../src/core/logText.js";
 import { LogFileSchema, type BatchesFile, type LogFile, type Project, type Script } from "../../src/core/schema.js";
@@ -93,6 +93,10 @@ describe("the words of each line (§22.5, R9)", () => {
     expect(notesSentEvent({ stage: null, noteIds: ["a", "b"], sectionIds: ["s1"] })).toMatchObject({ text: "2 notes and 1 script edit sent from several tabs", tab: null });
     expect(notesSentEvent({ stage: "script", noteIds: [], sectionIds: ["s1"] }).text).toBe("1 script edit sent from Script");
     expect(notesSentEvent({ stage: "picture", noteIds: ["a"], sectionIds: [] }).many!(5, "")).toBe("5 notes sent from several tabs");
+    const back = sentBackEvent({ id: "n1", text: "Hold the title\na beat longer", stage: "picture", video: "lumen" });
+    expect(back).toMatchObject({ area: "notes", kind: "sent-back", text: "Sent back: Hold the title a beat longer", tab: "picture", video: "lumen", ref: "note:n1", merge: "count" });
+    expect(back.many!(2, "")).toBe("2 fixes sent back");
+    expect(sentBackEvent({ id: "n2", text: "   ", stage: "script", video: null }).text).toBe("A fix sent back");
     expect(repliesEvent([{ id: "n1", status: "done", stage: "picture" }, { id: "n2", status: "done", stage: "picture" }, { id: "n3", status: "todo", stage: "picture" }])).toMatchObject({
       area: "notes", kind: "replies", text: "Agent replied to 3 notes (2 done)", tab: "picture", merge: "count", count: 3,
     });
