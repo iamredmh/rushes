@@ -314,10 +314,40 @@ test("a film with no cut opens on Plan, and Review is the page that asks for cut
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Plan")).toHaveAttribute("aria-selected", "true");
   await openWorkspace(page, "Review");
-  await expect(page.getByRole("button", { name: "Copy prompt for your agent" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bring in a video" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy a prompt for your agent" })).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Review" })).toHaveCount(0);
   await expect(page.locator("video")).toHaveCount(0);
   await expect(statusBar(page)).not.toContainText("Next");
+});
+
+test("first run: the empty Picture page leads with Bring in a video, which brings in a video put in the folder", async ({ page, rushes }) => {
+  await page.goto(rushes.url);
+  const bring = page.getByRole("button", { name: "Bring in a video" });
+  await expect(bring).toBeVisible();
+  await expect(bring).toHaveClass(/primary/);
+  // The agent's prompt is the second way: a plain button, and its text is not shown until it's needed.
+  await expect(page.getByRole("button", { name: "Copy a prompt for your agent" })).not.toHaveClass(/primary/);
+  await expect(page.getByLabel("Prompt for your agent")).toHaveCount(0);
+  // Nothing in the folder yet: it says so and the page stays.
+  await bring.click();
+  await expect(page.getByRole("status")).toHaveText("No videos in this folder yet. Put one in, then try again.");
+  await rushes.writeFiles([{ path: "renders/coast.mp4", video: true }]);
+  await bring.click();
+  await expect(page.getByRole("status")).toHaveText("Brought in your video");
+  await videoReady(page);
+});
+
+test("first run: when the clipboard refuses the agent's prompt, the prompt shows, selected", async ({ page, rushes }) => {
+  await page.goto(rushes.url);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("denied")) } });
+  });
+  await page.getByRole("button", { name: "Copy a prompt for your agent" }).click();
+  const mac = await page.evaluate(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform));
+  await expect(page.getByRole("status")).toHaveText(`Prompt selected: press ${mac ? "⌘C" : "Ctrl+C"}`);
+  await expect(page.getByLabel("Prompt for your agent")).toHaveValue(/rushes_add_version/);
+  await expect.poll(() => page.locator("textarea.promptbox").evaluate((el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart === el.value.length)).toBe(true);
 });
 
 // ---- §27, 5.4 to 5.6: the Timeline tab. The monitor with its tool strip, the transport, the ruler and the Picture track ----

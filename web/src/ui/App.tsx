@@ -66,8 +66,8 @@ type Sent = Pick<Batch, "id" | "prompt"> & { title?: string; why?: string | null
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /**
- * First run: the empty Picture page's one line for people who aren't starting with an agent. "Look for videos" scans the
- * project's folder now (as opening the desk does), so a video just put there comes in as the first cut.
+ * First run: the empty Picture page's main action. "Bring in a video" scans the project's folder now (as opening the desk
+ * does), so a video just put there comes in as the first cut.
  */
 function FirstCut({ onReview, toast }: { onReview: (kind: FoundKind) => void; toast: (m: string) => void }) {
   const [looking, setLooking] = useState(false);
@@ -85,7 +85,7 @@ function FirstCut({ onReview, toast }: { onReview: (kind: FoundKind) => void; to
         added = b.added?.length ?? 0;
       }
       if (added) toast(`Brought in ${added === 1 ? "your video" : `${added} videos`}`);
-      else toast("No videos in this folder yet. Put one in, then look again.");
+      else toast("No videos in this folder yet. Put one in, then try again.");
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -93,13 +93,13 @@ function FirstCut({ onReview, toast }: { onReview: (kind: FoundKind) => void; to
     }
   };
   return (
-    <p class="firstline">
-      Have a video already? Put it in this project's folder, then{" "}
-      <button type="button" class="linkbtn" disabled={looking} onClick={() => void look()}>
-        {looking ? "looking…" : "look for videos"}
+    <>
+      <button type="button" class="btn primary firstcut" disabled={looking} onClick={() => void look()}>
+        <Icon name="folder" />
+        {looking ? "Looking…" : "Bring in a video"}
       </button>
-      . Just looking? Run <code>npx -y rushes demo</code>.
-    </p>
+      <p class="firstline">Looks in this project's folder and brings in what it finds as your first cut.</p>
+    </>
   );
 }
 
@@ -113,26 +113,38 @@ function Locked({ tab, projectName, filmName, video = null, found, onReview, toa
   // §20.5: when the folder holds files of this tab's kind, say so, and offer to look at them.
   const files = planning ? null : lockedFound(tab, found);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  // First run: an empty Picture page leads with bringing in a video; the agent's prompt is the second way, and its text
+  // only shows when the clipboard refuses it.
+  const firstCut = !files && tab === "picture";
+  const [showBox, setShowBox] = useState(!firstCut);
   return (
-    <div class="emptypage locked">
+    <div class={`emptypage locked${firstCut ? " firstrun" : ""}`}>
       <Icon name={icon} />
       <h2>{name}</h2>
       <p>{what}</p>
-      <p>{unlocks}</p>
-      <textarea class="promptbox mono" readOnly rows={4} ref={boxRef} value={prompt} aria-label="Prompt for your agent" />
+      {firstCut ? <FirstCut onReview={onReview} toast={toast} /> : <p>{unlocks}</p>}
+      {(showBox || !firstCut) && <textarea class="promptbox mono" readOnly rows={4} ref={boxRef} value={prompt} aria-label="Prompt for your agent" />}
       {/* §38.7: with Send to AI on, the prompt goes straight to the agent; Copy stays beside it. */}
       <AskAgent
         prompt={prompt}
         label={`${name.toLowerCase()}${filmName ? ` for ${filmName}` : ""}`}
         video={video}
         toast={toast}
+        quiet={firstCut}
+        copyWords={firstCut ? "Copy a prompt for your agent" : undefined}
         onCopyRefused={() => {
-          // The clipboard was refused: the prompt is selected instead, so say what to press.
+          // The clipboard was refused: the prompt is shown and selected instead, so say what to press.
+          setShowBox(true);
+          setTimeout(() => boxRef.current?.select());
           boxRef.current?.select();
           return `Prompt selected: press ${copyShortcut(navigator.platform)}`;
         }}
       />
-      {!files && tab === "picture" && <FirstCut onReview={onReview} toast={toast} />}
+      {firstCut && (
+        <p class="firstline demo">
+          Just looking? Run <code>npx -y rushes demo</code>.
+        </p>
+      )}
       {files && (
         <p class="foundline">
           <span>{files.text}</span>

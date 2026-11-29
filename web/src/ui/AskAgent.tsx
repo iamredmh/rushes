@@ -20,9 +20,9 @@ async function copyText(text: string, toast: (m: string) => void, lead = "Prompt
 
 /**
  * `label` names the agent's turn in Activity ("the EU only brief"). `small` is for a line inside a card. `copyWords` is
- * Copy's words when it is the main button.
+ * Copy's words when it is the main button. `quiet` is for a page whose main action is something else: no button is primary.
  */
-export function AskAgent({ prompt, label, video = null, toast, small = false, copyWords = "Copy prompt for your agent", onCopyRefused }: { prompt: string; label: string; video?: string | null; toast(m: string): void; small?: boolean; copyWords?: string; /** The clipboard was refused: what to do instead (select the prompt), and what to say. */ onCopyRefused?(): string }) {
+export function AskAgent({ prompt, label, video = null, toast, small = false, quiet = false, copyWords = "Copy prompt for your agent", onCopyRefused }: { prompt: string; label: string; video?: string | null; toast(m: string): void; small?: boolean; quiet?: boolean; copyWords?: string; /** The clipboard was refused: what to do instead (select the prompt), and what to say. */ onCopyRefused?(): string }) {
   const panel = useContext(PanelContext);
   const status = panel?.agent?.status ?? null;
   const on = !!status?.on && !!status.agent;
@@ -45,7 +45,7 @@ export function AskAgent({ prompt, label, video = null, toast, small = false, co
     <span class={`askagent${cls}`}>
       {on ? (
         <>
-          <button class="btn primary" disabled={sending} onClick={() => void send()}>
+          <button class={`btn${quiet ? "" : " primary"}`} disabled={sending} onClick={() => void send()}>
             <Icon name="send" />
             Send to {agentName(status!.agent)}
           </button>
@@ -56,7 +56,7 @@ export function AskAgent({ prompt, label, video = null, toast, small = false, co
         </>
       ) : (
         <>
-          <button class={`btn${small ? "" : " primary"}`} onClick={() => void copyText(prompt, toast, "Prompt copied", onCopyRefused)}>
+          <button class={`btn${small || quiet ? "" : " primary"}`} onClick={() => void copyText(prompt, toast, "Prompt copied", onCopyRefused)}>
             <Icon name="copy" />
             {copyWords}
           </button>

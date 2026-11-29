@@ -951,5 +951,9 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .emptypage.locked .askagent { justify-content: center; }
 .emptypage .firstline { max-width: 34rem; margin: 6px auto 0; color: var(--text-3); font-size: var(--t-small); line-height: 1.5; text-align: center; }
 .emptypage .firstline code { font-family: var(--mono); font-size: .92em; background: var(--tint); padding: 1px 5px; border-radius: 4px; }
-.emptypage .firstline .linkbtn { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.emptypage .firstline .linkbtn:disabled { color: var(--text-3); cursor: default; }
+/* First run: Bring in a video leads; the agent's prompt is the second way, a step below it. */
+.emptypage.firstrun .firstcut { margin-top: 10px; height: 40px; padding: 0 18px; }
+.emptypage.firstrun .firstcut:disabled { opacity: .7; cursor: default; }
+.emptypage.firstrun .firstline { margin-top: 0; }
+.emptypage.firstrun .askagent { margin-top: 14px; }
+.emptypage.firstrun .firstline.demo { margin-top: 4px; }
