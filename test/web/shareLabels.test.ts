@@ -14,7 +14,16 @@ describe("share link rows (§40)", () => {
     const pro = { name: "Pro", limits: { liveLinks: null, days: 30, cutMinutes: 60, storageBytes: 20 * 1024 ** 3 }, usage: { liveLinks: 2, bytes: 1.25 * 1024 ** 3 } };
     expect(planLine({ ...pro, trial: true, trialEndsAt: "2026-12-10T12:00:00Z" }, now)).toBe("Pro trial, 12 days left · 1.3 GB of 20 GB used");
     expect(planLine({ ...pro, trial: false, trialEndsAt: null }, now)).toBe("Pro · 1.3 GB of 20 GB used");
-    expect(planLine({ name: "Free", trial: false, trialEndsAt: null, limits: { liveLinks: 1, days: 7, cutMinutes: 10, storageBytes: 2 * 1024 ** 3 }, usage: { liveLinks: 0, bytes: 0 } }, now)).toBe("Free · 1 live link, each lasts 7 days");
+  });
+
+  it("on Free, says the first link starts the Pro trial, then the free limits once the trial is over", () => {
+    const now = Date.parse("2026-11-28T12:00:00Z");
+    const free = { plan: "free", name: "Free", trial: false, limits: { liveLinks: 1, days: 7, cutMinutes: 10, storageBytes: 2 * 1024 ** 3 }, usage: { liveLinks: 0, bytes: 0 } };
+    expect(planLine({ ...free, trialEndsAt: null }, now)).toBe("Your first link starts a 14-day Pro trial");
+    // Without the plan's key (an older Rushes Cloud), the name says it is Free.
+    const { plan: _plan, ...unkeyed } = free;
+    expect(planLine({ ...unkeyed, trialEndsAt: null }, now)).toBe("Your first link starts a 14-day Pro trial");
+    expect(planLine({ ...free, trialEndsAt: "2026-11-20T12:00:00Z" }, now)).toBe("Free · 1 live link, each lasts 7 days");
   });
 
   it("sizes in MB under a gigabyte", () => {
