@@ -11,6 +11,8 @@ import {
   remember, resolveView, targetLabel, viewForNote, type Draft, type Shape, type StoredView, type View,
 } from "../visuals.js";
 import { Icon } from "./Icon.js";
+import { FixCheck } from "./Notes.js";
+import { toCheck } from "../desk.js";
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
@@ -236,6 +238,8 @@ export function Visuals({ state, toast, onChanged, onPendingChange }: { state: S
   const [views, setViews] = useState<Record<string, StoredView>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  // The fix check's Send back line: open on one card at a time.
+  const [backId, setBackId] = useState<string | null>(null);
   const [fs, setFs] = useState<string | null>(null);
   const [verMenu, setVerMenu] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -570,6 +574,8 @@ export function Visuals({ state, toast, onChanged, onPendingChange }: { state: S
                                 )}
                               </div>
                             )}
+                            {toCheck(n) && <FixCheck n={n} open={backId === n.id} onOpen={() => setBackId(n.id)} onClose={() => setBackId(null)} toast={toast} onChanged={onChanged} />}
+                            {n.checked === true && <span class="vzkept"><Icon name="check" /> Kept</span>}
                           </div>
                           <button class="vztick" aria-label={n.status === "done" ? "Reopen" : "Mark done"} data-tip={n.status === "done" ? "Reopen" : "Mark done"} onClick={(e) => { e.stopPropagation(); void tick(n); }}>
                             <Icon name={n.status === "done" ? "check" : "circle"} />

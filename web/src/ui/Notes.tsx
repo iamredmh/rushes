@@ -24,6 +24,76 @@ export async function keepFix(n: Note, toast: (message: string) => void, onChang
   onChanged();
 }
 
+/**
+ * The fix check on a note the agent fixed: Keep, or Send back with one line of what's still wrong, which goes back
+ * to To do and on to the agent with the next Send. The notes panel and the Visuals tab's own list both use it.
+ */
+export function FixCheck({ n, open, onOpen, onClose, keys = false, toast, onChanged }: {
+  n: Note;
+  /** The Send back line is open on this card. */
+  open: boolean;
+  onOpen(): void;
+  onClose(): void;
+  /** The page has K and X for these (the notes panel beside a player): the tooltips say so. */
+  keys?: boolean;
+  toast(message: string): void;
+  onChanged(): void;
+}) {
+  const [text, setText] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setText("");
+    if (open) input.current?.focus();
+  }, [open]);
+  const submit = async () => {
+    try {
+      await api.post(`/api/notes/${n.id}/send-back`, { reply: text.trim() });
+      onClose();
+      toast("Sent back to To do");
+    } catch (e) {
+      toast(`Couldn't send that note back: ${(e as Error).message}`);
+    }
+    onChanged();
+  };
+  // A click, or Enter or Space on a button here, belongs to the check, never to the card it sits on (the Visuals
+  // card opens its note on both). Other keys go on, so the page's own shortcuts still work.
+  const stop = (e: Event) => e.stopPropagation();
+  const stopPress = (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && e.stopPropagation();
+  return open ? (
+    <form
+      class="nback"
+      onClick={stop}
+      onKeyDown={stopPress}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <input
+        ref={input}
+        class="input nbackin"
+        aria-label="What's still wrong?"
+        placeholder="What's still wrong?"
+        maxLength={4000}
+        value={text}
+        onInput={(e) => setText((e.target as HTMLInputElement).value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        }}
+      />
+      <button type="submit" class="btn sm" data-tip="Back to To do with your line  ↵">Send back</button>
+    </form>
+  ) : (
+    <div class="ncheck" role="group" aria-label="Check the fix" onClick={stop} onKeyDown={stopPress}>
+      <button type="button" class="btn sm" data-tip={keys ? "Keep this fix · K" : "Keep this fix"} onClick={() => void keepFix(n, toast, onChanged)}>Keep</button>
+      <button type="button" class="btn sm" data-tip={keys ? "Not fixed: back to To do · X" : "Not fixed: back to To do"} onClick={onOpen}>Send back</button>
+    </div>
+  );
+}
+
 export interface NotesProps {
   /** This tab's notes (already narrowed to the video being watched, where that applies). */
   notes: Note[];
@@ -189,27 +259,10 @@ export function Notes({
   const [ownBack, setOwnBack] = useState<string | null>(null);
   const backId = sendBack ? sendBack.id : ownBack;
   const setBackId = sendBack ? sendBack.set : setOwnBack;
-  const [backText, setBackText] = useState("");
-  const backInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    setBackText("");
-    if (backId) backInput.current?.focus();
-  }, [backId]);
   // A note no longer to check (kept, or sent back from another tab) closes its line.
   useEffect(() => {
     if (backId && !notes.some((n) => n.id === backId && toCheck(n))) setBackId(null);
   }, [notes, backId]);
-  const submitBack = async (n: Note) => {
-    try {
-      await api.post(`/api/notes/${n.id}/send-back`, { reply: backText.trim() });
-      setBackId(null);
-      toast("Sent back to To do");
-    } catch (e) {
-      toast(`Couldn't send that note back: ${(e as Error).message}`);
-    }
-    onChanged();
-  };
-
   const toggle = async (n: Note) => {
     try {
       await api.patch(`/api/notes/${n.id}`, { status: n.status === "done" ? "todo" : "done" });
@@ -277,37 +330,9 @@ export function Notes({
             {agent && <NoteBadge n={n} agent={agent} version={version} onSeek={onSeek} />}
             <NoteThread n={n} />
             {selectedId === n.id && cardCompare && cardCompare(n)}
-            {toCheck(n) && !readOnly && (backId === n.id ? (
-              <form
-                class="nback"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitBack(n);
-                }}
-              >
-                <input
-                  ref={backInput}
-                  class="input nbackin"
-                  aria-label="What's still wrong?"
-                  placeholder="What's still wrong?"
-                  maxLength={4000}
-                  value={backText}
-                  onInput={(e) => setBackText((e.target as HTMLInputElement).value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Escape") return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setBackId(null);
-                  }}
-                />
-                <button type="submit" class="btn sm" data-tip="Back to To do with your line  ↵">Send back</button>
-              </form>
-            ) : (
-              <div class="ncheck" role="group" aria-label="Check the fix">
-                <button type="button" class="btn sm" data-tip={sendBack ? "Keep this fix · K" : "Keep this fix"} onClick={() => void keepFix(n, toast, onChanged)}>Keep</button>
-                <button type="button" class="btn sm" data-tip={sendBack ? "Not fixed: back to To do · X" : "Not fixed: back to To do"} onClick={() => setBackId(n.id)}>Send back</button>
-              </div>
-            ))}
+            {toCheck(n) && !readOnly && (
+              <FixCheck n={n} open={backId === n.id} onOpen={() => setBackId(n.id)} onClose={() => setBackId(null)} keys={!!sendBack} toast={toast} onChanged={onChanged} />
+            )}
             {selectedId === n.id && cardExtra && <div class="nfmt">{cardExtra(n)}</div>}
           </div>
         ))}

@@ -406,6 +406,34 @@ test("an agent's reply shows under its note, with a way to see the version that 
   await expect(frame(page, "launch-carousel").locator("img")).toHaveAttribute("src", /p3-v2\.png/);
 });
 
+test("a fixed note is checked in the Visuals list too: Keep marks it kept, Send back takes a line and reopens it", async ({ page, rushes }) => {
+  await withVisuals(rushes);
+  const one = (await rushes.api("POST", "/api/notes", { stage: "visuals", scope: "whole", version: "v1", on: "launch-carousel/3", format: "4x5", text: "Too grey." })).note;
+  const two = (await rushes.api("POST", "/api/notes", { stage: "visuals", scope: "whole", version: "v1", on: "launch-carousel/3", format: "4x5", text: "Logo too small." })).note;
+  await rushes.api("POST", "/api/replies", { replies: [{ id: one.id, reply: "Greener in v2.", status: "done", fixVersion: "v2" }, { id: two.id, reply: "Bigger in v2.", status: "done", fixVersion: "v2" }] });
+  await openVisuals(page, rushes);
+  const grey = page.locator(".vznote", { hasText: "Too grey." });
+  const logo = page.locator(".vznote", { hasText: "Logo too small." });
+
+  // Keep: the note is kept, and the buttons go.
+  await grey.getByRole("button", { name: "Keep" }).click();
+  await expect(grey.locator(".vzkept")).toHaveText("Kept");
+  await expect(grey.getByRole("button", { name: "Keep" })).toHaveCount(0);
+  expect((await notesJson(rushes)).find((n) => n.id === one.id).checked).toBe(true);
+
+  // Send back: one line, then Enter. Clicking in it doesn't open the note on the card.
+  await logo.getByRole("button", { name: "Send back" }).click();
+  const line = logo.getByLabel("What's still wrong?");
+  await expect(line).toBeFocused();
+  await line.fill("Still too small on page 3");
+  await line.press("Enter");
+  await expect.poll(async () => (await notesJson(rushes)).find((n) => n.id === two.id).status).toBe("todo");
+  await expect(logo).not.toHaveClass(/done/);
+  await expect(logo.getByRole("button", { name: "Keep" })).toHaveCount(0);
+  const log = (await rushes.api("GET", "/api/log")).entries as { kind: string; text: string }[];
+  expect(log.find((e) => e.kind === "sent-back")?.text).toBe("Sent back: Logo too small.");
+});
+
 test("a page that cannot load says so, and a whole-image note still works", async ({ page, rushes }) => {
   await withVisuals(rushes);
   await page.route((url) => url.pathname.endsWith("/media") && url.searchParams.get("path") === "visuals/launch/p1.png", (route) => route.fulfill({ status: 404, body: "no" }));
