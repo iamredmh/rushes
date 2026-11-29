@@ -221,7 +221,8 @@ svg.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-wid
 .tab .lk { width: 14px; height: 14px; }
 .banner { display: flex; gap: 10px; align-items: center; margin: 12px 20px 0; padding: 10px 14px; border-radius: var(--r); background: var(--todo-soft); color: var(--todo); font-size: 15px; }
 .banner.lost { background: var(--over-soft); color: var(--over); font-weight: 500; }
-.toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: var(--raised); color: var(--text); padding: 10px 14px; border-radius: var(--r); font-size: 15px; box-shadow: 0 8px 30px var(--shadow); z-index: 40; display: flex; gap: 8px; align-items: center; }
+/* Bottom centre, above the status bar: never over the top bar's tabs and menus. */
+.toast { position: fixed; left: 50%; bottom: 40px; max-width: calc(100vw - 32px); transform: translateX(-50%); background: var(--raised); color: var(--text); padding: 10px 14px; border-radius: var(--r); font-size: 15px; box-shadow: 0 8px 30px var(--shadow); z-index: 40; display: flex; gap: 8px; align-items: center; }
 .pop { position: absolute; right: 20px; top: 62px; width: min(460px, calc(100% - 40px)); background: var(--raised); border-radius: var(--r-lg); padding: 16px; box-shadow: 0 16px 48px var(--shadow); z-index: 40; display: grid; gap: 12px; }
 .pop pre { margin: 0; background: var(--bg); border-radius: var(--r); padding: 12px 14px; font: 15px/1.6 var(--mono); white-space: pre-wrap; color: var(--text); }
 .pop h3 { margin: 0; font-size: 15px; font-weight: 600; }

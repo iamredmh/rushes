@@ -335,6 +335,10 @@ test("first run: the empty Picture page leads with Bring in a video, which bring
   await rushes.writeFiles([{ path: "renders/coast.mp4", video: true }]);
   await bring.click();
   await expect(page.getByRole("status")).toHaveText("Brought in your video");
+  // The toast keeps clear of the top bar and its Plan / Review / Assets tabs.
+  const toast = (await page.getByRole("status").boundingBox())!;
+  const bar = (await page.locator("header.top").boundingBox())!;
+  expect(toast.y).toBeGreaterThan(bar.y + bar.height);
   await videoReady(page);
 });
 
