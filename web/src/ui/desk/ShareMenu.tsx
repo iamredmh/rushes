@@ -1,5 +1,5 @@
 // §40: Share, in the top bar. Makes a link to the film's newest cut through Rushes Cloud, copies it, and lists the
-// film's live links with Copy and Turn off. Shown only when this desk has Rushes Cloud (GET /api/shares says available).
+// film's live links with Add (the newest cut), Copy link and Turn off. Shown only when this desk has Rushes Cloud (GET /api/shares says available).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api.js";
 import type { Video } from "../../types.js";
@@ -139,19 +139,21 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
                   ) : (
                     <span class="sp-until">{untilLabel(s.createdAt, s.expiresAt)}</span>
                   )}
-                  {newest && s.version !== newest.id ? (
-                    <button type="button" class="sp-send" aria-label={`Send Cut ${newest.id} to this link`} data-tip="Your guest sees it on the same link" onClick={() => void sendNewest(s)}>
-                      Send Cut {newest.id}
+                  <span class="sp-acts">
+                    {/* Adds the film's newest cut to this link: the guest sees it on the same link. */}
+                    {newest && s.version !== newest.id && (
+                      <button type="button" class="sp-act sp-send" aria-label={`Add Cut ${newest.id} to this link`} data-tip="Your guest sees it on the same link" onClick={() => void sendNewest(s)}>
+                        Add Cut {newest.id}
+                      </button>
+                    )}
+                    <button type="button" class="sp-act" aria-label={`Copy link to ${s.versionLabel}`} data-tip="Copy the link again" onClick={() => void copy(s.url).then((ok) => toast(ok ? "Link copied" : s.url))}>
+                      <Icon name="copy" />
+                      Copy link
                     </button>
-                  ) : (
-                    <span />
-                  )}
-                  <button type="button" class="ibtn" aria-label={`Copy the link to ${s.versionLabel}`} data-tip="Copy link" onClick={() => void copy(s.url).then((ok) => toast(ok ? "Link copied" : s.url))}>
-                    <Icon name="copy" />
-                  </button>
-                  <button type="button" class="ibtn" aria-label={`Turn off the link to ${s.versionLabel}`} data-tip="Turn off" onClick={() => void revoke(s)}>
-                    <Icon name="x" />
-                  </button>
+                    <button type="button" class="sp-act" aria-label={`Turn off the link to ${s.versionLabel}`} data-tip="The link stops working for everyone" onClick={() => void revoke(s)}>
+                      Turn off
+                    </button>
+                  </span>
                 </div>
               ))}
               {live.length > SHOWN && (

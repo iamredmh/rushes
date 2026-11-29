@@ -679,9 +679,16 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .sharepop .sp-make { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; border-radius: 6px; border: 0; cursor: pointer; font: inherit; font-size: var(--t-ui); }
 .sharepop .sp-make:disabled { opacity: .6; cursor: default; }
 .sharepop .sp-err { margin: 0; color: var(--over); font-size: var(--t-small); }
-.sharepop .sp-row { display: grid; grid-template-columns: auto 1fr auto auto auto; align-items: center; gap: 8px; padding: 2px 4px 2px 8px; }
-.sharepop .sp-send { height: 24px; padding: 0 9px; border: 0; border-radius: 5px; background: var(--accent-soft); color: var(--text); font: inherit; font-size: var(--t-small); font-weight: 600; cursor: pointer; white-space: nowrap; }
-.sharepop .sp-send:hover { background: var(--hover); }
+/* A live link: which cut and until when, then its buttons on a line of their own, each saying what it does. */
+.sharepop .sp-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 8px; padding: 4px 4px 6px 8px; }
+.sharepop .sp-row + .sp-row { border-top: 1px solid var(--line); padding-top: 8px; }
+.sharepop .sp-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.sharepop .sp-act { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: var(--hover); color: var(--text); font: inherit; font-size: var(--t-small); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.sharepop .sp-act:hover { background: var(--press); }
+.sharepop .sp-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sharepop .sp-act svg { width: 13px; height: 13px; }
+.sharepop .sp-send { background: var(--accent-soft); }
+.sharepop .sp-send:hover { background: var(--accent-soft-2); }
 .sharepop .sp-v { font-weight: 600; }
 .sharepop .sp-until { color: var(--text-3); font-size: var(--t-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sharepop .sp-plan { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--tint); color: var(--text-2); font-size: var(--t-small); }
