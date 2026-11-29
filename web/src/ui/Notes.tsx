@@ -1,15 +1,28 @@
 import type { ComponentChildren, RefObject } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl } from "../api.js";
 import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
 import type { Mark, Note } from "../types.js";
-import { markTitle, noteState } from "../desk.js";
+import { markTitle, noteState, toCheck } from "../desk.js";
 import { NoteBadge, NoteThread, type NotesAgent } from "./agent/NoteThread.js";
 import { FormatScope } from "./FormatScope.js";
 import { Icon } from "./Icon.js";
 
-/** The list's All / To do / Done filter. */
-export type Filter = "all" | "todo" | "done";
+/** The list's All / To do / Done filter, and To check (the fix check: done notes the agent fixed, to Keep or Send back). */
+export type Filter = "all" | "todo" | "done" | "check";
+
+/** Whether a note shows under a filter. */
+export const inFilter = (n: Note, f: Filter): boolean => (f === "all" ? true : f === "check" ? toCheck(n) : n.status === f);
+
+/** The fix check's Keep: the user checked the agent's fix and keeps it. */
+export async function keepFix(n: Note, toast: (message: string) => void, onChanged: () => void): Promise<void> {
+  try {
+    await api.post(`/api/notes/${n.id}/keep`, {});
+  } catch (e) {
+    toast(`Couldn't keep that fix: ${(e as Error).message}`);
+  }
+  onChanged();
+}
 
 export interface NotesProps {
   /** This tab's notes (already narrowed to the video being watched, where that applies). */
@@ -64,34 +77,47 @@ export interface NotesProps {
   filter?: Filter;
   /** §28.5: from the notes panel, each card's badge and reply box (its thread shows without). */
   agent?: NotesAgent;
+  /** Before / After: shown under the selected card when it is a fixed note (the Timeline's switch). */
+  cardCompare?(n: Note): ComponentChildren;
+  /** The fix check: the card whose Send back line is open, when the page holds it (its X key); the list's own otherwise. */
+  sendBack?: { id: string | null; set(id: string | null): void };
 }
 
-/** All, To do and Done as one menu, for the notes panel's tab row (Red, round 2), where the Notes tab already counts to-dos. */
-export function NoteFilterMenu({ filter, onChange }: { filter: Filter; onChange(f: Filter): void }) {
+const FILTERS: readonly Filter[] = ["all", "todo", "done", "check"];
+const isFilter = (v: string): v is Filter => (FILTERS as readonly string[]).includes(v);
+
+/**
+ * All, To do and Done as one menu, for the notes panel's tab row (Red, round 2), where the Notes tab already counts to-dos.
+ * To check, with its count, while any note waits for the user's check (or while it is the filter in use).
+ */
+export function NoteFilterMenu({ filter, onChange, check = 0 }: { filter: Filter; onChange(f: Filter): void; check?: number }) {
   return (
     <span class="onwrap nfilter">
       <select class="sel" aria-label="Filter notes" value={filter} onChange={(e) => {
         const v = (e.target as HTMLSelectElement).value;
-        if (v === "all" || v === "todo" || v === "done") onChange(v);
+        if (isFilter(v)) onChange(v);
         (e.target as HTMLSelectElement).blur();
       }}>
         <option value="all">All</option>
         <option value="todo">To do</option>
         <option value="done">Done</option>
+        {(check > 0 || filter === "check") && <option value="check">{check > 0 ? `To check (${check})` : "To check"}</option>}
       </select>
       <Icon name="chev" />
     </span>
   );
 }
 
-/** All, To do (with its count) and Done. */
-export function NoteFilter({ filter, onChange, todo }: { filter: Filter; onChange(f: Filter): void; todo: number }) {
+/** All, To do (with its count), Done, and To check (with its count) while any note waits for the user's check. */
+export function NoteFilter({ filter, onChange, todo, check = 0 }: { filter: Filter; onChange(f: Filter): void; todo: number; check?: number }) {
+  const shown = FILTERS.filter((f) => f !== "check" || check > 0 || filter === "check");
   return (
     <div class="seg" role="group" aria-label="Filter notes">
-      {(["all", "todo", "done"] as const).map((f) => (
+      {shown.map((f) => (
         <button aria-pressed={filter === f} onClick={() => onChange(f)}>
-          {f === "all" ? "All" : f === "todo" ? "To do" : "Done"}
+          {f === "all" ? "All" : f === "todo" ? "To do" : f === "done" ? "Done" : "To check"}
           {f === "todo" && todo > 0 && <span class="n">{todo}</span>}
+          {f === "check" && check > 0 && <span class="n">{check}</span>}
         </button>
       ))}
     </div>
@@ -141,7 +167,7 @@ const MARK_KINDS: { kind: MarkKind; label: string }[] = [
 /** The notes column used on every tab: list, filter, done circles and the note box. */
 export function Notes({
   notes, version, placeholder, attachments, inputRef, toast, onAdd, onSeek, onPick, onChanged, onTextChange, target, marks, onLabel, fixedTimes, selectedId,
-  formatTag, cardExtra, formatScope, listFooter, readOnly, instead, filter: shownFilter, agent,
+  formatTag, cardExtra, formatScope, listFooter, readOnly, instead, filter: shownFilter, agent, cardCompare, sendBack,
 }: NotesProps) {
   const [ownFilter, setFilter] = useState<Filter>("all");
   const filter = shownFilter ?? ownFilter;
@@ -153,11 +179,36 @@ export function Notes({
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const toggleOpen = (id: string) => setOpened((s) => { const next = new Set(s); next.has(id) ? next.delete(id) : next.add(id); return next; });
   const todo = notes.filter((n) => n.status === "todo").length;
+  const checks = notes.filter(toCheck).length;
   const footer = listFooter?.(filter) ?? null;
   const placed = notes
     .map((n) => ({ n, at: fixedTimes ? { t: n.t, tOut: n.tOut, from: null } : placeNote(n, version) }))
-    .filter(({ n }) => filter === "all" || n.status === filter)
+    .filter(({ n }) => inFilter(n, filter))
     .sort((a, b) => (a.at.t ?? -1) - (b.at.t ?? -1));
+  // The fix check's Send back line: one card at a time, held by the page when it has a key for it.
+  const [ownBack, setOwnBack] = useState<string | null>(null);
+  const backId = sendBack ? sendBack.id : ownBack;
+  const setBackId = sendBack ? sendBack.set : setOwnBack;
+  const [backText, setBackText] = useState("");
+  const backInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    setBackText("");
+    if (backId) backInput.current?.focus();
+  }, [backId]);
+  // A note no longer to check (kept, or sent back from another tab) closes its line.
+  useEffect(() => {
+    if (backId && !notes.some((n) => n.id === backId && toCheck(n))) setBackId(null);
+  }, [notes, backId]);
+  const submitBack = async (n: Note) => {
+    try {
+      await api.post(`/api/notes/${n.id}/send-back`, { reply: backText.trim() });
+      setBackId(null);
+      toast("Sent back to To do");
+    } catch (e) {
+      toast(`Couldn't send that note back: ${(e as Error).message}`);
+    }
+    onChanged();
+  };
 
   const toggle = async (n: Note) => {
     try {
@@ -188,11 +239,11 @@ export function Notes({
     <div class="panel side notes" role="region" aria-label="Notes">
       {shownFilter === undefined && (
         <div class="ph">
-          <NoteFilter filter={filter} onChange={setFilter} todo={todo} />
+          <NoteFilter filter={filter} onChange={setFilter} todo={todo} check={checks} />
         </div>
       )}
       <div class="list">
-        {placed.length === 0 && <div class="none">{filter !== "all" ? "Nothing here." : footer ? "None on this format." : readOnly ? "No notes yet." : "No notes yet. Pause on a moment and write one below."}</div>}
+        {placed.length === 0 && <div class="none">{filter === "check" ? "Nothing to check." : filter !== "all" ? "Nothing here." : footer ? "None on this format." : readOnly ? "No notes yet." : "No notes yet. Pause on a moment and write one below."}</div>}
         {placed.map(({ n, at }) => (
           // Keyed (review M3): a card that shows on the next format keeps its node, and its focus.
           <div key={n.id} class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}`} data-note={n.id} aria-current={selectedId === n.id ? "true" : undefined}>
@@ -225,6 +276,38 @@ export function Notes({
             )}
             {agent && <NoteBadge n={n} agent={agent} version={version} onSeek={onSeek} />}
             <NoteThread n={n} />
+            {selectedId === n.id && cardCompare && cardCompare(n)}
+            {toCheck(n) && !readOnly && (backId === n.id ? (
+              <form
+                class="nback"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitBack(n);
+                }}
+              >
+                <input
+                  ref={backInput}
+                  class="input nbackin"
+                  aria-label="What's still wrong?"
+                  placeholder="What's still wrong?"
+                  maxLength={4000}
+                  value={backText}
+                  onInput={(e) => setBackText((e.target as HTMLInputElement).value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape") return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setBackId(null);
+                  }}
+                />
+                <button type="submit" class="btn sm" data-tip="Back to To do with your line  ↵">Send back</button>
+              </form>
+            ) : (
+              <div class="ncheck" role="group" aria-label="Check the fix">
+                <button type="button" class="btn sm" data-tip={sendBack ? "Keep this fix · K" : "Keep this fix"} onClick={() => void keepFix(n, toast, onChanged)}>Keep</button>
+                <button type="button" class="btn sm" data-tip={sendBack ? "Not fixed: back to To do · X" : "Not fixed: back to To do"} onClick={() => setBackId(n.id)}>Send back</button>
+              </div>
+            ))}
             {selectedId === n.id && cardExtra && <div class="nfmt">{cardExtra(n)}</div>}
           </div>
         ))}

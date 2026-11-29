@@ -13,6 +13,20 @@
 //
 // Prior art: a Review Board issue (open, resolved, dropped) and a Kitsu task (waiting for approval, retake,
 // approved) are both a status read with whose turn it is; here, a batch means it is the agent's turn.
+//
+// The fix check: a flag beside the table, `checked`, not a state of its own. A done note the agent fixed in a cut waits
+// for the user to look at the fix (Before / After), then Keep it or Send it back.
+//
+//   checked null    Nothing to check: every note from before, any note not done, a note the user ticked done
+//                   themselves, and a note the agent resolved with no fixVersion.
+//   checked false   To check: the agent resolved it with a fixVersion (rushes_reply, POST /api/replies), or named a
+//                   new fixVersion on a note already done.
+//   checked true    Kept: the user checked the fix and kept it. A quiet mark on the card.
+//
+//   done (to check) --keep-->      done (checked true)
+//   done            --send back--> todo  The reopen move, with the user's line ("What's still wrong?") added to the
+//                                        note's replies, so the next Send takes the note with it. checked: null.
+//   Any move that leaves done (reopen) clears checked to null.
 import type { Note } from "./schema.js";
 
 export const NOTE_STATES = ["todo", "sent", "done"] as const;
@@ -103,6 +117,39 @@ export function leftAsking(n: Pick<Note, "status" | "batch" | "replies">): boole
  */
 export const unfinishedLine = (said: string | null | undefined): string =>
   said ? `Not finished: ${said}` : "The run ended before this note was answered";
+
+type Checkable = Pick<Note, "status" | "batch" | "checked">;
+
+/** The fix check: a done note the agent fixed in a cut, waiting for the user's Keep or Send back. */
+export const toCheck = (n: Checkable): boolean => noteState(n) === "done" && n.checked === false;
+
+/**
+ * The fix check after the agent's reply (applyReply), given the state and fixVersion the note had before it: to check
+ * when it is done with a fixVersion that is new (just resolved, or a new cut named); cleared once it isn't done; as it
+ * was otherwise (a kept note stays kept through a reply that names no new cut).
+ */
+export function checkedAfterReply(n: Pick<Note, "status" | "batch" | "checked" | "fixVersion">, before: { state: NoteState; fixVersion: string | null }): Note["checked"] {
+  if (noteState(n) !== "done") return null;
+  if (n.fixVersion && (before.state !== "done" || n.fixVersion !== before.fixVersion)) return false;
+  return n.checked;
+}
+
+/** Keep: the user checked the fix and keeps it. Only a note to check can be kept. */
+export function keepNote(n: Checkable): void {
+  if (!toCheck(n)) throw new Error(`can't keep a note that is ${noteState(n)}${n.checked === true ? " and already kept" : n.checked === null ? " with nothing to check" : ""}`);
+  n.checked = true;
+}
+
+/**
+ * Send back: the fix isn't right. A done note reopens to to do (it leaves its batch, so the next Send takes it), the
+ * user's line, when they wrote one, is added to its replies, and there is nothing left to check.
+ */
+export function sendBackNote(n: Pick<Note, "status" | "batch" | "checked" | "replies">, text: string, now = new Date()): void {
+  moveNote(n, { type: "reopen" });
+  n.checked = null;
+  const line = text.trim();
+  if (line !== "") n.replies.push({ by: "user", text: line, at: now.toISOString(), back: true });
+}
 
 /** The note with its state, as the server hands it out. A copy: the stored note never carries one. */
 export const withState = <T extends Pick<Note, "status" | "batch">>(n: T): T & { state: NoteState } => ({ ...n, state: noteState(n) });

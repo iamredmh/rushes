@@ -9,7 +9,7 @@ import { addFile, addFormat, addVariant, addVersion, ensureProjectIdOnce, inPlay
 import { addTake, allSections, editSection, filmScript, filmScriptDraft, setSections } from "../core/script.js";
 import { chooseFilm, filmPlace, firstFilm, noteOnFilm } from "../core/films.js";
 import { moveToFirstFilmOnce } from "./films.js";
-import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes } from "../core/notes.js";
+import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes, keepFix, sendBackFix } from "../core/notes.js";
 import { FORMAT_ID_RE, MAX_FORMATS, isPictureSize, labelOfId, versionFormats } from "../core/formats.js";
 import { createBatch, latestBatch } from "../core/batches.js";
 import { markSent, noteState, NOTE_STATES, withState, type NoteState } from "../core/noteState.js";
@@ -142,6 +142,9 @@ const UserEditBody = z.object({
   status: z.enum(["todo", "done"]).optional(),
   format: formatId.nullable().optional(),
 });
+
+// The fix check's Send back: the user's one line on what is still wrong (it may be left empty).
+const SendBackBody = z.object({ reply: z.string().max(4000).optional() });
 
 const RepliesBody = z.object({
   replies: z
@@ -1199,6 +1202,17 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   });
 
   // §35: notes go one way. There is no route for the user's answer on a note (§28.5's POST /api/notes/:id/replies).
+  // The fix check (noteState.ts): Keep marks a fix the agent made as checked; Send back reopens the note to to do with
+  // the user's line on it, which goes to the agent with the note on the next Send (not an answer in a conversation).
+  app.post("/api/notes/:id/keep", async (c) => {
+    const { result } = await store.update("notes", (f) => keepFix(f, c.req.param("id")));
+    return c.json({ note: withState(result) });
+  });
+  app.post("/api/notes/:id/send-back", async (c) => {
+    const b = await body(c, SendBackBody);
+    const { result } = await store.update("notes", (f) => sendBackFix(f, c.req.param("id"), b.reply ?? ""));
+    return c.json({ note: withState(result) });
+  });
 
   // ---- §35.5: Attention items ----
   app.post("/api/attention", async (c) => {

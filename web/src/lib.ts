@@ -45,6 +45,26 @@ export function placeNote(note: Note, version: string | null): { t: number | nul
   return { t: note.t, tOut: note.tOut, from };
 }
 
+/** Before / After: the side shown, Before the cut the note was written on, After the cut that fixed it. */
+export type FixSide = "before" | "after";
+
+/**
+ * Before / After on a fixed Picture note: the cut it was written on and its time there, and the cut that fixed it and
+ * the fix's time (fixT, or the note's own time when the agent gave none). Null for a note that isn't done, wasn't fixed
+ * in another cut, or names a cut the film no longer has. A note on the whole cut has no time on either side.
+ */
+export function fixPair(
+  n: Pick<Note, "stage" | "status" | "version" | "fixVersion" | "t" | "fixT">,
+  versions: readonly Pick<Version, "id">[],
+): Record<FixSide, { version: string; t: number | null }> | null {
+  if (n.stage !== "picture" || n.status !== "done" || !n.version || !n.fixVersion || n.fixVersion === n.version) return null;
+  if (!versions.some((v) => v.id === n.version) || !versions.some((v) => v.id === n.fixVersion)) return null;
+  return { before: { version: n.version, t: n.t }, after: { version: n.fixVersion, t: n.fixT ?? n.t } };
+}
+
+/** The picture's label while comparing: "Before · Cut v3", "After · Cut v4". */
+export const fixSideLabel = (side: FixSide, version: string): string => `${side === "before" ? "Before" : "After"} · Cut ${version}`;
+
 /** "1:12.40", "0:31.05–0:33.10" or "Whole". */
 export function noteTime(t: number | null, tOut: number | null): string {
   if (t === null) return "Whole";

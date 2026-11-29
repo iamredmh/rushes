@@ -429,19 +429,22 @@ export const noteLite = (n: Note): NoteLite => ({ id: n.id, batch: n.batch, stat
 /** How many of a thread's last replies a card shows before Show all. */
 export const THREAD_SHOWN = 3;
 
-/** A line of a note's thread: the agent's reply, its plain text, and its local time ("" for a legacy reply with none). */
-export interface ThreadLine { by: "agent"; text: string; time: string }
+/** A line of a note's thread: the agent's reply (or the user's line when they sent a fix back), its plain text, and its
+ *  local time ("" for a legacy reply with none). */
+export interface ThreadLine { by: "agent" | "user"; text: string; time: string }
 
 /**
  * A note's thread as its card shows it: the last THREAD_SHOWN replies, oldest first, with "Show all (n)" when there are
  * more (all of them once `all`). A note from before threads, with its old `reply` and nothing in `replies`, shows that
  * text as the agent's (the server migrates it into replies[0] when it reads a file, so this is a fallback). §35: the
- * thread is the agent's replies, read-only; an answer the user wrote on a note before 0.14.0 is kept but not shown.
+ * thread is the agent's replies, read-only; an answer the user wrote on a note before 0.14.0 is kept but not shown. The
+ * fix check: a line the user wrote when they sent a fix back (`back`) is shown, as theirs.
  */
 export function noteThread(n: Pick<Note, "reply" | "replies">, all = false): { lines: ThreadLine[]; more: string | null } {
-  const agents = n.replies.filter((r) => r.by === "agent");
-  const lines: ThreadLine[] = agents.length > 0
-    ? agents.map((r) => ({ by: "agent" as const, text: r.text, time: clock(new Date(r.at)) }))
+  // The fix check: the user's line when they sent a fix back shows too, in order, as theirs.
+  const shown = n.replies.filter((r) => r.by === "agent" || r.back === true);
+  const lines: ThreadLine[] = shown.length > 0
+    ? shown.map((r) => ({ by: r.by, text: r.text, time: clock(new Date(r.at)) }))
     : n.replies.length === 0 && n.reply.trim() !== "" ? [{ by: "agent", text: n.reply.trim(), time: "" }] : [];
   if (all || lines.length <= THREAD_SHOWN) return { lines, more: null };
   return { lines: lines.slice(-THREAD_SHOWN), more: `Show all (${lines.length})` };

@@ -58,6 +58,8 @@ export function NoteBadge({ n, agent, version, onSeek }: { n: Note; agent: Notes
       <div class="nbadge fixed">
         <Icon name="check" />
         {go ? <button type="button" class="nfix" dir="auto" onClick={press}>{text}</button> : <span dir="auto">{text}</span>}
+        {/* The fix check: kept by the user, a quiet mark after the fix. */}
+        {n.checked === true && <span class="nkept" role="img" aria-label="Checked: you kept this fix" data-tip="You checked this fix and kept it"><Icon name="check" />Kept</span>}
       </div>
     );
   }
@@ -82,7 +84,9 @@ export function NoteThread({ n }: { n: Note }) {
       )}
       {lines.map((l, i) => (
         <div key={i} class={`nline ${l.by}`}>
-          <span class="nwho" role="img" aria-label="Agent"><Icon name="reply" /></span>
+          {l.by === "user"
+            ? <span class="nwho" role="img" aria-label="You, sending it back"><Icon name="undo" /></span>
+            : <span class="nwho" role="img" aria-label="Agent"><Icon name="reply" /></span>}
           {/* The reply as written, its hidden characters spelled out (as an ask card's command), line by line. */}
           <span class="ntext" dir="auto">
             {threadParts(l.text).map((parts, j) => (

@@ -1005,6 +1005,8 @@ export function App() {
             <span><kbd>V</kbd></span><span>Select</span>
             <span><kbd>F</kbd></span><span>Full screen</span>
             <span><kbd>P</kbd></span><span>Proxies on or off</span>
+            <span><kbd>A</kbd></span><span>Before or after, on a fixed note</span>
+            <span><kbd>K</kbd> <kbd>X</kbd></span><span>Keep or send back a fix</span>
             <span><kbd>1</kbd></span><span>Plan</span>
             <span><kbd>2</kbd>–<kbd>6</kbd></span><span>Review: Timeline, Voice, Music, Effects, Timeline</span>
             <span><kbd>7</kbd> <kbd>8</kbd></span><span>Visuals, Assets</span>

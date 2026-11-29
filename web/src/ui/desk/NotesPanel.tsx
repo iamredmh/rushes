@@ -8,6 +8,7 @@
 import { createContext, type RefObject } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { footLine, revealText } from "../../agent.js";
+import { toCheck } from "../../desk.js";
 import { AgentRow, type AgentPanel } from "../agent/AgentRow.js";
 import { AskCards } from "../agent/AskCard.js";
 import { LiveStrip } from "../agent/LiveStrip.js";
@@ -325,7 +326,7 @@ export function NotesPanel(props: NotesPanelProps) {
             All tabs
           </button>
         )}
-        {tab === "notes" && <NoteFilterMenu filter={noteFilter} onChange={setNoteFilter} />}
+        {tab === "notes" && <NoteFilterMenu filter={noteFilter} onChange={setNoteFilter} check={props.notes.filter(toCheck).length} />}
         {narrow && (
           <button type="button" class="ibtn" aria-label={HIDE} data-tip={HIDE} onClick={() => desk.setShown(false)}>
             <Icon name="x" />

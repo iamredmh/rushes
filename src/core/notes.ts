@@ -6,7 +6,7 @@ import { InvalidError, NotFoundError, RushesError } from "./errors.js";
 import { labelOfId, versionFormats } from "./formats.js";
 import { noteOnFilm } from "./films.js";
 import { newId } from "./ids.js";
-import { noteState, setStatus, type NoteState } from "./noteState.js";
+import { checkedAfterReply, keepNote, noteState, sendBackNote, setStatus, type NoteState } from "./noteState.js";
 
 export interface NewNote {
   stage: Stage;
@@ -68,10 +68,13 @@ export function applyReply(file: NotesFile, r: Reply, now = new Date()): Note {
     const text = r.reply.trim();
     if (text !== "") n.replies.push({ by: "agent", text, at: now.toISOString() });
   }
+  const before = { state: noteState(n), fixVersion: n.fixVersion };
   // A status is a move in the note's lifecycle (noteState.ts): done to todo reopens it, which leaves its batch.
   setStatus(n, r.status);
   if (r.fixT !== undefined) n.fixT = r.fixT;
   if (r.fixVersion !== undefined) n.fixVersion = r.fixVersion;
+  // The fix check: resolved with a fixVersion, the user has a fix to look at.
+  n.checked = checkedAfterReply(n, before);
   return n;
 }
 
@@ -105,7 +108,27 @@ export function applyUserEdit(file: NotesFile, e: UserEdit, check?: (next: Note,
   // Status and batch move together, by the lifecycle's rules (noteState.ts); the rest is the user's edit.
   const life = { status: n.status, batch: n.batch };
   setStatus(life, e.status);
-  Object.assign(n, { ...parsed.data, ...life });
+  // The fix check: a note reopened has nothing left to check.
+  Object.assign(n, { ...parsed.data, ...life, checked: noteState(life) === "done" ? n.checked : null });
+  return n;
+}
+
+/** The fix check's Keep: the user checked the agent's fix and keeps it. A note with nothing to check is refused. */
+export function keepFix(file: NotesFile, id: string): Note {
+  const n = find(file, id);
+  try {
+    keepNote(n);
+  } catch {
+    throw new RushesError("There's no fix to check on this note.", 409, "nothing_to_check");
+  }
+  return n;
+}
+
+/** The fix check's Send back: a done note goes back to to do, with the user's line (what's still wrong) in its replies. */
+export function sendBackFix(file: NotesFile, id: string, text: string, now = new Date()): Note {
+  const n = find(file, id);
+  if (noteState(n) !== "done") throw new RushesError("Only a done note can be sent back.", 409, "not_done");
+  sendBackNote(n, text, now);
   return n;
 }
 

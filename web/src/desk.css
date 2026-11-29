@@ -694,3 +694,22 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .sharepop .sp-plan { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--tint); color: var(--text-2); font-size: var(--t-small); }
 .sharepop .sp-more { justify-self: start; margin: 2px 0 0 8px; border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: var(--t-small); font-weight: 600; cursor: pointer; }
 .sharepop .sp-approved { color: var(--done); font-weight: 600; }
+
+/* Before / After on a fixed note: the switch on its card, and over the picture the cut on screen and the switch. */
+.note .ncmp { grid-column: 2; margin-top: 6px; }
+.cmpseg { padding: 2px; }
+.cmpseg button { height: 26px; padding: 0 10px; font-size: var(--t-small); }
+.cmpbar { position: absolute; left: 10px; top: 10px; z-index: 6; display: flex; align-items: center; gap: 8px; }
+.cmpbar .cmpseg { background: var(--scrim); }
+.cmpbar .cmpseg button { color: var(--on-black); }
+.cmpbar .cmpseg button[aria-pressed="true"] { background: var(--on-black); color: var(--black); }
+.cmplabel { padding: 5px 10px; border-radius: 6px; background: var(--scrim); color: var(--on-black); font: 600 var(--t-ui) var(--sans); white-space: nowrap; }
+.cmplabel.after::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--done); vertical-align: 1px; }
+.cmplabel.before::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--on-black); box-sizing: border-box; vertical-align: 1px; }
+
+/* The fix check: Keep and Send back on a note the agent fixed, the one line when it goes back, and Kept once kept. */
+.note .ncheck { grid-column: 2; display: flex; gap: 6px; margin-top: 6px; }
+.note .nback { grid-column: 2; display: flex; gap: 6px; margin-top: 6px; }
+.note .nbackin { min-height: 0; height: 28px; padding: 4px 8px; border-radius: 6px; font-size: var(--t-small); }
+.nbadge .nkept { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--text-3); }
+.nline.user .nwho svg.ic { width: 14px; height: 14px; color: var(--todo); }

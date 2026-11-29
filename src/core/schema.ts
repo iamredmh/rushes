@@ -333,7 +333,9 @@ export function markLabel(m: Mark): string {
  * One message in a note's thread: the agent's reply. `by: "user"` is an answer written on a note before §35 (0.14.0):
  * still read, so old files load, but never shown and never written now. No length cap here, so stored data always loads.
  */
-export const ReplySchema = z.object({ by: z.enum(["agent", "user"]), text: z.string().trim().min(1), at: z.string() });
+// The fix check: `back` marks the user's line when they sent a fix back ("What's still wrong?"); the user's answers from before §35
+// carry none, and stay hidden.
+export const ReplySchema = z.object({ by: z.enum(["agent", "user"]), text: z.string().trim().min(1), at: z.string(), back: z.literal(true).optional() });
 export type NoteReply = z.infer<typeof ReplySchema>;
 
 /** A note from before threads: its one `reply` becomes the thread's first entry, stamped with the note's createdAt. */
@@ -388,6 +390,9 @@ export const NoteSchema = z.preprocess(withThread, z
     replies: z.array(ReplySchema).default([]),
     fixT: seconds.nullable().default(null),
     fixVersion: z.string().nullable().default(null),
+    // The fix check: whether the user has checked a fix the agent made (noteState.ts, beside the table). null: nothing to check
+    // (every older note, and any note the agent didn't resolve with a fixVersion); false: to check; true: kept.
+    checked: z.boolean().nullable().default(null),
     batch: z.string().nullable().default(null),
     createdAt: z.string(),
     by: z.enum(["user", "agent"]).default("user"),

@@ -1,16 +1,17 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame } from "../api.js";
-import { noteTarget, rulerMarks, type Selection, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
+import { noteTarget, rulerMarks, type Selection, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
 import {
-  BOX_REASON, boxFrom, boxShowsOn, contentRect, fmt, frameAt, noteFormatTag, noteTime, otherFormatNotes, placeNote, RESHAPE_MS, reshapeKeyframes, scopeHint, shotAt,
+  BOX_REASON, boxFrom, boxShowsOn, contentRect, fixPair, fixSideLabel, type FixSide, fmt, frameAt, noteFormatTag, noteTime, otherFormatNotes, placeNote, RESHAPE_MS, reshapeKeyframes, scopeHint, shotAt,
   shotLabel, shotSeek, snap, spacePressesButton, stepFrame, testFlags, versionFormats, visibleNotes, proxiesTip, stallsSayHint, STALL_MIN_MS, choosePlaying, stepDown, playingLabel, LADDER_TOP, type LadderState,
   type FormatView, type ProxyProgress,
 } from "../lib.js";
 import type { Asset, Note, ProxyJob, State, Video, Version } from "../types.js";
 import { FormatScope } from "./FormatScope.js";
 import { Icon } from "./Icon.js";
-import { escapeIsFree, NotesPanel, useNoteBox } from "./desk/NotesPanel.js";
+import { inFilter, keepFix } from "./Notes.js";
+import { escapeIsFree, NotesPanel, PanelContext, useNoteBox } from "./desk/NotesPanel.js";
 import { takeNotesOf } from "./desk/useTakeSelection.js";
 import { tabLabel, timelineNotes } from "../tabNotes.js";
 import { OtherFormats } from "./OtherFormats.js";
@@ -26,6 +27,39 @@ import { useTimeView, useTrackHeights } from "./desk/tracks.js";
 import { RowSizer, timelineWheel, ZoomRow } from "./desk/ZoomBar.js";
 import { DEFAULT_SPLIT, type ReviewClock, SplitDivider, splitPanel, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
 import { shortLabel } from "../versions.js";
+
+/**
+ * Before / After: the other cut's frame over the player, paused at the note's time there. Both sides stay loaded while
+ * comparing, so the switch (and its key) flips at once rather than reloading a file.
+ */
+function CompareFrame({ src, t, shown, version }: { src: string; t: number; shown: boolean; version: string }) {
+  const el = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = el.current;
+    if (!v) return;
+    const go = () => {
+      v.pause();
+      v.currentTime = Math.min(t, v.duration || t);
+    };
+    if (v.readyState >= 1) go();
+    else v.addEventListener("loadedmetadata", go, { once: true });
+    return () => v.removeEventListener("loadedmetadata", go);
+  }, [src, t]);
+  return <video ref={el} class="cmpvid" src={src} data-version={version} hidden={!shown} muted playsInline preload="auto" />;
+}
+
+/** Before | After, on the selected fixed note's card and over the picture while comparing. */
+function CompareSwitch({ side, onSide }: { side: FixSide | null; onSide(to: FixSide): void }) {
+  return (
+    <div class="seg cmpseg" role="group" aria-label="Before or after the fix">
+      {(["before", "after"] as const).map((to) => (
+        <button type="button" aria-pressed={side === to} data-tip={to === "before" ? "The cut this note was written on · A" : "The cut that fixed it · A"} onClick={() => onSide(to)}>
+          {to === "before" ? "Before" : "After"}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 declare global {
   interface Window {
@@ -155,6 +189,11 @@ export function Picture({
   // R6: the note last clicked in the list. Its box shows on the frame, and it stays selected
   // across a format switch (the frame shows its box only on the cut it was drawn on).
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Before / After on the selected fixed note: the side on screen while comparing, null otherwise. Playing, stepping or
+  // seeking, Esc, or another note ends it.
+  const [compare, setCompare] = useState<{ id: string; side: FixSide } | null>(null);
+  // The fix check: the card whose Send back line is open (X opens it on the selected note).
+  const [backId, setBackId] = useState<string | null>(null);
   const [noteHasText, setNoteHasText] = useState(false);
   // §27, 5.4: whether the note box has focus, so the Note tool shows as the one in use.
   const [noteFocused, setNoteFocused] = useState(false);
@@ -164,6 +203,7 @@ export function Picture({
   // Lets go of the menu's choice; a marked range stays (it has its own control).
   const clearSelection = () => setAim("frame");
   const openNoteBox = useNoteBox(input);
+  const desk = useContext(PanelContext);
   // §27, 5.5: the level and mute, remembered per browser; §27, 5.4: the timeline's share of the column, once dragged.
   const [sound, setSound] = useVolume();
   const split = useSplit();
@@ -265,6 +305,16 @@ export function Picture({
     }
     onChanged();
   };
+  // Before / After belongs to the note it was opened on: another note, or none, ends it.
+  useEffect(() => {
+    if (compare && compare.id !== selectedId) setCompare(null);
+  }, [selectedId]);
+  // A note no longer fixed in another cut (sent back, say) ends it too.
+  useEffect(() => {
+    const n = compare ? notes.find((x) => x.id === compare.id) : undefined;
+    if (compare && (!n || !fixPair(n, video.versions))) setCompare(null);
+  }, [notes]);
+
   // R6, review M4: a selected note that no longer shows (another format on screen, or the note
   // narrowed away by an agent) lets go of the selection.
   useEffect(() => {
@@ -420,6 +470,7 @@ export function Picture({
   const toggle = () => {
     const v = ref.current;
     if (!v) return;
+    setCompare(null);
     if (v.paused) {
       // From the cut's end, play starts again from the top, as the cut does (review M6).
       if (cutEnd.current !== null && v.currentTime >= cutEnd.current - 1e-3) v.currentTime = 0;
@@ -428,6 +479,7 @@ export function Picture({
     else v.pause();
   };
   const step = (n: number) => {
+    setCompare(null);
     ref.current?.pause();
     seek(stepFrame(liveTime(), fps, n, duration));
   };
@@ -623,7 +675,20 @@ export function Picture({
     else if (k === "v") selectTool();
     // §36.7: P turns proxies on and off, on a shelved film too (it changes nothing in the project).
     else if (k === "p" && ffmpeg && onProxiesChange && !e.repeat) onProxiesChange(!proxiesOn);
-    else if (escapeIsFree(e)) clearSelection();
+    else if (escapeIsFree(e)) {
+      // One Escape does one thing: Before / After first, then the target's menu.
+      if (compare) setCompare(null);
+      else clearSelection();
+    }
+    // Before / After on the selected fixed note; Keep and Send back on a note to check. Not on a shelved film.
+    else if (k === "a" && !e.repeat && selected && fixPair(selected, video.versions)) flipSide(selected);
+    else if (k === "k" && !readOnly && !e.repeat && selected && toCheck(selected)) void keepFix(selected, toast, onChanged);
+    else if (k === "x" && !readOnly && !e.repeat && selected && toCheck(selected)) {
+      e.preventDefault();
+      setBackId(selected.id);
+      // The line is in the notes panel: shown first when it is hidden, or showing Activity.
+      if (desk && (!desk.shown || desk.log.open || desk.proxies?.open)) desk.revealNotes(() => document.querySelector<HTMLInputElement>(".nbackin")?.focus());
+    }
     else if (k === "f") { e.preventDefault(); if (!e.repeat) fullScreen(); }
     // Premiere's keys for the timeline's zoom: = in, - out, \ the whole cut (\ alone is the notes panel's, on the desk).
     else if (e.key === "=" || e.key === "+") { e.preventDefault(); tv.set(zoomView(tv.view, duration, 0.5, t)); }
@@ -713,13 +778,48 @@ export function Picture({
   const liveRange = range.in !== null ? { left: pctOf(range.in), width: pctOf(range.out ?? range.in + 0.2) - pctOf(range.in) } : null;
   /** Seek to a note and select it, as clicking its time in the list does. */
   const showNote = (n: Note, to: number) => {
+    setCompare(null);
     ref.current?.pause();
     seek(to);
     setSelectedId(n.id);
   };
+  /** A seek from the timeline (the ruler, a shot, a lane): it ends Before / After. */
+  const seekHere = (to: number) => {
+    setCompare(null);
+    seek(to);
+  };
   // R6: the selected note's box, on the cut and the format it was drawn on (R7).
   const selected = visible.find((n) => n.id === selectedId) ?? null;
-  const shownBox = selected?.box && (!selected.version || selected.version === version.id) && boxShowsOn(selected, format, primaryId) ? selected.box : null;
+  // Before / After: the selected note's two cuts, when it was fixed in another one.
+  const pair = selected ? fixPair(selected, video.versions) : null;
+  const comparing = compare && selected && compare.id === selected.id && pair ? { side: compare.side, ...pair[compare.side] } : null;
+  /** Shows one side, paused at the note's time on that cut (the note's own place for a whole-cut note: the playhead). */
+  const showSide = (n: Note, side: FixSide) => {
+    const p = fixPair(n, video.versions);
+    if (!p) return;
+    ref.current?.pause();
+    setCompare({ id: n.id, side });
+    const at = p[side];
+    if (at.version === version.id && at.t !== null) seek(at.t);
+  };
+  /** The A key and a second press: the side not on screen (Before first, unless Before's cut is the one playing). */
+  const flipSide = (n: Note) => {
+    const p = fixPair(n, video.versions);
+    if (!p) return;
+    const now: FixSide | null = compare?.id === n.id ? compare.side : version.id === p.before.version ? "before" : null;
+    showSide(n, now === "before" ? "after" : "before");
+  };
+  // The time the compared side is paused at (a whole-cut note: where the playhead is).
+  const cmpT = comparing ? comparing.t ?? t : null;
+  // The other cut's file for a side, in the format on screen when it has one.
+  const sideSrc = (id: string) => {
+    const v = video.versions.find((x) => x.id === id);
+    if (!v) return null;
+    const f = format ? versionFormats(v).find((x) => x.id === format && !x.primary) : undefined;
+    return mediaUrl(f ? f.file : v.file);
+  };
+  // While comparing, the note's box shows on both cuts: it marks the same place in the frame.
+  const shownBox = selected?.box && (comparing || !selected.version || selected.version === version.id) && boxShowsOn(selected, format, primaryId) ? selected.box : null;
   const rangeLabel = range.in === null ? null : range.out === null ? `${fmt(range.in)} →` : noteTime(range.in, range.out);
   // §27, 5.7: the target line, from the selection, read at the snapped playhead as a note taken now would be.
   const target = targetAt(snap(t, fps));
@@ -858,6 +958,12 @@ export function Picture({
                   onPause={() => { clearWait(); setPlaying(false); }}
                   onEnded={() => setPlaying(false)}
                 />
+                {comparing && pair && (["before", "after"] as const).map((side) => {
+                  // The cut on screen is shown by the player itself; the other cut(s) by a still frame over it.
+                  const at = pair[side];
+                  const src = at.version === version.id ? null : sideSrc(at.version);
+                  return src && <CompareFrame key={side} src={src} t={at.t ?? cmpT ?? 0} shown={comparing.side === side} version={at.version} />;
+                })}
                 <div
                   ref={overlay}
                   class={`overlay${boxMode ? " drawing" : ""}`}
@@ -875,8 +981,15 @@ export function Picture({
                     {live && <div class="bx" style={style(live)} />}
                   </div>
                 </div>
-                <div class="tcover">f{frameAt(t, fps)}{current && ` · shot ${shotLabel(current.n)}`}</div>
-                {ffmpeg && proxiesOn && onPrimary && (
+                <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}</div>
+                {comparing && selected && pair && (
+                  // Before / After, over the picture: which cut is on screen, and the switch. Its clicks stay its own.
+                  <div class="cmpbar" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                    <span class={`cmplabel ${comparing.side}`} data-cmp-label="" aria-live="polite">{fixSideLabel(comparing.side, comparing.version)}</span>
+                    <CompareSwitch side={comparing.side} onSide={(to) => showSide(selected, to)} />
+                  </div>
+                )}
+                {ffmpeg && proxiesOn && onPrimary && !comparing && (
                   // §37.5: what's playing, always said while Proxies are on; it opens the quality menu.
                   <div class="qwrap" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
                     <button
@@ -977,7 +1090,7 @@ export function Picture({
                 <Icon name="fitrows" />
               </button>
             </div>
-            <Ruler duration={duration} t={t} marks={marks} live={liveRange} view={tv.view} onSeek={seek} onMark={(id) => {
+            <Ruler duration={duration} t={t} marks={marks} live={liveRange} view={tv.view} onSeek={seekHere} onMark={(id) => {
               const p = placed.find(({ n }) => n.id === id);
               if (p) showNote(p.n, p.at.t!);
             }} />
@@ -987,7 +1100,7 @@ export function Picture({
             mix={mix}
             duration={duration}
             t={t}
-            onSeek={seek}
+            onSeek={seekHere}
             notes={[...visible, ...takeNotes]}
             view={tv.view}
             rowStyle={tracks.style}
@@ -1002,7 +1115,7 @@ export function Picture({
             locked={video.lockedVersion === version.id}
             onSeek={(start) => {
               ref.current?.pause();
-              seek(shotSeek(start, fps));
+              seekHere(shotSeek(start, fps));
             }}
             view={tv.view}
             style={tracks.style("picture")}
@@ -1052,7 +1165,7 @@ export function Picture({
         } : undefined}
         listFooter={(filter) => {
           // Review M6: the row counts, and lists, what the filter in use would.
-          const shown = others.filter((n) => filter === "all" || n.status === filter);
+          const shown = others.filter((n) => inFilter(n, filter));
           return shown.length > 0 ? (
             <OtherFormats
               notes={shown}
@@ -1072,6 +1185,13 @@ export function Picture({
           ) : null;
         }}
         onSeek={(to, n) => showNote(n, to)}
+        cardCompare={(n) => {
+          if (!fixPair(n, video.versions)) return null;
+          // Off while not comparing: neither side is pressed until one is shown.
+          const side = compare?.id === n.id ? compare.side : null;
+          return <div class="ncmp"><CompareSwitch side={side} onSide={(to) => showSide(n, to)} /></div>;
+        }}
+        sendBack={{ id: backId, set: setBackId }}
         attachments={(box || grab) && (
           <>
             {box && (

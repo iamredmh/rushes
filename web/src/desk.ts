@@ -325,7 +325,7 @@ export function sendAgainOffer(
  * made, so the agent has it) or done (green). A sent note is still to do: the To do filter keeps it. The lifecycle is the
  * server's own (src/core/noteState.ts), so the desk, the server and an agent read the same state.
  */
-export { NOTE_STATE_LABEL, noteState, type NoteState } from "../../src/core/noteState.js";
+export { NOTE_STATE_LABEL, noteState, toCheck, type NoteState } from "../../src/core/noteState.js";
 /** A marker's name and tooltip: the note's text, after "With your agent · " while the agent has it. */
 export const markTitle = (state: NoteState, text: string): string => (state === "sent" ? `${NOTE_STATE_LABEL.sent} · ${text}` : text);
 
