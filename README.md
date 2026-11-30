@@ -71,7 +71,7 @@ Your agent registers what it makes. You review it in the browser. When you press
 
 ## Every stage in one place
 
-Four workspaces in the top bar, in the order the work happens; the first, Plan, has a switch for Brief, Script and Storyboard. **Review** holds the cut on the **Timeline** tab and a tab for each sound: **Voice**, **Music** and **Effects**. Then come **Visuals** and **Assets**. A tab unlocks as soon as it has something in it, and a locked tab tells you what to ask your agent for. The notes panel sits on the right, with its **Notes** and **Activity** tabs and **Send** at its foot. On Visuals and Assets, which have no notes panel, the status bar at the bottom offers **Send** while anything is waiting.
+Four workspaces in the top bar, in the order the work happens; the first, Plan, has a switch for Brief, Script, Storyboard and House rules. **Review** holds the cut on the **Timeline** tab and a tab for each sound: **Voice**, **Music** and **Effects**. Then come **Visuals** and **Assets**. A tab unlocks as soon as it has something in it, and a locked tab tells you what to ask your agent for. The notes panel sits on the right, with its **Notes** and **Activity** tabs and **Send** at its foot. On Visuals and Assets, which have no notes panel, the status bar at the bottom offers **Send** while anything is waiting.
 
 ### Timeline: point at the exact frame
 
@@ -139,6 +139,10 @@ The Timeline's notes list holds the film's notes from every tab: Voice, Music an
 
 Rushes keeps a running log of what happened, in the **Activity** tab of the notes panel: each cut, read, bed and pass as it arrives, notes sent, and the agent's replies. Export it as Markdown for whoever needs to catch up.
 
+### House rules
+
+Some notes keep coming: "the effects are too loud again". Make one a **house rule** and your agent follows it in every change, on every film in the project, without you writing it again. Press **Make a house rule** on a selected note, or write one in **Plan › House rules**. When your agent sees the same kind of note two or more times, it offers a rule at the top of the notes panel, naming the notes it came from: **Keep rule**, **Edit first** or **No thanks**. An offer changes nothing until you keep it, and only you can keep, edit, switch off or remove a rule. Every Send starts with the rules that are on, and the agent's tools give them with every batch. They live in `.rushes/rules.json`.
+
 ## Why Rushes
 
 - **Notes your agent can act on.** Each one carries its stage, a timecode or range, an optional box on the frame, a frame grab, and the shot it falls in.
@@ -190,7 +194,7 @@ If your user asked you to use Rushes, do this:
 2. If it added anything, tell the user to restart the app (or start a new session) so the `rushes_*` tools load.
 3. From then on, follow [AGENTS.md](AGENTS.md). If the user wants a new film, start with **Starting a film** in AGENTS.md: plan it with them first, then build. Otherwise, in short: register what you made, call `rushes_open`, wait for the user to press **Send**, then `rushes_get_batch`, fix the notes, and `rushes_reply`.
 
-The MCP server has twenty-six tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`.
+The MCP server has twenty-eight tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`.
 
 If you can't run commands, give the user the matching line from **Manual setup** below.
 
@@ -496,6 +500,7 @@ your-project/.rushes/
   picks.json     which variant or take is in use, and each sound's level
   batches.json   what you sent to the agent
   log.json       the Change Log (the Activity tab): what happened, one line each
+  rules.json     the house rules: standing instructions for every film, and your agent's offers
 ```
 
 Add `.rushes/` to git if you want your review history kept with the project — and `screenshots/` alongside it, since notes point to the grabs there. Keep `proxies/` out of git: proxies can run to gigabytes, and Rushes can always make them again. Rushes ignores its own temporary files.

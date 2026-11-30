@@ -1,3 +1,4 @@
+import { HouseRules } from "./HouseRules.js";
 import type { ComponentChildren } from "preact";
 import { typing } from "../lib.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -8,6 +9,7 @@ import {
   copyShortcut,
 } from "../lib.js";
 import { onLabel } from "../../../src/core/notes.js";
+import { rulesPreamble } from "../../../src/core/shared.js";
 import { shotNoteLabel, shotOfNote } from "../../../src/core/shotNotes.js";
 import type { Shape } from "../visuals.js";
 import { deskPlace, deskView, noteTarget, sendAgainOffer, takeCount, takeGroups, unfinishedLines, unsentCount, unsentEdits, viewForKey, type DeskView } from "../desk.js";
@@ -473,8 +475,8 @@ export function App() {
   // Leaving a view unmounts it, so a note in the making there (the same `pending` that holds the
   // film and New take) would be lost: refuse the switch instead, by click or by number key. A locked
   // tab always opens (§19.1): it shows its own page rather than a toast.
-  const show = (asked: Stage | "brief" | "storyboard") => {
-    const s = deskView(asked) as Stage | "brief" | "storyboard";
+  const show = (asked: Stage | "brief" | "storyboard" | "rules") => {
+    const s = deskView(asked) as Stage | "brief" | "storyboard" | "rules";
     if (pending && s !== stage) return toast("Add or clear your note first");
     setStage(s);
     setSent(null);
@@ -483,7 +485,8 @@ export function App() {
   };
   /** Key 1: the planning page last used if it has something in it, else the first that does. */
   const planKey = () => {
-    const open = { brief: !!(filmPlan ?? state)?.brief.exists, script: !!tab("script")?.unlocked, storyboard: !!(filmPlan ?? state)?.storyboard.exists };
+    // §41: House rules is never the fallback: key 1 opens it only when it was the last Plan page used.
+    const open = { brief: !!(filmPlan ?? state)?.brief.exists, script: !!tab("script")?.unlocked, storyboard: !!(filmPlan ?? state)?.storyboard.exists, rules: planLast === "rules" };
     show(planTarget(planLast, open));
   };
   const showAssets = () => {
@@ -606,7 +609,9 @@ export function App() {
       if (stage === "storyboard" && !board.exists) return toast("There's no storyboard yet: copy the prompt on this page for your agent");
       return toast(video && state.project.videos.length > 1 ? `Nothing open to send on ${video.name}` : "Nothing open to send on any tab");
     }
-    setSent(batch ? { id: batch.id, prompt: [batch.prompt, ...planning].join("\n\n"), why: follow?.why } : { id: "plan", title: "Message for your agent", prompt: planning.join("\n\n"), lead: planLead(follow, status) });
+    // §41: a batch's prompt starts with the house rules already; a message of plan edits alone gets them here.
+    const lead = batch ? "" : rulesPreamble({ rules: state.rules ?? [] });
+    setSent(batch ? { id: batch.id, prompt: [batch.prompt, ...planning].join("\n\n"), why: follow?.why } : { id: "plan", title: "Message for your agent", prompt: [lead, ...planning].filter(Boolean).join("\n\n"), lead: planLead(follow, status) });
     setCopied(false);
     if (batch) void refresh();
   };
@@ -668,7 +673,7 @@ export function App() {
   const soundOnly = !version && (!!(filmUse?.voice || filmUse?.music || filmUse?.sfx) || mixNotes.length > 0) && (!!video || state.project.videos.length === 0);
   const timelineOpen = !!tab("picture")?.unlocked || soundOnly;
   const briefOpen = fstate.brief.exists || !!fstate.projectBrief?.exists;
-  const unlocked = stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : (tab(stage)?.unlocked ?? false);
+  const unlocked = stage === "rules" ? true : stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : (tab(stage)?.unlocked ?? false);
   // §27: the Plan switch's pages, each with its tick and its dot, and the Plan workspace's tick (all three approved) and dot.
   const hasCut = !!tab("picture")?.unlocked;
   const progress = planProgress(fstate.brief, fstate.script.sections, fstate.storyboard);
@@ -676,10 +681,13 @@ export function App() {
   // Ready to build shows while planning has begun (a brief or a storyboard) and no cut exists yet.
   const planning = fstate.build.started && !hasCut;
   const scriptTodo = tab("script")?.todo ?? 0;
+  const rules = state.rules ?? [];
   const planRows: PlanTabRow[] = [
     { page: "brief", name: "Brief", icon: "brief", unlocked: briefOpen, ask: LOCKED_BRIEF.ask, approved: progress.brief === "ok", open: fstate.brief.changed },
     { page: "script", name: "Script", icon: STAGE_ICONS.script, unlocked: !!tab("script")?.unlocked, ask: LOCKED_TAB.script.ask, approved: progress.script === "ok", open: scriptTodo },
     { page: "storyboard", name: "Storyboard", icon: "story", unlocked: fstate.storyboard.exists, ask: LOCKED_STORYBOARD.ask, approved: progress.storyboard === "ok", open: fstate.storyboard.changed },
+    // §41: the project's house rules: always open (a page to add the first one). Its dot is an offer waiting.
+    { page: "rules", name: "House rules", icon: "rules", unlocked: true, ask: "", approved: false, open: rules.filter((r) => r.status === "offered").length },
   ];
   const planOpen = fstate.brief.changed + fstate.storyboard.changed + scriptTodo;
 
@@ -744,7 +752,7 @@ export function App() {
       film: video?.id ?? null,
       notes: state.notes.notes,
       // The Change Log has no Brief or Storyboard area: a line added from either goes under Script, its neighbour in Plan.
-      stage: stage === "brief" || stage === "storyboard" ? "script" : stage,
+      stage: stage === "brief" || stage === "storyboard" || stage === "rules" ? "script" : stage,
       toast,
       onJump: (to) => {
         jump(to);
@@ -758,6 +766,8 @@ export function App() {
     },
     // On its own page Send always carries the brief's or storyboard's line (send()), so it shows there whenever that file exists.
     send: { count: unsent, always: (stage === "brief" && fstate.brief.exists) || (stage === "storyboard" && fstate.storyboard.exists), onSend: () => void send(), again },
+    // §41: an offer of a house rule waits at the top of the notes panel (on the House rules page it is on the page).
+    rules: { list: stage === "rules" ? [] : rules, toast, onChanged: () => void refresh() },
     // §35.7: the status line of each batch the agent's turn ended without answering, for its notes' cards.
     unfinished: unfinishedLines(state.batches.batches),
     // §28: Set up Send to AI opens the first-Send sheet.
@@ -915,7 +925,7 @@ export function App() {
         workspaces={
           <Workspaces
             current={place.workspace}
-            plan={{ approved, open: planOpen, locked: planRows.every((r) => !r.unlocked) }}
+            plan={{ approved, open: planOpen, locked: planRows.every((r) => r.page === "rules" || !r.unlocked) }}
             hasVisuals={!!tab("visuals")?.unlocked}
             assetsUnlocked={assetsUnlocked}
             found={foundUnseen ? { count: foundTotal(state.found?.counts), text: chip! } : null}
@@ -1057,7 +1067,9 @@ export function App() {
         {video?.shelved && SHELVED_VIEW_ONLY.has(stage) && <ShelvedBanner video={video} onRestore={() => void setShelved(video, false)} />}
 
         <main class={`body${video?.shelved ? " fshelved" : ""}`} ref={bodyRef}>
-          {stage === "assets" ? (
+          {stage === "rules" ? (
+            withPanel(<HouseRules rules={rules} toast={toast} onChanged={() => void refresh()} />, planPanel)
+          ) : stage === "assets" ? (
             unlocked ? (
               <Assets
                 assets={assets}

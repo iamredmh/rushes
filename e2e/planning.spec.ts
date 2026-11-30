@@ -18,7 +18,7 @@ Calm and dry.
 const SCRIPT = { sections: [{ start: 0, end: 13, current: "Your work lives on one laptop." }] };
 const read = (root: string) => readFile(join(root, "brief.md"), "utf8");
 
-test("Plan is one workspace with a switch holding Brief, Script and Storyboard", async ({ page, rushes }) => {
+test("Plan is one workspace with a switch holding Brief, Script, Storyboard and House rules", async ({ page, rushes }) => {
   await rushes.writeFiles([{ path: "brief.md", text: BRIEF }]);
   await rushes.api("PUT", "/api/script", SCRIPT);
   await page.goto(rushes.url);
@@ -27,7 +27,7 @@ test("Plan is one workspace with a switch holding Brief, Script and Storyboard",
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
   // The pages are on the switch in the work area, not in the top bar, and there is no menu of them any more.
   await expect(page.getByRole("tablist", { name: "Workspaces" }).getByRole("tab", { name: /Script/ })).toHaveCount(0);
-  await expect(planSwitch(page).getByRole("tab")).toHaveText([/Brief/, /Script/, /Storyboard/]);
+  await expect(planSwitch(page).getByRole("tab")).toHaveText([/Brief/, /Script/, /Storyboard/, /House rules/]);
   await expect(planTab(page, "Brief")).toHaveAttribute("aria-selected", "true");
   await planTab(page, "Script").click();
   await expect(page.getByRole("heading", { name: "Script" })).toBeVisible();
@@ -52,7 +52,7 @@ test("the switch is keyboard-driven: arrows move between its pages, Enter opens 
   await page.keyboard.press("Home");
   await expect(planTab(page, "Brief")).toBeFocused();
   await page.keyboard.press("End");
-  await expect(planTab(page, "Storyboard")).toBeFocused();
+  await expect(planTab(page, "House rules")).toBeFocused();
 });
 
 test("Brief edits are saved to brief.md, marked as changed, and can be reverted", async ({ page, rushes }) => {

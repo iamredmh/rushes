@@ -7,6 +7,7 @@ import type { Mark, Note } from "../types.js";
 import { markTitle, noteState, toCheck } from "../desk.js";
 import { NoteBadge, NoteThread, type NotesAgent } from "./agent/NoteThread.js";
 import { FormatScope } from "./FormatScope.js";
+import { MakeRule } from "./HouseRules.js";
 import { Icon } from "./Icon.js";
 
 /** The list's All / To do / Done filter, and To check (the fix check: done notes the agent fixed, to Keep or Send back). */
@@ -303,6 +304,8 @@ const NoteCard = memo(function NoteCard({ n, atT, atTOut, atFrom, label, tag, se
         <FixCheck n={n} open={backOpen} onOpen={() => ctx.current!.setBackId(n.id)} onClose={() => ctx.current!.setBackId(null)} keys={c.keys} toast={(m) => ctx.current!.toast(m)} onChanged={() => ctx.current!.onChanged()} />
       )}
       {selected && c.cardExtra && <div class="nfmt">{c.cardExtra(n)}</div>}
+      {/* §41: the selected note can become a house rule (not on a page that only looks). */}
+      {selected && !readOnly && <MakeRule noteId={n.id} text={n.text} toast={(m) => ctx.current!.toast(m)} onChanged={() => ctx.current!.onChanged()} />}
     </div>
   );
 }, (a, b) => !b.selected && !a.selected && a.n === b.n && a.atT === b.atT && a.atTOut === b.atTOut && a.atFrom === b.atFrom && a.label === b.label

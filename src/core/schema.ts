@@ -771,6 +771,28 @@ export const AgentDefaultsSchema = z.object({
 });
 export type AgentDefaults = z.infer<typeof AgentDefaultsSchema>;
 
+// §41: house rules: standing instructions the agent reads before every round, on every film in the project. A rule the
+// agent offers waits as "offered" until the user keeps it; only the user's own routes turn a rule on.
+export const RULE_TEXT_MAX = 300;
+export const RULES_MAX = 100;
+export const RuleSchema = fileObject({
+  id,
+  text: z.string().trim().min(1).max(RULE_TEXT_MAX),
+  status: z.enum(["on", "off", "offered"]),
+  by: z.enum(["user", "agent"]),
+  // The notes a rule came from (an offer names them; a rule made from a note names that one).
+  from: z.array(z.string().max(64)).max(50).default([]),
+  createdAt: z.string(),
+  keptAt: z.string().nullable().default(null),
+});
+export type Rule = z.infer<typeof RuleSchema>;
+export const RulesFileSchema = fileObject({
+  schema: z.literal(1),
+  rev: z.number().int().nonnegative(),
+  rules: z.array(RuleSchema).max(RULES_MAX).default([]),
+});
+export type RulesFile = z.infer<typeof RulesFileSchema>;
+
 export const FILES = {
   project: { name: "project.json", schema: ProjectSchema },
   script: { name: "script.json", schema: ScriptSchema },
@@ -787,6 +809,8 @@ export const FILES = {
   agent: { name: "agent.json", schema: AgentSettingsSchema },
   // §38.5: created by its first write.
   scriptVersions: { name: "script-versions.json", schema: ScriptVersionsFileSchema },
+  // §41: created by its first write.
+  rules: { name: "rules.json", schema: RulesFileSchema },
 } as const;
 export type FileKey = keyof typeof FILES;
 export type FileData = {
@@ -802,4 +826,5 @@ export type FileData = {
   visuals: VisualsFile;
   agent: AgentSettings;
   scriptVersions: ScriptVersionsFile;
+  rules: RulesFile;
 };

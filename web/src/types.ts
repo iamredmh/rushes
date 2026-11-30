@@ -1,5 +1,5 @@
 // The server's data types, re-exported for the dashboard. Type-only, so nothing from src/ is bundled.
-export type { Batch, Cue, Format, InUse, Lane, LaneStage, Mark, Note, Picks, Proxy, Script, Section, Shot, Stage, Take, Variant, Visual, VisualImage, VisualPage, VisualVersion, VisualsFile } from "../../src/core/schema.js";
+export type { Batch, Cue, Format, InUse, Lane, LaneStage, Mark, Note, Picks, Proxy, Rule, Script, Section, Shot, Stage, Take, Variant, Visual, VisualImage, VisualPage, VisualVersion, VisualsFile } from "../../src/core/schema.js";
 export type { LoudnessResult } from "../../src/server/loudness.js";
 export type { TabState } from "../../src/core/tabs.js";
 export type { Asset, AssetKind } from "../../src/server/assets.js";
@@ -18,7 +18,7 @@ export type { ActivityLine, AgentPhase, AgentStatus, SendResult } from "../../sr
 export type { AskChoice, PendingAsk } from "../../src/server/agent/broker.js";
 export type { SendHandOver } from "../../src/server/app.js";
 
-import type { BatchesFile, NotesFile, Picks, Project as StoredProject, Script, Version as StoredVersion, Video as StoredVideo, VisualsFile } from "../../src/core/schema.js";
+import type { BatchesFile, NotesFile, Picks, Project as StoredProject, Rule, Script, Version as StoredVersion, Video as StoredVideo, VisualsFile } from "../../src/core/schema.js";
 import type { TabState } from "../../src/core/tabs.js";
 import type { ProxyJob } from "../../src/server/proxy.js";
 import type { FoundKind } from "../../src/core/found.js";
@@ -67,6 +67,8 @@ export interface State {
   log?: LogHead | null;
   /** §31.5: each film's own plan, tabs and Activity head, keyed by video id (lib.ts scopeState picks the film on screen). */
   films?: Record<string, FilmPlan>;
+  /** §41: the project's house rules, offers included. Absent from a server older than house rules. */
+  rules?: Rule[];
 }
 
 /** §31.5: what one film's desk shows of Plan and Review. */

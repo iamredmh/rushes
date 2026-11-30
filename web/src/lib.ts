@@ -208,10 +208,10 @@ export function agentPrompt(stage: Stage | "assets", projectName: string, filmNa
   return PROMPT_TEMPLATE[stage](projectName, filmName);
 }
 
-/** §24: Brief, Script and Storyboard share the Plan workspace. Brief and Storyboard are dashboard pages over files, not review stages. */
-export type PlanPage = "brief" | "script" | "storyboard";
-export const PLAN_PAGES: readonly PlanPage[] = ["brief", "script", "storyboard"];
-export const isPlanPage = (view: string | null): view is PlanPage => view === "brief" || view === "script" || view === "storyboard";
+/** §24: Brief, Script and Storyboard share the Plan workspace. Brief and Storyboard are dashboard pages over files, not review stages. §41: so do the project's House rules. */
+export type PlanPage = "brief" | "script" | "storyboard" | "rules";
+export const PLAN_PAGES: readonly PlanPage[] = ["brief", "script", "storyboard", "rules"];
+export const isPlanPage = (view: string | null): view is PlanPage => view === "brief" || view === "script" || view === "storyboard" || view === "rules";
 
 /** How far one planning step has got, for the ticks on the Plan switch. */
 export type Progress = "none" | "part" | "ok";

@@ -14,7 +14,9 @@ import { AgentRow, type AgentPanel } from "../agent/AgentRow.js";
 import { AskCards } from "../agent/AskCard.js";
 import { LiveStrip } from "../agent/LiveStrip.js";
 import type { ChangeLogState } from "../ChangeLog.js";
+import { RuleOffers } from "../HouseRules.js";
 import { Icon } from "../Icon.js";
+import type { Rule } from "../../types.js";
 import { type Filter, NoteFilterMenu, Notes, type NotesProps } from "../Notes.js";
 import { ActivityList, type ActivityListProps } from "./ActivityList.js";
 import { ProxiesTab, type ProxiesTabProps } from "./ProxiesTab.js";
@@ -39,6 +41,8 @@ export interface PanelShared {
      *  turn ended without answering: the row's line, its colour (to do, or sent), and Send again. */
     again?: { count: number; text: string; tone: "todo" | "sent"; onSendAgain(): void } | null;
   };
+  /** §41: the house rules, for the agent's offers at the top of the Notes tab. */
+  rules?: { list: Rule[]; toast(message: string): void; onChanged(): void };
   /** §35.7: by batch id, the status line of a batch the agent's turn ended without answering ("Not finished: …"). */
   unfinished?: Readonly<Record<string, string>>;
   /** §28: the Send to AI row, from the agent's status; null before the first answer and from a server without Send to AI. */
@@ -325,6 +329,7 @@ export function NotesPanel(props: NotesPanelProps) {
       {agent && <AskCards {...agent} />}
       {/* Hidden, never unmounted, while Activity shows: a half-typed note stays where it was. */}
       <div class="ntabpanel" role="tabpanel" id="npanel-notes" aria-labelledby="ntab-notes" hidden={tab !== "notes"}>
+        {desk.rules && <RuleOffers rules={desk.rules.list} toast={desk.rules.toast} onChanged={desk.rules.onChanged} />}
         <Notes {...props} filter={noteFilter} agent={{ status: agent?.status ?? null, onJump: activity.onJump, unfinished: desk.unfinished }} />
       </div>
       {tab === "proxies" && proxies && (

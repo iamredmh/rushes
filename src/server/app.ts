@@ -13,6 +13,7 @@ import { moveToFirstFilmOnce } from "./films.js";
 import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes, keepFix, sendBackFix } from "../core/notes.js";
 import { FORMAT_ID_RE, MAX_FORMATS, isPictureSize, labelOfId, versionFormats } from "../core/formats.js";
 import { createBatch, latestBatch } from "../core/batches.js";
+import { activeRules, addRule, declineRule, keepRule, offerRule, removeRule, rulesPreamble, setRule, withRules } from "../core/rules.js";
 import { markSent, noteState, NOTE_STATES, withState, type NoteState } from "../core/noteState.js";
 import { exportFileName, notesMarkdown } from "../core/exportNotes.js";
 import { tabStates } from "../core/tabs.js";
@@ -47,7 +48,7 @@ import type { StoryboardService } from "./storyboard.js";
 import { slugify, uniqueId } from "../core/ids.js";
 import { buildState, planWarning } from "../core/plan.js";
 import {
-  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
+  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
 } from "../core/logEvents.js";
 import { LOG_AREAS, LOG_MAX, changeLogFileName, logText, recentChanges } from "../core/logText.js";
 import { defaultRunner, measureMix, type LoudnessRunner } from "./loudness.js";
@@ -955,8 +956,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   app.get("/api/state", async (c) => {
     // §20.6: found is what the last scan left in memory; it never waits on a scan or a probe.
     // §22.8: the log's head is read-only, so a state request never writes (R6).
-    const [project, scriptFile, notes, picks, batches, ffmpeg, foundSummary, logHead, visuals, keptVersions] = await Promise.all([
-      store.read("project"), store.read("script"), store.read("notes"), store.read("picks"), store.read("batches"), jobs.available(), found.summary(), log.head(), store.read("visuals"), store.read("scriptVersions"),
+    const [project, scriptFile, notes, picks, batches, ffmpeg, foundSummary, logHead, visuals, keptVersions, rules] = await Promise.all([
+      store.read("project"), store.read("script"), store.read("notes"), store.read("picks"), store.read("batches"), jobs.available(), found.summary(), log.head(), store.read("visuals"), store.read("scriptVersions"), store.read("rules"),
     ]);
     // §31.5: everything Plan and Review show for each film: its script, brief, storyboard and plan state, its tabs
     // (counts, to-do dots, unlocking) and its Activity head (the "new" dot). The desk picks the film on screen.
@@ -998,7 +999,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         versions: await Promise.all(v.versions.map(async (ver) => ({ ...ver, proxyNeed: await jobs.needNow(fromManifestPath(store.root, ver.file)) }))),
       })),
     );
-    return c.json({ version: VERSION, project: { ...project, videos }, script, notes, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films });
+    return c.json({ version: VERSION, project: { ...project, videos }, script, notes, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: rules.rules });
   });
 
   // ---- found: the project's other files (§20) ----
@@ -1225,6 +1226,73 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // Sending a fix back is the user's alone (the agent has no tool for it), so the line is theirs.
     await log.add(() => sentBackEvent(result), "user");
     return c.json({ note: withState(result) });
+  });
+
+  // ---- §41: house rules ----
+  // Standing instructions for the whole project, read before every round. The user makes, keeps, edits, switches and
+  // removes them (the desk's requests, which carry x-rushes-project); the agent can only offer one, naming the notes it
+  // came from, and has no tool to keep it.
+  const userOnly = (c: Context, what: string) => {
+    if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a house rule. Offer one with rushes_suggest_rule instead.`, 403, "user_only");
+  };
+  const ruleId = (c: Context) => c.req.param("id") ?? "";
+  app.get("/api/rules", async (c) => c.json(await store.read("rules")));
+  app.post("/api/rules", async (c) => {
+    userOnly(c, "add");
+    const b = await body(c, z.object({ text: z.string().max(4000), from: z.array(z.string().max(64)).max(50).optional() }));
+    const { result } = await store.update("rules", (f) => addRule(f, b));
+    await log.add(() => ruleEvent("added", result), "user");
+    return c.json({ rule: result }, 201);
+  });
+  app.post("/api/rules/offer", async (c) => {
+    const b = await body(c, z.object({ text: z.string().max(4000), from: z.array(z.string().max(64)).max(50) }));
+    const ids = new Set((await store.read("notes")).notes.map((n) => n.id));
+    const { result } = await store.update("rules", (f) => offerRule(f, b, ids));
+    await log.add(() => ruleEvent("offered", result), by(c));
+    return c.json({ rule: result }, 201);
+  });
+  app.post("/api/rules/:id/keep", async (c) => {
+    userOnly(c, "keep");
+    const b = await body(c, z.object({ text: z.string().max(4000).optional() }));
+    const { result } = await store.update("rules", (f) => keepRule(f, ruleId(c), b.text));
+    await log.add(() => ruleEvent("kept", result), "user");
+    return c.json({ rule: result });
+  });
+  app.post("/api/rules/:id/decline", async (c) => {
+    userOnly(c, "decline");
+    const { result } = await store.update("rules", (f) => {
+      const text = f.rules.find((x) => x.id === ruleId(c))?.text ?? "";
+      declineRule(f, ruleId(c));
+      return { id: ruleId(c), text };
+    });
+    await log.add(() => ruleEvent("declined", result), "user");
+    return c.json({ ok: true });
+  });
+  app.patch("/api/rules/:id", async (c) => {
+    userOnly(c, "change");
+    const b = await body(c, z.object({ text: z.string().max(4000).optional(), on: z.boolean().optional() }));
+    const { result } = await store.update("rules", (f) => {
+      const before = f.rules.find((x) => x.id === ruleId(c));
+      const was = before ? { text: before.text, on: before.status === "on" } : null;
+      const rule = setRule(f, ruleId(c), b);
+      return { rule, was };
+    });
+    const { rule, was } = result;
+    const switched = b.on !== undefined && was && was.on !== b.on;
+    const edited = was && was.text !== rule.text;
+    if (edited) await log.add(() => ruleEvent("edited", rule), "user");
+    if (switched) await log.add(() => ruleEvent(b.on ? "on" : "off", rule), "user");
+    return c.json({ rule });
+  });
+  app.delete("/api/rules/:id", async (c) => {
+    userOnly(c, "remove");
+    const { result } = await store.update("rules", (f) => {
+      const text = f.rules.find((x) => x.id === ruleId(c))?.text ?? "";
+      removeRule(f, ruleId(c));
+      return { id: ruleId(c), text };
+    });
+    await log.add(() => ruleEvent("removed", result), "user");
+    return c.json({ ok: true });
   });
 
   // ---- §35.5: Attention items ----
@@ -2032,6 +2100,9 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
           recentChanges((await log.view({ limit: 5, ...(film ? { video: film } : {}) }, { project: projectNow, script: everySection(scriptNow), films: { videos: projectNow.videos, lanes: projectNow.lanes, notes: notes.notes } })).entries),
         )
         .catch(() => "");
+      // §41: the project's house rules lead the prompt and the line on offering one follows the notes, before the recent
+      // changes (R11: those end it). A rules file that can't be read adds nothing: the batch must still be sent.
+      result.prompt = withRules(result.prompt, await store.read("rules").catch(() => ({ rules: [] })));
       if (recent) result.prompt = `${result.prompt}\n\n${recent}`;
       await store.update("batches", (f) => { f.batches.push(result); });
       await store.update("notes", (f) => markSent(f.notes, result));
@@ -2072,7 +2143,10 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const run = batchQueue.catch(() => undefined).then(async (): Promise<Batch> => {
       const batches = await store.read("batches");
       const id = `b_${batches.batches.length + 1}`;
-      const batch: Batch = { id, stage: null, noteIds: [], sectionIds: [], sentAt: new Date().toISOString(), prompt: `${prompt}\n\n(This is request ${id} from the Rushes desk. It has no notes: do what it asks, then say what you did.)`, label, ...(film ? { video: film } : {}) };
+      // §41: a Plan page's request follows the house rules too (a brief or script is written to them).
+      const lead = rulesPreamble(await store.read("rules").catch(() => ({ rules: [] })));
+      const asked = `${prompt}\n\n(This is request ${id} from the Rushes desk. It has no notes: do what it asks, then say what you did.)`;
+      const batch: Batch = { id, stage: null, noteIds: [], sectionIds: [], sentAt: new Date().toISOString(), prompt: lead ? `${lead}\n\n${asked}` : asked, label, ...(film ? { video: film } : {}) };
       await store.update("batches", (f) => { f.batches.push(batch); });
       handing = (async () => agent.send(batch))();
       return batch;
@@ -2105,7 +2179,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   });
 
   app.get("/api/batches/:id", async (c) => {
-    const [batches, notes, script, visuals, project] = await Promise.all([store.read("batches"), store.read("notes"), store.read("script"), store.read("visuals"), store.read("project")]);
+    const [batches, notes, script, visuals, project, rules] = await Promise.all([store.read("batches"), store.read("notes"), store.read("script"), store.read("visuals"), store.read("project"), store.read("rules")]);
     const id = c.req.param("id");
     const batch = id === "latest" ? latestBatch(batches) : batches.batches.find((b) => b.id === id);
     if (!batch) throw new NotFoundError("batch", id);
@@ -2117,6 +2191,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       ...(film ? { film: { id: film.id, name: film.name } } : {}),
       notes: withVisualViews(notes.notes.filter((n) => batch.noteIds.includes(n.id)), visuals),
       sections: filmScript(script, project, batch.video ?? null).sections.filter((s) => batch.sectionIds.includes(s.id)),
+      // §41: the house rules in force now, to follow in every change the batch asks for.
+      rules: activeRules(rules).map((r) => r.text),
     });
   });
 

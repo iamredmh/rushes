@@ -71,6 +71,8 @@ Usage
   rushes unlock <video>                             unlock the picture
   rushes notes [--stage S] [--status todo|done] [--batch ID] [--include-shelved] [--json]
   rushes reply <note-id> <text> [--done] [--fix-t SECONDS] [--fix-version V]
+  rushes rules [--json]                             the project's house rules: follow every rule that is on
+  rushes rules suggest <text> --from N1,N2          offer the user a house rule, from two or more of their notes
   rushes assets [--kind K] [--json]                 cuts, takes, variants, screenshots and library files
   rushes scan [--film NAME] [--json]                look through the folder for the files that go with the cut; also brings in the current set
   rushes bring-in <file>... [--kind voice|music|sfx|cut|doc] [--round NAME] [--film NAME]
@@ -115,6 +117,8 @@ const OPTIONS = {
   done: { type: "boolean" },
   "fix-t": { type: "string" },
   "fix-version": { type: "string" },
+  // §41: `rules suggest <text> --from n_1,n_2`.
+  from: { type: "string" },
   dir: { type: "string" },
   only: { type: "string" },
   "dry-run": { type: "boolean" },
@@ -609,6 +613,26 @@ export async function main(argv: string[], io: Io): Promise<number> {
         };
         await (await client()).post("/api/replies", { replies: [reply] });
         io.out(`Replied to ${id}`);
+        return 0;
+      }
+      case "rules": {
+        // §41: the house rules. The agent reads them and can offer one; only the user keeps a rule, on the desk.
+        const rulesUsage = "rushes rules [--json] | rushes rules suggest <text> --from <note-id>,<note-id>";
+        const [what, ...words] = rest;
+        if (what === "suggest") {
+          const text = words.join(" ").trim();
+          const from = (o.from ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+          if (!text || from.length < 2) return usage(io, rulesUsage);
+          const r = await (await client()).post<{ rule: { id: string; text: string } }>("/api/rules/offer", { text, from });
+          io.out(`Offered house rule ${r.rule.id}: ${stripControl(r.rule.text)}`);
+          io.out("It shows in the user's notes panel and changes nothing until they keep it.");
+          return 0;
+        }
+        if (what !== undefined) return usage(io, rulesUsage);
+        const { rules } = await (await client()).get<{ rules: { id: string; text: string; status: string; by: string; from: string[] }[] }>("/api/rules");
+        if (o.json) return io.out(JSON.stringify(rules, null, 2)), 0;
+        if (!rules.length) return io.out("No house rules yet."), 0;
+        for (const r of rules) io.out(`${r.id}  ${r.status.padEnd(7)} ${stripControl(r.text)}${r.from.length ? `  (from ${r.from.length} ${r.from.length === 1 ? "note" : "notes"})` : ""}`);
         return 0;
       }
       case "log": {

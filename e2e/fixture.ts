@@ -494,9 +494,9 @@ export function workspaceTab(page: Page, name: WorkspaceName): Locator {
   return page.getByRole("tablist", { name: "Workspaces" }).getByRole("tab", { name: new RegExp(`^${name}`) });
 }
 
-export type PlanPageName = "Brief" | "Script" | "Storyboard";
+export type PlanPageName = "Brief" | "Script" | "Storyboard" | "House rules";
 
-/** The three-part switch at the top of the Plan workspace: Brief, Script, Storyboard. */
+/** The switch at the top of the Plan workspace: Brief, Script, Storyboard, House rules. */
 export function planSwitch(page: Page): Locator {
   return page.getByRole("tablist", { name: "Plan" });
 }

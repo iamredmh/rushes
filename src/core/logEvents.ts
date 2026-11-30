@@ -234,6 +234,14 @@ export function sentBackEvent(note: Pick<Note, "id" | "text" | "stage" | "video"
   };
 }
 
+/** §41: a house rule made, offered, kept, switched, edited or removed. "House rule kept: Never end on a chord." */
+export type RuleAction = "added" | "offered" | "kept" | "declined" | "edited" | "on" | "off" | "removed";
+export function ruleEvent(action: RuleAction, rule: { id: string; text: string }): LogEvent {
+  const what = named(rule.text, 100);
+  const head = { added: "House rule added", offered: "House rule offered", kept: "House rule kept", declined: "House rule declined", edited: "House rule edited", on: "House rule on", off: "House rule off", removed: "House rule removed" }[action];
+  return { area: "project", kind: "rule", merge: "once", ref: `rule:${rule.id}`, text: what ? `${head}: ${what}` : head };
+}
+
 /** "File added: Creative brief (Scripts & docs)"; merged, "2 files added: Scripts & docs". */
 export function fileEvent(entry: Pick<FileEntry, "kind" | "name">): LogEvent {
   const folder = FILE_FOLDERS[entry.kind];

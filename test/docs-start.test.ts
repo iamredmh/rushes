@@ -109,7 +109,8 @@ describe("starting a film: what the agent docs promise (§24)", () => {
 
   it("README describes the Plan workspace, its switch and its keys (§24 step 2, §27)", () => {
     const text = read("README.md");
-    expect(text).toContain("the first, Plan, has a switch for Brief, Script and Storyboard");
+    expect(text).toContain("the first, Plan, has a switch for Brief, Script, Storyboard and House rules");
+    expect(text).toContain("### House rules");
     expect(text).toContain("### Plan: the brief, the script and the storyboard");
     expect(text).toContain("Rushes writes it into the file");
     expect(text).toContain("**1–8** switch place (1: Plan, which opens the page you used last; 2 and 6: Timeline; 3, 4, 5: Voice, Music, Effects; 7: Visuals; 8: Assets)");

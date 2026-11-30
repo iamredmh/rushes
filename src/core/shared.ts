@@ -107,3 +107,13 @@ export const OPEN_SAFE_EXT: ReadonlySet<string> = new Set([
   "wav", "mp3", "m4a", "aac", "flac", "ogg",
   "prproj", "drp",
 ]);
+
+/** §41: the house rules the agent follows now (on, in the order they were made). */
+export const activeRules = <R extends { status: string }>(file: { rules: R[] }): R[] => file.rules.filter((r) => r.status === "on");
+
+/** §41: what leads every prompt the agent gets: the rules that are on, numbered. Empty with none on. */
+export function rulesPreamble(file: { rules: { text: string; status: string }[] }): string {
+  const on = activeRules(file);
+  if (!on.length) return "";
+  return ["House rules for this project. Follow them in every change, on every film:", ...on.map((r, i) => `${i + 1}. ${r.text}`)].join("\n");
+}

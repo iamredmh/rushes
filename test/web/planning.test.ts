@@ -8,15 +8,15 @@ const tabs = (unlocked: Partial<Record<TabState["stage"], boolean>>): TabState[]
   (["script", "picture", "voice", "music", "sfx", "mix"] as const).map((stage) => ({ stage, unlocked: !!unlocked[stage], todo: 0, sent: 0 }));
 
 describe("planning pages", () => {
-  it("are Brief, Script and Storyboard, and only those are planning pages", () => {
-    expect([...PLAN_PAGES]).toEqual(["brief", "script", "storyboard"]);
-    for (const p of ["brief", "script", "storyboard"]) expect(isPlanPage(p)).toBe(true);
+  it("are Brief, Script, Storyboard and House rules, and only those are planning pages", () => {
+    expect([...PLAN_PAGES]).toEqual(["brief", "script", "storyboard", "rules"]);
+    for (const p of ["brief", "script", "storyboard", "rules"]) expect(isPlanPage(p)).toBe(true);
     expect(isPlanPage("picture")).toBe(false);
     expect(isPlanPage(null)).toBe(false);
   });
 
   it("key 1 goes to the page last used when it has something in it, else the first that does", () => {
-    const open = (brief: boolean, script: boolean, storyboard: boolean) => ({ brief, script, storyboard });
+    const open = (brief: boolean, script: boolean, storyboard: boolean, rules = false) => ({ brief, script, storyboard, rules });
     expect(planTarget("script", open(true, true, true))).toBe("script");
     expect(planTarget("storyboard", open(true, true, true))).toBe("storyboard");
     expect(planTarget("script", open(true, false, false))).toBe("brief");
@@ -24,6 +24,9 @@ describe("planning pages", () => {
     expect(planTarget("brief", open(false, false, true))).toBe("storyboard");
     // Nothing has anything in it: stay where you were, and the locked page explains.
     expect(planTarget("script", open(false, false, false))).toBe("script");
+    // §41: House rules, when it was the last page used (the desk only opens it then), and never as a fallback.
+    expect(planTarget("rules", open(true, true, true, true))).toBe("rules");
+    expect(planTarget("script", open(false, false, false, false))).toBe("script");
   });
 });
 

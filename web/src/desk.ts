@@ -10,7 +10,7 @@ export type ReviewTab = "timeline" | "voice" | "music" | "sfx";
 /** The monitor's tool strip (§27, 5.4): one is active, Select unless a note, a range or a box is under way. Grab is an action. */
 export type Tool = "select" | "note" | "range" | "box" | "grab";
 /** Everything the desk can show: a stage, Assets, or one of the planning pages. */
-export type DeskView = Stage | "assets" | "brief" | "storyboard";
+export type DeskView = Stage | "assets" | "brief" | "storyboard" | "rules";
 type Use = NonNullable<InUse["voice"]>;
 
 /** The workspace a view is in, and its tab when that is Review. Picture and the mix are one timeline. */
@@ -19,6 +19,7 @@ export function deskPlace(view: DeskView): { workspace: Workspace; tab: ReviewTa
     case "brief":
     case "script":
     case "storyboard":
+    case "rules":
       return { workspace: "plan", tab: null };
     case "voice":
     case "music":
