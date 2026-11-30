@@ -1037,6 +1037,25 @@ describe("formats on the CLI (§21.4)", () => {
     await s.close();
   });
 
+  it("notes prints a note's text without terminal control codes, line breaks as spaces (audit 2026-11-30)", async () => {
+    const { root, s } = await server(["renders/hero_1920x1080.mp4"]);
+    const a = io(root);
+    await main(["add", "version", "renders/hero_1920x1080.mp4", "--video", "Hero"], a.x);
+    const text = "Clear\u001b[2J this\u001b]8;;https://x\u0007 link\u001b]8;;\u0007\nsecond line";
+    await fetch(`${s.url}/api/notes`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text, guest: { name: "Sam", via: "share" } }) });
+    const b = io(root);
+    expect(await main(["notes"], b.x)).toBe(0);
+    const line = b.out.find((l) => l.includes("Sam (guest)"))!;
+    expect(line).not.toMatch(/[\x00-\x1f\x7f-\x9f]/);
+    expect(line).toMatch(/second line$/);
+    expect(line).toContain("Sam (guest): Clear this link second line");
+    // --json keeps the text as stored.
+    const c = io(root);
+    expect(await main(["notes", "--json"], c.x)).toBe(0);
+    expect(JSON.parse(c.out.join("\n"))[0].text).toContain("\u001b");
+    await s.close();
+  });
+
   it("notes names a guest who left the note on a share link (§39)", async () => {
     const { root, s } = await server(["renders/hero_1920x1080.mp4"]);
     const a = io(root);

@@ -174,6 +174,11 @@ export function mergeToml(existing: string | null, launch: McpLaunch = DEFAULT_L
   const current = lines.slice(start + 1, end).map((l) => l.trim()).filter(Boolean);
   if (current.join("\n") === block.slice(1).join("\n")) return { text, changed: false };
   if (launchesRushes(tomlArgs(lines.slice(start + 1, end).join("\n")))) return { text, changed: false };
-  const next = [...lines.slice(0, start), ...block, "", ...lines.slice(end)].join(eol);
-  return { text: next.replace(/(\r?\n){3,}/g, eol + eol), changed: true };
+  // Blank lines are tidied only at the seam the old table leaves, never elsewhere in the file (a """...""" block keeps
+  // its own), so everything else stays as the user wrote it.
+  const before = lines.slice(0, start), after = lines.slice(end);
+  while (before.length && before.at(-1)!.trim() === "") before.pop();
+  while (after.length && after[0].trim() === "") after.shift();
+  const next = [...before, ...(before.length ? [""] : []), ...block, ...(after.length ? ["", ...after] : [""])].join(eol);
+  return { text: next, changed: true };
 }

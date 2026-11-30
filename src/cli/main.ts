@@ -530,7 +530,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
           const fmtCol = tag ? `${stripControl(tag)}  ` : "";
           const shot = n.shot ? `shot ${String(n.shot.n).padStart(2, "0")} ` : "";
           const marks = (n.marks as Mark[] | undefined)?.length ? `${(n.marks as Mark[]).map(markLabel).join(" · ")}  ` : "";
-          io.out(`${n.id}  ${n.status === "done" ? "done" : "todo"}  ${n.stage.padEnd(7)} ${when(n).padEnd(17)} ${fmtCol}${on}${marks}${shot}${n.guest ? `${stripControl(n.guest.name)} (guest): ` : ""}${n.text}`);
+          io.out(`${n.id}  ${n.status === "done" ? "done" : "todo"}  ${n.stage.padEnd(7)} ${when(n).padEnd(17)} ${fmtCol}${on}${marks}${shot}${n.guest ? `${stripControl(n.guest.name)} (guest): ` : ""}${stripControl(n.text.replace(/[\r\n\t]+/g, " "))}`);
         }
         if (!notes.length) io.out("No notes");
         return 0;
@@ -715,8 +715,14 @@ function humanSize(bytes: number): string {
  *  clear the line, or ring the bell when `rushes assets` prints it. --json is untouched -- a
  *  consumer parsing JSON gets the real value, control characters and all. */
 function stripControl(s: string): string {
-  // eslint-disable-next-line no-control-regex -- the whole point is to match control characters.
-  return s.replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+  // Whole escape sequences first (a CSI such as ESC[2J, an OSC link such as ESC]8;;url BEL), so none of their text is
+  // left behind; then any control character that remains.
+  /* eslint-disable no-control-regex -- the whole point is to match control characters. */
+  return s
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, "")
+    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+  /* eslint-enable no-control-regex */
 }
 
 function when(n: { scope: string; t: number | null; tOut: number | null }): string {

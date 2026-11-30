@@ -1,7 +1,7 @@
 // §36.7, §37.5: the notes panel's Proxies tab, after Activity. The qualities (four checkboxes, one or more ticked), Make
 // proxies for this cut and for all films, the project's "always make proxies" switch, Test connection, the list of cuts
 // with a line per proxy, and Delete all proxies.
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api, ApiError, mediaUrl } from "../../api.js";
 import { cutJobs, cutMissing, formatBytes, latestMissing, speedText, toMake, toggledPresets, type ProxyJobs, type ProxyProgress } from "../../lib.js";
 import {
@@ -56,6 +56,8 @@ export function ProxiesTab({ project, ffmpeg, jobs, noteProxyJob, current, toast
   const [lastRefused, setLastRefused] = useState(false);
   const [speed, setSpeed] = useState<{ state: "idle" | "testing" | "done" | "failed"; mbps?: number }>({ state: "idle" });
   const testing = useRef<AbortController | null>(null);
+  // Leaving the tab ends a speed test still running, so its 16 MB never competes with the cut you went back to play.
+  useEffect(() => () => testing.current?.abort(), []);
 
   if (!ffmpeg) {
     return (

@@ -99,6 +99,15 @@ describe("mergeToml", () => {
     expect(once.text).toContain("[profiles.x]");
     expect(mergeToml(once.text).changed).toBe(false);
   });
+  it("replacing the old table leaves blank lines elsewhere as written, a multi-line string's included (audit 2026-11-30)", () => {
+    const instructions = 'instructions = """\nFirst.\n\n\n\nAfter three blank lines.\n"""\n';
+    const old = instructions + '\n[mcp_servers.rushes]\ncommand = "node"\nargs = ["old.js"]\n\n\n\n[profiles.x]\nmodel = "y"\n';
+    const { text, changed } = mergeToml(old);
+    expect(changed).toBe(true);
+    expect(text.startsWith(instructions)).toBe(true);
+    expect(text).toContain(`\n\n[mcp_servers.rushes]\ncommand = "npx"`);
+    expect(text).toContain(`"mcp"]\n\n[profiles.x]`);
+  });
   it("keeps Windows line endings", () => {
     const { text } = mergeToml('model = "o4"\r\n\r\n[profiles.x]\r\nmodel = "y"\r\n');
     expect(text.replace(/\r\n/g, "")).not.toContain("\n");
