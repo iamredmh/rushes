@@ -93,8 +93,7 @@ export const FormatSchema = fileObject({
 });
 export type Format = z.infer<typeof FormatSchema>;
 
-export const VersionSchema = z.preprocess(migrateVersion, z
-  .object({
+export const VersionSchema = z.preprocess(migrateVersion, fileObject({
     id,
     file: z.string().min(1),
     duration: seconds.nullable().default(null),
@@ -241,8 +240,7 @@ export const TakeSchema = fileObject({
 export type Take = z.infer<typeof TakeSchema>;
 
 export const SectionStatusSchema = z.enum(["draft", "approved", "flagged"]);
-export const SectionSchema = z
-  .object({
+export const SectionSchema = fileObject({
     id,
     start: seconds,
     end: seconds,
@@ -335,7 +333,7 @@ export function markLabel(m: Mark): string {
  */
 // The fix check: `back` marks the user's line when they sent a fix back ("What's still wrong?"); the user's answers from before §35
 // carry none, and stay hidden.
-export const ReplySchema = z.object({ by: z.enum(["agent", "user"]), text: z.string().trim().min(1), at: z.string(), back: z.literal(true).optional() });
+export const ReplySchema = fileObject({ by: z.enum(["agent", "user"]), text: z.string().trim().min(1), at: z.string(), back: z.literal(true).optional() });
 export type NoteReply = z.infer<typeof ReplySchema>;
 
 /** A note from before threads: its one `reply` becomes the thread's first entry, stamped with the note's createdAt. */
@@ -354,8 +352,7 @@ export const GuestSchema = fileObject({
   via: z.literal("share"),
 });
 
-export const NoteSchema = z.preprocess(withThread, z
-  .object({
+export const NoteSchema = z.preprocess(withThread, fileObject({
     id,
     stage: StageSchema,
     video: z.string().nullable().default(null),
@@ -543,11 +540,11 @@ export const BatchSchema = fileObject({
   // I3: the hand-over was refused while Send to AI was on and nothing started (not signed in, not installed), so the
   // notes still wait in this batch for Send again. Kept in the file, not the server's memory, so a restart can't strand
   // them. Cleared when the batch is handed over again.
-  undelivered: z.object({ at: z.string(), why: z.string() }).nullable().optional(),
+  undelivered: fileObject({ at: z.string(), why: z.string() }).nullable().optional(),
   // §35.7: the agent's turn on this batch ended with notes of it not answered (no reply, not done). Those notes stay sent
   // in the batch, and `said` is the first line of the agent's last message in that turn (null when it said nothing), for
   // the note's status line. Cleared when the batch goes to the agent again (Send again).
-  unfinished: z.object({ at: z.string(), said: z.string().nullable() }).nullable().optional(),
+  unfinished: fileObject({ at: z.string(), said: z.string().nullable() }).nullable().optional(),
 });
 export type Batch = z.infer<typeof BatchSchema>;
 
@@ -729,9 +726,9 @@ export const VisualsFileSchema = fileObject({
 export type VisualsFile = z.infer<typeof VisualsFileSchema>;
 
 // §38.5: the script's own versions, per film ("_" for a script on no film): each the script as the agent wrote it.
-export const ScriptVersionLineSchema = z.object({ id: z.string(), start: z.number(), end: z.number(), text: z.string() });
+export const ScriptVersionLineSchema = fileObject({ id: z.string(), start: z.number(), end: z.number(), text: z.string() });
 export type ScriptVersionLine = z.infer<typeof ScriptVersionLineSchema>;
-export const ScriptVersionSchema = z.object({ id: z.string(), at: z.string(), lines: z.array(ScriptVersionLineSchema) });
+export const ScriptVersionSchema = fileObject({ id: z.string(), at: z.string(), lines: z.array(ScriptVersionLineSchema) });
 export type ScriptVersion = z.infer<typeof ScriptVersionSchema>;
 export const ScriptVersionsFileSchema = fileObject({
   schema: z.literal(1),

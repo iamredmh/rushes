@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { tmpProject } from "../helpers/tmp.js";
 import { CorruptFileError, InvalidError, RevConflictError } from "../../src/core/errors.js";
 import { backfillLog } from "../../src/core/log.js";
-import { addVariant } from "../../src/core/project.js";
+import { addVariant, addVersion } from "../../src/core/project.js";
+import { addNote } from "../../src/core/notes.js";
 import { FILES, type FileKey } from "../../src/core/schema.js";
 import { Store, type ChangeEvent } from "../../src/core/store.js";
 
@@ -91,6 +92,28 @@ describe("Store", () => {
     expect(after.fieldFromANewerRushes).toEqual({ a: 1 });
     expect(after.videos[0].alsoNew).toBe("x");
     expect(after.lanes[0].variants[0].cues[0].alsoNewOnACue).toBe(true);
+  });
+
+  it("keeps a newer Rushes' fields on a cut, a note, its replies and the batch fields too (audit 2026-11-30)", async () => {
+    const { store } = await tmpProject();
+    await store.update("project", (p) => { addVersion(p, { video: "Hero", file: "renders/hero_v1.mp4" }); });
+    await store.update("notes", (f) => {
+      const n = addNote(f, { stage: "picture", scope: "point", t: 1, text: "Hold longer" });
+      n.replies.push({ by: "agent", text: "Held.", at: new Date().toISOString() });
+    });
+    const pPath = join(store.dir, "project.json"), nPath = join(store.dir, "notes.json");
+    const p = JSON.parse(await readFile(pPath, "utf8")), n = JSON.parse(await readFile(nPath, "utf8"));
+    p.videos[0].versions[0].newOnACut = 1;
+    n.notes[0].newOnANote = 2;
+    n.notes[0].replies[0].newOnAReply = 3;
+    await writeFile(pPath, JSON.stringify(p), "utf8");
+    await writeFile(nPath, JSON.stringify(n), "utf8");
+    await store.update("project", (q) => { q.fps = 30; });
+    await store.update("notes", (f) => { f.notes[0].text = "Hold a beat longer"; });
+    const p2 = JSON.parse(await readFile(pPath, "utf8")), n2 = JSON.parse(await readFile(nPath, "utf8"));
+    expect(p2.videos[0].versions[0].newOnACut).toBe(1);
+    expect(n2.notes[0].newOnANote).toBe(2);
+    expect(n2.notes[0].replies[0].newOnAReply).toBe(3);
   });
 
   it("update bumps rev, writes pretty JSON and emits a change event", async () => {
