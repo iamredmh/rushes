@@ -4,6 +4,7 @@
 // region or click for a point; the note itself is written in the notes panel, which says which shot it is on. Overview
 // swaps the frame for a grid of every shot.
 import type { ComponentChildren } from "preact";
+import { typing, inTabRow } from "../lib.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { shotOfNote } from "../../../src/core/shotNotes.js";
 import { mediaUrl } from "../api.js";
@@ -30,7 +31,6 @@ interface Saver {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /** §38.4: the notes drawn on this shot's still as it is now: on this shot, and drawn on this very still. */
 export function marksOn(notes: Note[], shots: StoryboardShotView[], at: number): Note[] {
@@ -413,7 +413,7 @@ export function Storyboard({
     const onKey = (e: KeyboardEvent) => {
       const k = keys.current;
       // Not from a field, and not from a tab row (the Plan switch has arrows of its own).
-      if (typing(e.target) || (e.target instanceof Element && e.target.closest("[role=tablist]")) || e.metaKey || e.ctrlKey || e.altKey || k.overview) return;
+      if (typing(e.target) || inTabRow(e.target) || e.metaKey || e.ctrlKey || e.altKey || k.overview) return;
       if (e.key === "ArrowLeft") {
         e.preventDefault();
         k.go(k.i - 1);

@@ -321,11 +321,8 @@ export type Mark = z.infer<typeof MarkSchema>;
 
 const MARK_STAGES: readonly Stage[] = ["voice", "music", "sfx", "mix"];
 
-/** "Rise" | "Fall" | "Louder 3 dB" | "Quieter 3 dB". */
-export function markLabel(m: Mark): string {
-  const label = m.kind === "rise" ? "Rise" : m.kind === "fall" ? "Fall" : m.kind === "louder" ? "Louder" : "Quieter";
-  return m.db === undefined ? label : `${label} ${m.db} dB`;
-}
+// markLabel, the level range and which film a take or a pick is on are the desk's too: one copy, in shared.ts.
+export { markLabel, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, picksForVideo, variantFilms, onFilm, lanesForVideo } from "./shared.js";
 
 /**
  * One message in a note's thread: the agent's reply. `by: "user"` is an answer written on a note before §35 (0.14.0):
@@ -440,9 +437,6 @@ export type NotesFile = z.infer<typeof NotesFileSchema>;
 
 // §19.6: a Mix lane's level, in dB. −24..12 in 0.5 dB steps (§29: +12, so a quiet take can be brought up to the house balance); PUT /api/picks enforces the range and
 // step (a value outside it, or off the step, is a 400), so the stored file is never checked again here.
-export const LEVEL_MIN = -24;
-export const LEVEL_MAX = 12;
-export const LEVEL_STEP = 0.5;
 
 export const LevelsSchema = fileObject({ voice: z.number(), music: z.number(), sfx: z.number() }).partial().default({});
 export type Levels = z.infer<typeof LevelsSchema>;
@@ -494,35 +488,6 @@ export const PicksSchema = fileObject({
 });
 export type Picks = z.infer<typeof PicksSchema>;
 
-/** The picks one film plays: its own entry, or nothing picked. With no film named, the project-wide set. */
-export function picksForVideo(picks: Picks, videoId: string | null | undefined): Picks {
-  if (!videoId) return picks;
-  const own = picks.videos[videoId];
-  return { ...picks, lanes: { ...(own?.lanes ?? {}) }, levels: { ...(own?.levels ?? {}) }, use: { ...(own?.use ?? {}) }, balanced: own?.balanced, sections: {}, videos: {} };
-}
-
-/** The films a read, bed or pass is on: its `videos`, or an older project's one `video`, or none. */
-export function variantFilms(v: Pick<Variant, "videos" | "video">): string[] {
-  return v.videos ?? (v.video === undefined ? [] : [v.video]);
-}
-
-/**
- * §31.2.4: whether a read, bed or pass is on a film. One on no film is on the project's first film (`videos[0]`):
- * nothing is on no film, and the one-time move (§31.4) writes that down.
- */
-export function onFilm(v: Pick<Variant, "videos" | "video">, videoId: string, videos: readonly Pick<Video, "id">[]): boolean {
-  const films = variantFilms(v);
-  return films.length === 0 ? videos.length === 0 || videos[0].id === videoId : films.includes(videoId);
-}
-
-/** The lanes one film hears: each keeps only the variants on that film (see onFilm), and a lane
- *  left with none is dropped. With no film named, every lane as it is. */
-export function lanesForVideo(lanes: Lane[], videoId: string | null | undefined, videos: readonly Pick<Video, "id">[]): Lane[] {
-  if (!videoId) return lanes;
-  return lanes
-    .map((l) => ({ ...l, variants: l.variants.filter((v) => onFilm(v, videoId, videos)) }))
-    .filter((l) => l.variants.length > 0);
-}
 
 export const BatchSchema = fileObject({
   id,

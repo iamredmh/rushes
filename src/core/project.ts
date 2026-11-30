@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { variantFilms, type Cue, type FileEntry, type FileKind, type Format, type Lane, type LaneStage, type Note, type Project, type Shot, type Variant, type Version, type Video } from "./schema.js";
+import { variantFilms, type Cue, type FileEntry, type FileKind, type Format, type Lane, type LaneStage, type Note, type Project, type Variant, type Version, type Video } from "./schema.js";
 import { newProjectId, slugify, uniqueId } from "./ids.js";
 import { InvalidError, NotFoundError, RushesError } from "./errors.js";
 import { checkCueFile } from "./cues.js";
@@ -418,11 +418,5 @@ export function addFormat(p: Project, input: AddFormatInput, now = new Date()): 
   return { video, version, format, warning: durationWarning(label, input.duration, version.duration), labelNote: note };
 }
 
-/** The last shot whose start is at or before `t`, or null when `t` is before the first shot. */
-export function shotAt(shots: Shot[], t: number): { n: number; name: string } | null {
-  let found: Shot | null = null;
-  for (const s of shots) {
-    if (s.start <= t && (!found || s.start > found.start)) found = s;
-  }
-  return found ? { n: found.n, name: found.name } : null;
-}
+/** The last shot whose start is at or before `t` (the desk's too: one copy, in shared.ts). */
+export { shotAt } from "./shared.js";

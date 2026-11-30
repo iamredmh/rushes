@@ -11,8 +11,7 @@ import {
 } from "../../web/src/lib.js";
 // Only this test imports the server's own list, so the web copy (ruling 1) is never pulled
 // into the web bundle -- this is purely to assert the two stay equal.
-import { OPEN_SAFE_EXT as SERVER_OPEN_SAFE_EXT } from "../../src/server/reveal.js";
-import { markLabel as serverMarkLabel, type Mark } from "../../src/core/schema.js";
+import type { Mark } from "../../src/core/schema.js";
 import {
   blindOrder, markLabel, marksLabel, scopeOptions, noteFocus, setMarkDb, spacePressesButton, testFlags, toggleMark, watchFocusOrigin, variantMeta, takeDetails,
   variantNoteRow, variantNoteTarget, variantOnLabel, variantOnOptions, variantRows,
@@ -305,10 +304,9 @@ describe("extOf / isPreviewable", () => {
   });
 });
 
-describe("OPEN_SAFE_EXT (web copy)", () => {
-  it("matches the server's OPEN_SAFE_EXT (src/server/reveal.ts) exactly, with no svg", () => {
-    expect([...OPEN_SAFE_EXT].sort()).toEqual([...SERVER_OPEN_SAFE_EXT].sort());
-    expect(OPEN_SAFE_EXT.has("svg")).toBe(false);
+describe("OPEN_SAFE_EXT (one copy, in src/core/shared.ts)", () => {
+  it("never opens an svg, a script or an app", () => {
+    for (const e of ["svg", "sh", "command", "app", "js", "html", "zip"]) expect(OPEN_SAFE_EXT.has(e), e).toBe(false);
   });
 });
 
@@ -486,9 +484,9 @@ describe("neighbourVideo", () => {
 });
 
 describe("audio tabs: marks", () => {
-  it("labels marks exactly as the server does", () => {
+  it("labels marks", () => {
     const all: Mark[] = [{ kind: "rise" }, { kind: "fall" }, { kind: "louder", db: 3 }, { kind: "quieter", db: 6 }, { kind: "quieter", db: 1.5 }];
-    for (const m of all) expect(markLabel(m)).toBe(serverMarkLabel(m));
+    expect(all.map(markLabel)).toEqual(["Rise", "Fall", "Louder 3 dB", "Quieter 6 dB", "Quieter 1.5 dB"]);
     expect(marksLabel([{ kind: "fall" }, { kind: "quieter", db: 3 }])).toBe("Fall · Quieter 3 dB");
     expect(marksLabel([])).toBeNull();
     expect(marksLabel(undefined)).toBeNull();
@@ -688,7 +686,7 @@ describe("voiceRounds (§18.2)", () => {
     expect(takeInUse({ voice: { lane: "round-1", variant: "gerald", at: "x", seen: {} } }, "voice", { lane: "round-1", variant: "gerald" })).toBe(true);
     expect(takeInUse({ voice: { lane: "round-1", variant: "gerald", at: "x", seen: {} } }, "voice", { lane: "round-2", variant: "sombre" })).toBe(false);
     expect(takeInUse(undefined, "music", { lane: "music", variant: "a" })).toBe(false);
-    const picks = { schema: 1 as const, rev: 0, lanes: {}, sections: {}, levels: {}, videos: { hero: { lanes: { m: "a" }, levels: {}, use: { music: { lane: "m", variant: "a", at: "x", seen: {} } } } } };
+    const picks: Picks = { schema: 1 as const, rev: 0, lanes: {}, sections: {}, levels: {}, videos: { hero: { lanes: { m: "a" }, levels: {}, use: { music: { lane: "m", variant: "a", at: "x", seen: {} } } } } };
     expect(filmPicks(picks, "hero").use?.music?.variant).toBe("a");
   });
   it("labels legacy take and section notes without drawing them", () => {

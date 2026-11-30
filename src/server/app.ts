@@ -7,7 +7,8 @@ import { RushesError, InvalidError, NotFoundError } from "../core/errors.js";
 import { hostname } from "node:os";
 import { addFile, addFormat, addVariant, addVersion, ensureProjectIdOnce, inPlay, lockPicture, noteInPlay, resolveCut, resolveVideo, setShots, setVariantFilms, shelveFilm, shotAt } from "../core/project.js";
 import { addTake, allSections, editSection, filmScript, filmScriptDraft, setSections } from "../core/script.js";
-import { chooseFilm, filmPlace, firstFilm, noteOnFilm } from "../core/films.js";
+import { chooseFilm, filmPlace, firstFilm } from "../core/films.js";
+import { balanceOwned } from "../core/shared.js";
 import { moveToFirstFilmOnce } from "./films.js";
 import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes, keepFix, sendBackFix } from "../core/notes.js";
 import { FORMAT_ID_RE, MAX_FORMATS, isPictureSize, labelOfId, versionFormats } from "../core/formats.js";
@@ -1915,9 +1916,6 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   // ---- §29: balance ----
   // Levels are the balance's own while none are set, or while they still equal what the last balance set
   // (an unset level is 0 dB). Moving a fader by hand ends that until Balance is pressed again.
-  const sameLevels = (a: Levels, b: Levels) => (["voice", "music", "sfx"] as const).every((k) => (a[k] ?? 0) === (b[k] ?? 0));
-  const balanceOwned = (own: { levels: Levels; balanced?: { levels: Levels } }) =>
-    own.balanced ? sameLevels(own.levels, own.balanced.levels) : (["voice", "music", "sfx"] as const).every((k) => (own.levels[k] ?? 0) === 0);
   /**
    * Measures the film's takes in use and sets its levels to the house balance (core/balance.ts). `guard` (the
    * automatic run) is asked again inside the write, against the picks as they are then: if a fader was moved or

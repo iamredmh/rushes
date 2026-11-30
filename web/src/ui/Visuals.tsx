@@ -2,6 +2,7 @@
 // scrolls between visuals; whichever one crosses the middle of the view is the current one, and a note can only be added
 // to it. The rules (the strip window, the shape of a drag, the groups and numbers) are in ../visuals.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { inTabRow, typing } from "../lib.js";
 import { labelOfId } from "../../../src/core/formats.js";
 import { pinWords, regionWords } from "../../../src/core/visualWords.js";
 import { api, ApiError, mediaUrl } from "../api.js";
@@ -14,7 +15,6 @@ import { Icon } from "./Icon.js";
 import { FixCheck } from "./Notes.js";
 import { toCheck } from "../desk.js";
 
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /** Fits a picture of this shape inside whatever room its box has, and says its size. */
 function useFit(ratio: { w: number; h: number }) {
@@ -472,7 +472,7 @@ export function Visuals({ state, toast, onChanged, onPendingChange }: { state: S
         }
         return;
       }
-      if (typing(e.target)) return;
+      if (typing(e.target) || inTabRow(e.target)) return;
       const view = viewOf(visual);
       const i = visuals.findIndex((v) => v.id === visual.id);
       if (e.key === "ArrowRight" && visual.kind === "carousel") {

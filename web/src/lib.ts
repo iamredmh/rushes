@@ -1,7 +1,7 @@
 // Pure helpers for the dashboard. No DOM, so they're unit-tested in Node.
 import { DEFAULT_PROXY_PRESET, PRESETS, PROXY_AUDIO_KBPS, PROXY_PRESETS as PROXY_PRESET_ORDER, ladderOrder, missingPresets, type ProxyPreset } from "../../src/core/proxyPresets.js";
 import type { Proxies } from "../../src/core/schema.js";
-import type { Asset, AssetKind, BriefSectionView, BriefView, Cue, FilmPlan, FoundCounts, FoundItem, FoundKind, FoundSummary, InUse, Lane, LaneStage, LogLine, LoudnessResult, Mark, Note, Picks, Project, ProxyEvent, ProxyJob, Section, Shot, Stage, State, StoryboardView, TabState, Variant, Video, Version } from "./types.js";
+import type { Asset, AssetKind, BriefSectionView, BriefView, Cue, FilmPlan, FoundCounts, FoundItem, FoundKind, FoundSummary, InUse, Lane, LaneStage, LogLine, LoudnessResult, Mark, Note, Project, ProxyEvent, ProxyJob, Section, Stage, State, StoryboardView, TabState, Video, Version } from "./types.js";
 export type { FoundItem } from "./types.js";
 
 /** 72.4 -> "1:12.40" (minutes, seconds, hundredths). */
@@ -71,19 +71,18 @@ export function noteTime(t: number | null, tOut: number | null): string {
   return tOut !== null ? `${fmt(t)}–${fmt(tOut)}` : fmt(t);
 }
 
-export type FitState = "ok" | "tight" | "over";
+// Rules the server applies too: one copy, in src/core/shared.ts (audit 2026-11-30).
+export {
+  fit, isChanged, shotAt, markLabel, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, balanceOwned, noteOnFilm, variantFilms, VIDEO_EXT, OPEN_SAFE_EXT,
+  picksForVideo as filmPicks, lanesForVideo as filmLanes, type FitState,
+} from "../../src/core/shared.js";
+import { LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, lanesForVideo as filmLanes, markLabel, noteOnFilm, variantFilms } from "../../src/core/shared.js";
 
-/** Words, reading time and whether a line fits its slot. Matches the server's fit(). */
-export function fit(text: string, slotSeconds: number, wordsPerSecond: number): { words: number; seconds: number; ratio: number; state: FitState } {
-  const words = (text.trim().match(/\S+/g) ?? []).length;
-  const seconds = words / wordsPerSecond;
-  const ratio = slotSeconds > 0 ? seconds / slotSeconds : Infinity;
-  return { words, seconds, ratio, state: ratio > 1 ? "over" : ratio > 0.8 ? "tight" : "ok" };
-}
-
-export function isChanged(s: Section): boolean {
-  return s.proposed !== null && s.proposed.trim() !== s.current.trim();
-}
+/** Whether a key press is the user typing (a field, or anything editable): every view's shortcuts skip it. One copy, so a new
+ *  kind of field is one change, not six (audit 2026-11-30). */
+export const typing = (el: EventTarget | null): boolean => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+/** Whether a key press comes from a row of tabs: ← and → move between its tabs there, never the playhead or the page. */
+export const inTabRow = (el: EventTarget | null): boolean => el instanceof Element && el.closest("[role=tablist]") !== null;
 
 export function latest(video: Video | undefined): Version | undefined {
   return video?.versions[video.versions.length - 1];
@@ -317,13 +316,6 @@ export function firstTab(tabs: TabState[]): Stage {
  * Mirrors src/core/project.ts's shotAt exactly: copied rather than imported, because the web
  * bundle imports types only from src/.
  */
-export function shotAt(shots: Shot[], t: number): { n: number; name: string } | null {
-  let found: Shot | null = null;
-  for (const s of shots) {
-    if (s.start <= t && (!found || s.start > found.start)) found = s;
-  }
-  return found ? { n: found.n, name: found.name } : null;
-}
 
 /** "2" -> "02"; widens to 3 digits once n reaches 100. */
 export function shotLabel(n: number): string {
@@ -371,17 +363,9 @@ export function metaLine(laneName?: string, meta?: Record<string, string | numbe
  * web bundle never pulls in server code) -- a unit test asserts the two stay equal. svg is
  * deliberately excluded: on macOS an SVG often opens in a browser and can carry script.
  */
-export const OPEN_SAFE_EXT: ReadonlySet<string> = new Set([
-  "md", "txt", "pdf", "srt", "vtt",
-  "png", "jpg", "jpeg", "gif", "webp",
-  "mp4", "mov", "m4v", "webm", "mkv",
-  "wav", "mp3", "m4a", "aac", "flac", "ogg",
-  "prproj", "drp",
-]);
 
 /** Extensions a Cut/Delivery grid tile will try to show a poster frame for (I5/I6); anything
  *  else gets a plain file tile instead of a black box with a video element that can't play it. */
-export const VIDEO_EXT: ReadonlySet<string> = new Set(["mp4", "mov", "m4v", "webm", "mkv"]);
 
 /** The lower-case extension of a file name, without the dot ("a.MP4" -> "mp4"; "noext" -> ""). */
 export function extOf(name: string): string {
@@ -593,10 +577,6 @@ const takesDb = (k: MarkKind) => k === "louder" || k === "quieter";
  * A web copy of src/core/schema.ts's markLabel (the web bundle imports types only from src/; a
  * unit test asserts the two agree): "Rise" | "Fall" | "Louder 3 dB" | "Quieter 3 dB".
  */
-export function markLabel(m: Mark): string {
-  const label = m.kind === "rise" ? "Rise" : m.kind === "fall" ? "Fall" : m.kind === "louder" ? "Louder" : "Quieter";
-  return m.db === undefined ? label : `${label} ${m.db} dB`;
-}
 
 /** A note's marks as one line, "Fall · Quieter 3 dB", or null when it has none. */
 export function marksLabel(marks: Mark[] | undefined): string | null {
@@ -1064,11 +1044,7 @@ export function mixOnOptions(m: MixModel): OnOption[] {
   return out;
 }
 
-// §19.6: a Mix lane's level slider, mirroring src/core/schema.ts's LEVEL_MIN/MAX/STEP exactly (not
-// imported -- the web bundle imports types only from src/).
-export const LEVEL_MIN = -24;
-export const LEVEL_MAX = 12;
-export const LEVEL_STEP = 0.5;
+// §19.6: a Mix lane's level slider uses LEVEL_MIN/MAX/STEP from src/core/shared.ts.
 
 /** A level, clamped to the slider's range and snapped to its 0.5 dB step (§19.6) -- a guard before a
  *  value reaches the server, never a substitute for the server's own check. */
@@ -1733,21 +1709,11 @@ export function otherFormatAction(note: Pick<Note, "format" | "box">, viewsHere:
 }
 
 /** A web copy of src/core/schema.ts's picksForVideo: the picks and levels one film plays, its own entry or nothing picked. */
-export function filmPicks(picks: Picks, videoId: string | null | undefined): Picks {
-  if (!videoId) return picks;
-  const own = picks.videos?.[videoId];
-  return { ...picks, lanes: { ...(own?.lanes ?? {}) }, levels: { ...(own?.levels ?? {}) }, use: { ...(own?.use ?? {}) }, balanced: own?.balanced, sections: {}, videos: {} };
-}
 
 /**
  * §29: whether a film's levels are still the last balance's own (or none are set): the Balance button shows pressed,
  * and the server balances again by itself when the take in use changes. Mirrors app.ts's `balanceOwned`.
  */
-export function balanceOwned(film: Pick<Picks, "levels" | "balanced">): boolean {
-  const stages = ["voice", "music", "sfx"] as const;
-  const b = film.balanced;
-  return b ? stages.every((k) => (film.levels[k] ?? 0) === (b.levels[k] ?? 0)) : stages.every((k) => (film.levels[k] ?? 0) === 0);
-}
 
 /**
  * §30: the films a Change Log line is about. Its own film when it has one; for a line written before lines carried one,
@@ -1791,11 +1757,6 @@ export function assetOnFilm(a: Pick<Asset, "video" | "videos" | "shared">, film:
  * A web copy of src/core/films.ts's noteOnFilm (§31.5): a note on a visual shows on every film; any other on its own
  * film, and one that names none on the first film. With no film, every note.
  */
-export function noteOnFilm(note: Pick<Note, "stage" | "video">, film: string | null | undefined, videos: readonly Pick<Video, "id">[]): boolean {
-  if (!film || note.stage === "visuals") return true;
-  if (note.video) return note.video === film;
-  return videos.length === 0 || videos[0].id === film;
-}
 
 /**
  * §31.5: the state as one film's desk sees it: that film's script, brief, storyboard and plan state, its tabs (counts,
@@ -1835,24 +1796,9 @@ export function withFilm(search: string, id: string): string {
 }
 
 /** A web copy of src/core/schema.ts's variantFilms: a variant's `videos`, or an older project's one `video`. */
-export function variantFilms(v: Pick<Variant, "videos" | "video">): string[] {
-  return v.videos ?? (v.video === undefined ? [] : [v.video]);
-}
 
 /** The lanes one film lists, as the server's lanesForVideo: each keeps only the reads, beds and
  *  passes on that film (§31.2.4: one on no film is the first film's), and a lane left with none is dropped. */
-export function filmLanes(lanes: Lane[], videoId: string | null | undefined, videos: readonly Pick<Video, "id">[]): Lane[] {
-  if (!videoId) return lanes;
-  return lanes
-    .map((l) => ({
-      ...l,
-      variants: l.variants.filter((v) => {
-        const films = variantFilms(v);
-        return films.length === 0 ? videos.length === 0 || videos[0].id === videoId : films.includes(videoId);
-      }),
-    }))
-    .filter((l) => l.variants.length > 0);
-}
 
 /** The reads, beds and passes not on this film (on other films), in a project with more than one
  *  film: the tab keeps them folded under "Not on this film", to put one on it. */

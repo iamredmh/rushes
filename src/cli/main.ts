@@ -9,7 +9,8 @@ import { ensureServer, findServer, type EnsureOptions } from "../mcp/ensure.js";
 import { AlreadyRunningError, canonicalRoot, hereKey, withHere } from "../server/lock.js";
 import { ApiError, RushesClient, dashboardUrlFor } from "../mcp/client.js";
 import { openBrowser, runStdio } from "../mcp/stdio.js";
-import { VERSION } from "../server/app.js";
+import { VERSION } from "../version.js";
+import { fmt } from "../core/exportNotes.js";
 import { BRING_IN_MAX } from "../server/found.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import { LOG_AREAS, LOG_MAX, areaWord, byWord, localStamp, logMarkdown, type LogArea, type LogLine, type UndatedLine } from "../core/logText.js";
@@ -693,14 +694,6 @@ function broughtLine(added: { path: string; kind: string }[]): string {
 function usage(io: Io, line: string): number {
   io.err(`Usage: ${line}`);
   return 2;
-}
-
-function fmt(t: number): string {
-  // Round to hundredths first, so 59.999 becomes 1:00.00 rather than 0:60.00.
-  const cs = Math.round(Math.max(0, t) * 100);
-  const m = Math.floor(cs / 6000);
-  const s = ((cs - m * 6000) / 100).toFixed(2).padStart(5, "0");
-  return `${m}:${s}`;
 }
 
 /** 1536 -> "1.5 KB". Bytes under 1 KB print as a whole number of bytes. */

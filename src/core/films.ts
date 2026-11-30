@@ -5,7 +5,7 @@
 import { RushesError } from "./errors.js";
 import { slugify } from "./ids.js";
 import { toSchema2 } from "./script.js";
-import { variantFilms, type FileEntry, type Note, type NotesFile, type Project, type ScriptFile, type Video } from "./schema.js";
+import { variantFilms, type FileEntry, type NotesFile, type Project, type ScriptFile, type Video } from "./schema.js";
 
 type Films = readonly Pick<Video, "id">[];
 
@@ -14,19 +14,9 @@ export function firstFilm(project: { videos: Films }): string | null {
   return project.videos[0]?.id ?? null;
 }
 
-/** Whether something that names `own` (a film id, or none) is on `film`. On no film is on the first film. */
-function ownsFilm(own: string | null | undefined, film: string, videos: Films): boolean {
-  return own ? own === film : videos.length === 0 || videos[0].id === film;
-}
-
-/**
- * §31.5: whether a note shows on `film`. A note on a visual shows on every film (Visuals are shared, §31.2.3); any
- * other note is its film's, and one that names none is the first film's. With no film named, every note.
- */
-export function noteOnFilm(note: Pick<Note, "stage" | "video">, film: string | null | undefined, videos: Films): boolean {
-  if (!film || note.stage === "visuals") return true;
-  return ownsFilm(note.video, film, videos);
-}
+// noteOnFilm is the desk's too: one copy, in shared.ts.
+export { noteOnFilm } from "./shared.js";
+import { ownsFilm } from "./shared.js";
 
 /** A registered file's film: its own, or (naming none) the first film's. */
 export function fileOnFilm(file: Pick<FileEntry, "video">, film: string | null | undefined, videos: Films): boolean {

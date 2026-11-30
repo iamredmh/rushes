@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { ApiError, dashboardUrlFor, type RushesClient } from "./client.js";
-import { VERSION } from "../server/app.js";
+import { VERSION } from "../version.js";
+import { FileKindSchema, StageSchema } from "../core/schema.js";
 import { withHere } from "../server/lock.js";
 import { BRING_IN_MAX } from "../server/found.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
@@ -21,8 +22,9 @@ export interface ToolContext {
 }
 
 const project = z.string().optional().describe("Project folder. Defaults to the current working directory.");
-const stage = z.enum(["script", "picture", "voice", "music", "sfx", "mix", "visuals", "storyboard"]);
-const fileKind = z.enum(["doc", "image", "caption", "export", "delivery", "edit"]);
+// The schema's own lists, so a new stage or file kind is one change, not two.
+const stage = StageSchema;
+const fileKind = FileKindSchema;
 const assetKind = z.enum(["screenshot", "cut", "proxy", "take", "music", "sfx", "voice", "visual", "doc", "image", "caption", "export", "delivery", "edit"]);
 
 // §20.7: a file to bring in. The server checks everything else (inside the project, the kind, the limits).

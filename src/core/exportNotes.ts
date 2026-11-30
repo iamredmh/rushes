@@ -34,10 +34,11 @@ function localDateTime(d: Date): string {
   return `${localDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// A small local copy of web/src/lib.ts's fmt()/noteTime(): minutes:seconds.hundredths, rounded to
-// hundredths before splitting so 59.999s carries into the next minute rather than printing 60.00s.
-// Duplicated rather than imported -- src/ and web/ are separate TypeScript projects.
-function fmt(t: number): string {
+/**
+ * A time as minutes:seconds.hundredths (the CLI prints notes with it too). Rounded to hundredths before splitting, so
+ * 59.999 s carries into the next minute rather than printing 0:60.00.
+ */
+export function fmt(t: number): string {
   const cs = Math.round(Math.max(0, t) * 100);
   const m = Math.floor(cs / 6000);
   const s = ((cs - m * 6000) / 100).toFixed(2).padStart(5, "0");

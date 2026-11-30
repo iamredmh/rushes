@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { typing } from "../lib.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, ApiError, projectId } from "../api.js";
 import {
@@ -63,7 +64,6 @@ const REVIEW_TABS: { view: Exclude<Stage, "script" | "visuals" | "mix" | "storyb
 type View = DeskView;
 /** What Send shows: a batch, or (from the Brief page) a message that is not recorded anywhere. */
 type Sent = Pick<Batch, "id" | "prompt"> & { title?: string; why?: string | null; lead?: string | null };
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /**
  * First run: the empty Picture page's main action. "Bring in a video" scans the project's folder now (as opening the desk

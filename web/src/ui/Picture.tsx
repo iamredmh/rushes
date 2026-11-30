@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { typing, inTabRow } from "../lib.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame } from "../api.js";
 import { noteTarget, rulerMarks, type Selection, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
@@ -133,7 +134,6 @@ export interface PictureProps {
 /** §27, 5.7: with nothing selected, the note is on this frame or on the whole mix. */
 const AIM_OPTIONS = [{ value: "frame", label: "This frame" }, { value: "mix", label: "The whole mix" }];
 
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 /**
  * §27, 5.4 to 5.6: the Timeline tab. The monitor (the tool strip and the cut), the transport, the ruler and the Picture
@@ -672,8 +672,8 @@ export function Picture({
       e.preventDefault();
       toggle();
     }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
+    else if (e.key === "ArrowLeft" && !inTabRow(e.target)) { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
+    else if (e.key === "ArrowRight" && !inTabRow(e.target)) { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
     else if (k === "v") selectTool();
     // §36.7: P turns proxies on and off, on a shelved film too (it changes nothing in the project).
     else if (k === "p" && ffmpeg && onProxiesChange && !e.repeat) onProxiesChange(!proxiesOn);

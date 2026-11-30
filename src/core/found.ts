@@ -3,6 +3,7 @@ import { lstat, opendir, realpath } from "node:fs/promises";
 import { setImmediate as yieldToLoop } from "node:timers/promises";
 import { extname, join, sep } from "node:path";
 import { toManifestPath } from "./paths.js";
+import { VIDEO_EXT as CUT_EXT } from "./shared.js";
 
 /**
  * Finding the project's other files (spec §20.2 to §20.4). A bounded walk of
@@ -49,8 +50,11 @@ export interface ScanResult {
 
 /** §20.2: audio files the scan lists. */
 export const AUDIO_EXT: ReadonlySet<string> = new Set([".wav", ".mp3", ".m4a", ".aif", ".aiff", ".flac", ".ogg", ".opus"]);
-/** §20.2: video files the scan lists, offered as cuts. */
-export const VIDEO_EXT: ReadonlySet<string> = new Set([".mp4", ".mov", ".m4v", ".webm"]);
+/**
+ * §20.2: video files the scan lists, offered as cuts: the same list a cut may have (media.ts, §15.5), dotted. One list,
+ * so a file the scan offers is one Add version takes, and back (audit 2026-11-30: .mkv was in one and not the other).
+ */
+export const VIDEO_EXT: ReadonlySet<string> = new Set([...CUT_EXT].map((e) => "." + e));
 /** Folders that are never walked: the project's own, and tool clutter. */
 export const SKIPPED_FOLDERS: ReadonlySet<string> = new Set(["node_modules", ".rushes", "proxies", "screenshots", "exports"]);
 /** Let the event loop breathe this often, so a server using the scan stays responsive. */

@@ -126,8 +126,8 @@ function positiveInt(n: unknown): number | null {
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : null;
 }
 
-/** §21.6: the extensions a cut or a format may have. Anything else isn't video. */
-export const VIDEO_EXT: ReadonlySet<string> = new Set(["mp4", "mov", "m4v", "webm", "mkv"]);
+/** §21.6: the extensions a cut or a format may have (the desk's too: one copy, in shared.ts). */
+export { VIDEO_EXT } from "./shared.js";
 
 /** §21.3: a render's shape on screen, its length and rate, or why it can't be a format. */
 export type VideoProbe =
