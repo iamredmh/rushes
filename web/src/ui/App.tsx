@@ -1,4 +1,5 @@
 import { HouseRules } from "./HouseRules.js";
+import { agentName } from "../agent.js";
 import type { ComponentChildren } from "preact";
 import { typing } from "../lib.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -706,7 +707,8 @@ export function App() {
   const unsent = unsentCount(unsentFrom);
   // I3: notes Send filed that never reached the agent (refused while Send to AI was on), and §35.7 notes the agent's turn
   // ended without answering (still sent): Send again offers them.
-  const offer = sendAgainOffer(state.batches.batches, state.notes.notes);
+  // A batch copied while Send to AI was off is offered once it is on (30 Nov: turning it on after a Send stranded the notes).
+  const offer = sendAgainOffer(state.batches.batches, state.notes.notes, { on: !!agent?.on, name: agentName(agent?.agent ?? null) });
   const again = offer === null ? null : { count: offer.count, text: offer.text, tone: offer.tone, onSendAgain: () => void sendAgain(offer.batches) };
   // Where Send is, for the status bar's Send on a page with no notes panel (Visuals, Assets): Plan when only the plan's
   // edits wait, else Review.

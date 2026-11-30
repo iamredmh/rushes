@@ -321,6 +321,17 @@ describe("undeliveredBatches (I3, Send again)", () => {
     const old = { id: "b_9", stage: null, noteIds: [], sectionIds: [], sentAt: "2026-11-19T11:35:33.200Z", prompt: "p" } as Batch;
     expect(undeliveredBatches([old, b("b_11", refused)], notes)).toEqual([]);
   });
+  it("offers a batch copied while Send to AI was off only once it is on, and says it was copied (30 Nov, the ChatT desk)", () => {
+    const notes = [n({ id: "a", batch: "b_1" }), n({ id: "b", batch: "b_1" }), n({ id: "c", batch: "b_1" }), n({ id: "d", batch: "b_1" }), n({ id: "e", batch: "b_1" })];
+    const copied = b("b_1", { at: "2026-11-30T20:46:28.900Z", why: "Send to AI is off", copied: true });
+    // Off: the prompt was the user's to paste, so nothing is offered.
+    expect(undeliveredBatches([copied], notes)).toEqual([]);
+    expect(sendAgainOffer([copied], notes, { on: false, name: "Claude Code" })).toBeNull();
+    // Turned on: those five go to the agent with one press.
+    expect(undeliveredBatches([copied], notes, true).map((x) => [x.batch.id, x.notes])).toEqual([["b_1", 5]]);
+    expect(sendAgainOffer([copied], notes, { on: true, name: "Claude Code" })).toMatchObject({ count: 5, tone: "todo", text: "5 notes were copied as a prompt, not sent to Claude Code" });
+    expect(sendAgainOffer([copied], notes.slice(0, 1), { on: true, name: "Claude Code" })).toMatchObject({ count: 1, text: "1 note was copied as a prompt, not sent to Claude Code" });
+  });
 });
 
 describe("unfinished batches and Send again's row (§35.7)", () => {

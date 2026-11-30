@@ -104,6 +104,7 @@ const ERROR_MAX = 200;
 /** I1: Send to AI is on in the project, but the user's own rules file has no answer to the first-Send sheet. */
 export const NOT_SET_UP = "Send to AI is not set up";
 const OFF = "Send to AI is off";
+const NO_AGENT = "No agent chosen";
 
 /** Each agent by name, as Activity and the notification say it. */
 export const AGENT_NAMES: Readonly<Record<AgentId, string>> = { claude: "Claude Code", codex: "Codex" };
@@ -364,22 +365,24 @@ export class AgentRunner {
   }
 
   /**
-   * Marks a batch refused while Send to AI really was on (the user's agent, switched on) and nothing started, its notes
-   * still waiting with it (not signed in, not installed), for Send again. Not one refused because it only looked on (not
-   * set up, no agent chosen) or was off: the desk offers no Set up for those, and the user may have copied the prompt.
-   * The mark is written to batches.json, so it outlives this server. A failed write is logged, not thrown: the answer to
-   * the desk still says why the batch didn't go.
+   * Marks a batch refused while nothing started, its notes still waiting with it, for Send again. Refused while Send to
+   * AI really was on (the user's agent, switched on: not signed in, not installed), or `copied`: refused because it was
+   * off or not set up, so the desk copied the prompt. A copied batch is offered to the agent once Send to AI is on, so
+   * turning it on after a Send never strands the notes (30 Nov, the ChatT desk). The mark is written to batches.json,
+   * so it outlives this server. A failed write is logged, not thrown: the answer to the desk still says why.
    */
   private async noteRefusal(id: string, r: SendResult): Promise<SendResult> {
-    if (r.handedTo === null && !r.stopped && !r.recalled && !r.busy && r.why !== CLOSING && this.switchedOn(this.settings, this.rules)) {
-      const at = this.now().toISOString();
-      await this.store
-        .update("batches", (f) => {
-          const b = f.batches.find((x) => x.id === id);
-          if (b) b.undelivered = { at, why: r.why };
-        })
-        .catch((e: unknown) => console.error(`Rushes: couldn't mark batch ${id} for Send again: ${messageOf(e)}`));
-    }
+    if (r.handedTo !== null || r.stopped || r.recalled || r.busy || r.why === CLOSING) return r;
+    const on = this.switchedOn(this.settings, this.rules);
+    const copied = !on && (r.why === OFF || r.why === NOT_SET_UP || r.why === NO_AGENT);
+    if (!on && !copied) return r;
+    const at = this.now().toISOString();
+    await this.store
+      .update("batches", (f) => {
+        const b = f.batches.find((x) => x.id === id);
+        if (b) b.undelivered = { at, why: r.why, ...(copied ? { copied: true } : {}) };
+      })
+      .catch((e: unknown) => console.error(`Rushes: couldn't mark batch ${id} for Send again: ${messageOf(e)}`));
     return r;
   }
 
@@ -423,7 +426,7 @@ export class AgentRunner {
     // they chose, in their own rules file, is. Unless the two name the same agent nothing is handed over and nothing
     // starts: the desk shows Send to AI off and copies the prompt, or opens the first-Send sheet.
     if (agent && !this.switchedOn(settings, rules)) return { why: NOT_SET_UP };
-    if (!agent) return { why: "No agent chosen" };
+    if (!agent) return { why: NO_AGENT };
     // §33: a Send runs in the row chosen when it was sent. One already running keeps its own.
     job.level = rules.permissions;
     const info = (await this.detect()).find((a) => a.id === agent);

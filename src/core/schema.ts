@@ -504,8 +504,9 @@ export const BatchSchema = fileObject({
   video: z.string().nullable().optional(),
   // I3: the hand-over was refused while Send to AI was on and nothing started (not signed in, not installed), so the
   // notes still wait in this batch for Send again. Kept in the file, not the server's memory, so a restart can't strand
-  // them. Cleared when the batch is handed over again.
-  undelivered: fileObject({ at: z.string(), why: z.string() }).nullable().optional(),
+  // them. Cleared when the batch is handed over again. `copied`: refused because Send to AI was off (or not set up), so
+  // the desk copied the prompt instead; the desk offers it to the agent only once Send to AI is on.
+  undelivered: fileObject({ at: z.string(), why: z.string(), copied: z.boolean().optional() }).nullable().optional(),
   // §35.7: the agent's turn on this batch ended with notes of it not answered (no reply, not done). Those notes stay sent
   // in the batch, and `said` is the first line of the agent's last message in that turn (null when it said nothing), for
   // the note's status line. Cleared when the batch goes to the agent again (Send again).

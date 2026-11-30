@@ -269,11 +269,12 @@ export function unsentCount(i: Unsent): number {
 /**
  * I3, Send again: the batches Send filed whose hand-over was refused while Send to AI was on (not signed in, not
  * installed), with notes still waiting in them. Those notes read "With your agent" but no agent has them, and Send's
- * count leaves them out, so the panel offers Send again for them. Oldest first, with how many notes wait in each.
+ * count leaves them out, so the panel offers Send again for them. Oldest first, with how many notes wait in each. A batch
+ * `copied` while Send to AI was off counts only once it is on (`on`): until then its prompt was the user's to paste.
  */
-export function undeliveredBatches(batches: readonly Batch[], notes: readonly Note[]): { batch: Batch; notes: number }[] {
+export function undeliveredBatches(batches: readonly Batch[], notes: readonly Note[], on = false): { batch: Batch; notes: number }[] {
   return batches
-    .filter((b) => !!b.undelivered)
+    .filter((b) => !!b.undelivered && (on || !b.undelivered.copied))
     .map((batch) => ({ batch, notes: notes.filter((n) => n.batch === batch.id && noteState(n) === "sent").length }))
     .filter((x) => x.notes > 0);
 }
@@ -303,14 +304,19 @@ export function unfinishedLines(batches: readonly Batch[]): Record<string, strin
 export function sendAgainOffer(
   batches: readonly Batch[],
   notes: readonly Note[],
+  agent: { on: boolean; name: string } = { on: false, name: "your agent" },
 ): { count: number; text: string; tone: "todo" | "sent"; batches: Batch[] } | null {
-  const undelivered = undeliveredBatches(batches, notes);
+  const undelivered = undeliveredBatches(batches, notes, agent.on);
   const unfinished = unfinishedBatches(batches, notes);
   const all = [...undelivered, ...unfinished].sort((a, b) => a.batch.sentAt.localeCompare(b.batch.sentAt));
   if (all.length === 0) return null;
   const count = all.reduce((sum, x) => sum + x.notes, 0);
   const n = (k: number, verb: [string, string]) => (k === 1 ? `1 note ${verb[0]}` : `${k} notes ${verb[1]}`);
   if (unfinished.length === 0) {
+    // Copied while Send to AI was off, and it's on now: they never went to the agent.
+    if (undelivered.every((x) => x.batch.undelivered?.copied)) {
+      return { count, text: `${n(count, ["was", "were"])} copied as a prompt, not sent to ${agent.name}`, tone: "todo", batches: all.map((x) => x.batch) };
+    }
     const why = undelivered[undelivered.length - 1].batch.undelivered?.why ?? "";
     return { count, text: `${n(count, ["didn't", "didn't"])} reach the agent${why ? `: ${why}` : ""}`, tone: "todo", batches: all.map((x) => x.batch) };
   }
