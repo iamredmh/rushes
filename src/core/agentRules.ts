@@ -64,7 +64,11 @@ const PROJECT_KINDS = new Set(["read", "edit", "search", "move", "delete"]);
  * rule: it always asks. Matched by name, case-insensitively, as any part of the path under the root (a nested
  * repo's `.git/hooks` too).
  */
-export const PROTECTED_PATHS: readonly string[] = [".rushes", ".git", ".claude", ".codex", ".mcp.json", ".vscode", ".idea"];
+export const PROTECTED_PATHS: readonly string[] = [
+  ".rushes", ".git", ".claude", ".codex", ".mcp.json", ".vscode", ".idea",
+  // Other editors' and tools' settings that can run a command on their own (MCP servers, direnv, git hooks).
+  ".cursor", ".windsurf", ".zed", ".gemini", ".envrc", ".husky",
+];
 const PROTECTED = new Set(PROTECTED_PATHS);
 
 /**
@@ -198,6 +202,43 @@ export function plainCommand(command: string): boolean {
   return command.trim() !== "" && safeCommand(command) && alwaysWords(command) !== null;
 }
 
+/**
+ * Programs that delete, move, copy, change permissions or reach other machines, where the later arguments decide what:
+ * "Always for `rm out/old.mp4`" would cover `rm out/old.mp4 -rf …` and "Always for `find .`" `find . -delete`. Never an
+ * Always rule; they ask each time (audit 2026-11-30). Other programs keep R7, with their path arguments held to the
+ * project (argsInProject).
+ */
+export const NO_ALWAYS_PROGRAMS: ReadonlySet<string> = new Set([
+  "rm", "rmdir", "unlink", "shred", "srm", "mv", "cp", "ln", "install", "dd", "truncate", "tee", "find", "fd", "xattr",
+  "chmod", "chown", "chgrp", "chflags", "rsync", "scp", "sftp", "ssh", "curl", "wget", "nc", "kill", "killall",
+  "pkill", "launchctl", "defaults", "diskutil", "crontab",
+  // §34: Windows's own.
+  "del", "erase", "rd", "move", "copy", "xcopy", "robocopy", "icacls", "takeown", "reg", "attrib", "cipher", "format",
+]);
+
+/**
+ * The arguments after the program and subcommand stay in the project: a word (or the value after a flag's `=`) that
+ * names a path, holding `/` or `\`, starting with `~` or being `..`, must resolve inside the project and not be
+ * protected. So "Always for `ffmpeg -i`" never covers writing over a file outside it.
+ */
+function argsInProject(command: string, root: string): boolean {
+  const { resolve } = P();
+  return command.trim().split(/\s+/).slice(2).every((word) => {
+    const value = word.replace(/^-{1,2}[^=]*=/, "").replace(/^["']|["']$/g, "");
+    if (!/[\\/]|^~|^\.\.$/.test(value)) return true;
+    if (value.startsWith("~")) return false;
+    const path = resolve(root, value);
+    return inside(root, path) && !isProtected(root, path);
+  });
+}
+
+/** An execute request an Always rule may be offered for or honour: plain, a program allowed one, arguments in the project. */
+function alwaysCommand(command: string, root: string): boolean {
+  if (!plainCommand(command)) return false;
+  const program = name(command.trim().split(/\s+/)[0]);
+  return !NO_ALWAYS_PROGRAMS.has(program) && argsInProject(command, root);
+}
+
 function matches(rule: AlwaysRule, req: PermissionRequest, root: string): boolean {
   // "other" (an untyped tool call) would cover every future one, and switch_mode the agent's own mode: never kept,
   // and never honoured in an old file.
@@ -208,7 +249,7 @@ function matches(rule: AlwaysRule, req: PermissionRequest, root: string): boolea
   // The stored rule as well as the request: an old file's rule of a shape R7 refuses is never honoured.
   if (rule.command.trim().split(/\s+/).length > 2) return false;
   const want = alwaysWords(rule.command);
-  const got = plainCommand(req.command) ? alwaysWords(req.command) : null;
+  const got = alwaysCommand(req.command, root) ? alwaysWords(req.command) : null;
   return want !== null && got !== null && want.length === got.length && want.every((w, i) => w === got[i]);
 }
 
@@ -221,7 +262,7 @@ export function canAlways(req: PermissionRequest, root: string): boolean {
   const kind = req.kind ?? "other";
   if (NEVER_ALWAYS.has(kind)) return false;
   if (PROJECT_KINDS.has(kind)) return inProject(req, root);
-  return kind !== "execute" || plainCommand(req.command ?? "");
+  return kind !== "execute" || alwaysCommand(req.command ?? "", root);
 }
 
 /**

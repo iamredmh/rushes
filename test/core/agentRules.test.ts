@@ -3,11 +3,45 @@ import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, realpath, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PACKAGE_RUNNERS, PROTECTED_PATHS, RUNNER_PROGRAMS, RUNNER_SUBCOMMANDS, RUN_ANY_PROGRAM, SAFE_COMMAND, SHELLS, WRAPPERS, alwaysLabel, canAlways, decide, inside, plainCommand, ruleFor } from "../../src/core/agentRules.js";
+import { NO_ALWAYS_PROGRAMS, PACKAGE_RUNNERS, PROTECTED_PATHS, RUNNER_PROGRAMS, RUNNER_SUBCOMMANDS, RUN_ANY_PROGRAM, SAFE_COMMAND, SHELLS, WRAPPERS, alwaysLabel, canAlways, decide, inside, plainCommand, ruleFor } from "../../src/core/agentRules.js";
 
 const root = "/tmp/rushes test/My Project";
 const s = { permissions: "project-edits" as const, always: [] };
 const req = (kind: string | null, command: string | null, paths: string[] = []) => ({ kind, title: "T", command, paths });
+
+describe("Always for a command covers its arguments only inside the project (audit 2026-11-30)", () => {
+  const always = (command: string) => ({ ...s, always: [ruleFor(req("execute", command))] });
+  it("is never offered or honoured for programs whose arguments delete, overwrite, run or reach elsewhere", () => {
+    for (const [approved, later] of [
+      ["rm out/old.mp4", "rm out/old.mp4 -rf /Users/someone"],
+      ["find . -name x.mp4", "find . -delete"],
+    ]) {
+      expect(canAlways(req("execute", approved), root)).toBe(false);
+      expect(decide(req("execute", later), always(approved), root)).toBe("ask");
+    }
+    expect(NO_ALWAYS_PROGRAMS.has("rm")).toBe(true);
+    // git keeps its Always, but a path argument outside the project asks.
+    expect(decide(req("execute", "git log --oneline"), always("git log"), root)).toBe("allow");
+    expect(decide(req("execute", "git log --output=/Users/someone/.zshrc"), always("git log"), root)).toBe("ask");
+  });
+  it("asks when a later argument names a path outside the project, a protected one, or home", () => {
+    const t = always("npx hyperframes render");
+    expect(decide(req("execute", "npx hyperframes render --out out/v9.mp4"), t, root)).toBe("allow");
+    expect(decide(req("execute", "npx hyperframes render --out=out/v9.mp4"), t, root)).toBe("allow");
+    expect(decide(req("execute", "npx hyperframes render --out /Users/someone/v9.mp4"), t, root)).toBe("ask");
+    expect(decide(req("execute", "npx hyperframes render --out=/etc/hosts"), t, root)).toBe("ask");
+    expect(decide(req("execute", "npx hyperframes render --out ../elsewhere/v9.mp4"), t, root)).toBe("ask");
+    expect(decide(req("execute", "npx hyperframes render --out .."), t, root)).toBe("ask");
+    expect(decide(req("execute", "npx hyperframes render --out .git/hooks/pre-commit"), t, root)).toBe("ask");
+    expect(decide(req("execute", "npx hyperframes render --config .cursor/mcp.json"), t, root)).toBe("ask");
+    expect(canAlways(req("execute", "npx hyperframes render --out /Users/someone/v9.mp4"), root)).toBe(false);
+  });
+  it("protects other editors' and tools' settings that can run commands", () => {
+    for (const p of [".cursor/mcp.json", ".envrc", ".husky/pre-commit", ".zed/settings.json", ".gemini/settings.json", ".windsurf/mcp.json"]) {
+      expect(decide(req("edit", null, [`${root}/${p}`]), s, root)).toBe("ask");
+    }
+  });
+});
 
 describe("decide", () => {
   it("project-edits allows reads and edits inside the project", () => {
@@ -236,8 +270,9 @@ describe("exact program and subcommand (R7)", () => {
     expect(decide(commit, { ...s, always: [{ kind: "execute", command: "git commit" }] }, root)).toBe("allow");
 
     // `.` as a later word, or the subcommand, is a path: only the program `.` is source.
-    expect(decide(req("execute", "find . -name x.mp4"), { ...s, always: [{ kind: "execute", command: "find ." }] }, root)).toBe("allow");
-    for (const ok of ["find .", "git add .", "./tools/render.sh out","bin/tool.v2 run", "@scope/cli:dev build+1", "uvx ruff", "cargo run", "npm run"])
+    // find is never an Always program (it can delete): its rule, even an old one, isn't honoured (audit 2026-11-30).
+    expect(decide(req("execute", "find . -name x.mp4"), { ...s, always: [{ kind: "execute", command: "find ." }] }, root)).toBe("ask");
+    for (const ok of ["git add .", "./tools/render.sh out","bin/tool.v2 run", "@scope/cli:dev build+1", "uvx ruff", "cargo run", "npm run"])
       expect(canAlways(req("execute", ok), root), ok).toBe(true);
   });
 
@@ -349,7 +384,7 @@ describe("inside", () => {
 
 describe("protected paths (R10)", () => {
   it("exports the list", () => {
-    expect([...PROTECTED_PATHS]).toEqual([".rushes", ".git", ".claude", ".codex", ".mcp.json", ".vscode", ".idea"]);
+    expect([...PROTECTED_PATHS]).toEqual([".rushes", ".git", ".claude", ".codex", ".mcp.json", ".vscode", ".idea", ".cursor", ".windsurf", ".zed", ".gemini", ".envrc", ".husky"]);
   });
   it("a read, edit, delete, move or search of a protected path asks, under project-edits and under any Always rule", () => {
     const always = ["read", "edit", "delete", "move", "search"].map((kind) => ({ kind, command: null }));
