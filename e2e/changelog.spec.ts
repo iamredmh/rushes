@@ -409,10 +409,13 @@ test("a slow answer for an older filter never replaces the newer one (I3)", asyn
   });
   await page.goto(rushes.url);
   await videoReady(page);
+  const lateAll = page.waitForResponse((r) => r.url().includes("/api/log?") && !new URL(r.url()).searchParams.has("area"));
   await logButton(page).click();
   await activity(page).getByRole("combobox", { name: "Show" }).selectOption({ label: "Music" });
   await expect(rows(page)).toHaveCount(1);
-  await page.waitForTimeout(1200); // the late answer for All has arrived by now
+  // Wait for the late answer for All itself (not a fixed time), and a frame for it to land (audit 2026-11-30).
+  await lateAll;
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText("Night drive");
 });
@@ -520,11 +523,14 @@ test("a line Activity has shown is seen, even when the page hears of it after Ac
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
+  const lateState = page.waitForResponse((r) => r.url().includes("/api/state"));
   await rushes.api("POST", "/api/log", { text: "Moved the logo up" });
   await logButton(page).click();
   await expect(rows(page).first()).toContainText("Moved the logo up");
   await panelTab(page, "Notes").click();
-  await page.waitForTimeout(2500); // the late state, with the new head, has arrived
+  // The late state, with the new head, itself (audit 2026-11-30).
+  await lateState;
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null))));
   await expect(logButton(page).locator(".cdot")).toHaveCount(0);
 });
 

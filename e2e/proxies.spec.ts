@@ -16,7 +16,7 @@ async function proxiesReady(rushes: Rushes, presets: string[], timeout = 30_000)
 async function stallTwice(page: Page) {
   for (let i = 0; i < 2; i++) {
     await page.locator("video").evaluate((v) => v.dispatchEvent(new Event("waiting")));
-    await page.waitForTimeout(1300);
+    await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
   }
 }
 /** Whether a button is filled with the desk's accent blue. */
@@ -240,13 +240,14 @@ test.describe("proxies you can choose and switch on (§36)", () => {
 
   test("the stall hint shows after repeated stalls, once, and its button turns Proxies on and makes a proxy", async ({ page, rushes }) => {
     await rushes.addCut();
+    await page.clock.install();
     await page.goto(rushes.url);
     await videoReady(page);
     const bar = page.locator(".proxybar");
     // Two waits of over a second, as a slow link gives them.
     for (let i = 0; i < 2; i++) {
       await page.locator("video").evaluate((v) => v.dispatchEvent(new Event("waiting")));
-      await page.waitForTimeout(1300);
+      await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
     }
     await expect(bar).toContainText("Playback is stalling. Turn on proxies?");
     await bar.getByRole("button", { name: "Turn on proxies" }).click();
@@ -258,6 +259,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
 
   test("after a proxy made here has said it's ready and folded away, the stall hint can still show", async ({ page, rushes }) => {
     await rushes.addCut();
+    await page.clock.install();
     await page.goto(rushes.url);
     await videoReady(page);
     const panel = await openProxiesTab(page);
@@ -268,7 +270,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await expect(bar).toBeHidden();
     for (let i = 0; i < 2; i++) {
       await page.locator("video").evaluate((v) => v.dispatchEvent(new Event("waiting")));
-      await page.waitForTimeout(1300);
+      await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
     }
     await expect(bar).toContainText("Playback is stalling. Turn on proxies?");
     await bar.getByRole("button", { name: "Turn on proxies" }).click();
@@ -278,10 +280,11 @@ test.describe("proxies you can choose and switch on (§36)", () => {
 
   test("one stall is not enough, and Rushes never switches by itself", async ({ page, rushes }) => {
     await rushes.addCut();
+    await page.clock.install();
     await page.goto(rushes.url);
     await videoReady(page);
     await page.locator("video").evaluate((v) => v.dispatchEvent(new Event("waiting")));
-    await page.waitForTimeout(1300);
+    await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
     await expect(page.locator(".proxybar")).not.toContainText("Playback is stalling");
     await expect(proxiesButton(page)).toHaveAttribute("aria-pressed", "false");
   });
@@ -311,6 +314,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await rushes.api("PUT", "/api/project/settings", { proxyPresets: ["1080l", "720l"] });
     await rushes.api("POST", "/api/videos/hero/versions/v1/proxy", {});
     await proxiesReady(rushes, ["1080l", "720l"]);
+    await page.clock.install();
     await page.goto(rushes.url);
     await videoReady(page);
     await turnProxiesOn(page);
@@ -326,10 +330,10 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.seeking && v.readyState >= 2)).toBe(true);
     // One stall is not enough.
     await page.locator("video").evaluate((v) => v.dispatchEvent(new Event("waiting")));
-    await page.waitForTimeout(1300);
+    await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
     await expect(video).toHaveAttribute("src", /proxy-1080l/);
     await page.locator("video").evaluate((v) => v.dispatchEvent(new Event("waiting")));
-    await page.waitForTimeout(1300);
+    await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
     await expect(video).toHaveAttribute("src", /hero_v1_proxy-720l\.mp4/);
     await expect(label).toHaveText("720p Low · stepped down");
     await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 720p Low (stepped down) · P");
@@ -358,6 +362,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await rushes.addCut();
     await rushes.api("POST", "/api/videos/hero/versions/v1/proxy", {});
     await proxiesReady(rushes, ["1080l"]);
+    await page.clock.install();
     await page.goto(rushes.url);
     await videoReady(page);
     await turnProxiesOn(page);

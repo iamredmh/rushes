@@ -451,13 +451,16 @@ test("a refused save is not written over text typed after it", async ({ page, ru
   const tone = await briefBox(page, "Tone");
   await expect(tone).toHaveValue("Calm and dry.");
   let calls = 0;
+  let slowAnswered!: () => void;
+  const slowDone = new Promise<void>((r) => (slowAnswered = r));
   await page.route("**/api/brief/sections/*", async (route) => {
     calls++;
     if (calls === 1) return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "brief_changed", message: "brief.md changed since you loaded it." }) });
     if (calls === 2) {
       // The second try is slow, and the person keeps typing while it is in flight.
       await new Promise((r) => setTimeout(r, 1200));
-      return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "brief_changed", message: "brief.md changed since you loaded it." }) });
+      await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "brief_changed", message: "brief.md changed since you loaded it." }) });
+      return slowAnswered();
     }
     return route.continue();
   });
@@ -465,6 +468,8 @@ test("a refused save is not written over text typed after it", async ({ page, ru
   await page.waitForTimeout(700);
   await tone.fill("Warm and dry.");
   await expect.poll(() => read(rushes.root), { timeout: 15000 }).toContain("## Tone\nWarm and dry.\n");
+  // The check only counts once the slow refusal has actually come back (audit 2026-11-30); then a retry's time.
+  await slowDone;
   await page.waitForTimeout(2500);
   expect(await read(rushes.root)).toContain("## Tone\nWarm and dry.\n");
 });
