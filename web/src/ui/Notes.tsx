@@ -1,4 +1,5 @@
 import type { ComponentChildren, RefObject } from "preact";
+import { memo } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl } from "../api.js";
 import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
@@ -234,6 +235,80 @@ const MARK_KINDS: { kind: MarkKind; label: string }[] = [
   { kind: "quieter", label: "Quieter" },
 ];
 
+interface CardCtx {
+  toggle(n: Note): void;
+  onSeek?: NotesProps["onSeek"];
+  onPick?: NotesProps["onPick"];
+  toggleOpen(id: string): void;
+  setBackId(id: string | null): void;
+  toast(message: string): void;
+  onChanged(): void;
+  keys: boolean;
+  agent?: NotesAgent;
+  cardCompare?: NotesProps["cardCompare"];
+  cardExtra?: NotesProps["cardExtra"];
+}
+
+interface NoteCardProps {
+  n: Note;
+  atT: number | null;
+  atTOut: number | null;
+  atFrom: string | null;
+  label: string | null;
+  tag: string | null;
+  selected: boolean;
+  opened: boolean;
+  backOpen: boolean;
+  readOnly: boolean;
+  version: string | null;
+  agentStatus: unknown;
+  agentUnfinished: unknown;
+  ctx: RefObject<CardCtx>;
+}
+
+/** One card. It redraws only when what it shows changes; the selected card always does (its extra controls follow the page). */
+const NoteCard = memo(function NoteCard({ n, atT, atTOut, atFrom, label, tag, selected, opened, backOpen, readOnly, version, ctx }: NoteCardProps) {
+  const c = ctx.current!;
+  return (
+    // Keyed (review M3): a card that shows on the next format keeps its node, and its focus.
+    <div class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}`} data-note={n.id} aria-current={selected ? "true" : undefined}>
+      <button class="chk" aria-label={dotName(n)} data-tip={dotName(n)} onClick={() => ctx.current!.toggle(n)}>
+        <Icon name="check" />
+      </button>
+      <div class="nt">
+        {n.stage !== "storyboard" && <button class="t" onClick={() => atT !== null && ctx.current!.onSeek?.(atT, n)}>{noteTime(atT, atTOut)}</button>}
+        {label && (c.onPick ? <button class="on onpick" onClick={() => ctx.current!.onPick?.(n)}>{label}</button> : <span class="on">{label}</span>)}
+        {tag && <span class={`ftag${tag === "All" ? " all" : ""}`}>{tag}</span>}
+        {atFrom && <span class="from">from {atFrom}</span>}
+        {/* §39: a note a guest left on a share link names them. */}
+        {n.guest && <span class="guest" data-tip="Left on a share link">{n.guest.name} · guest</span>}
+      </div>
+      {marksLabel(n.marks) && <div class="nmarks">{marksLabel(n.marks)}</div>}
+      {n.shot && n.stage !== "storyboard" && <div class="shotref">Shot {shotLabel(n.shot.n)} · {n.shot.name}</div>}
+      <div class={`nx${longNote(n.text) && !opened ? " folded" : ""}`}>{n.text}</div>
+      {longNote(n.text) && (
+        <button type="button" class="nmore" aria-expanded={opened} onClick={() => ctx.current!.toggleOpen(n.id)}>
+          {opened ? "Show less" : "Show all"}
+        </button>
+      )}
+      {n.grab && (
+        <div class="att">
+          <img class="thumb" src={mediaUrl(n.grab)} alt="Frame grab" />
+        </div>
+      )}
+      {c.agent && <NoteBadge n={n} agent={c.agent} version={version} onSeek={(t, note) => ctx.current!.onSeek?.(t, note)} />}
+      <NoteThread n={n} />
+      {selected && c.cardCompare && c.cardCompare(n)}
+      {toCheck(n) && !readOnly && (
+        <FixCheck n={n} open={backOpen} onOpen={() => ctx.current!.setBackId(n.id)} onClose={() => ctx.current!.setBackId(null)} keys={c.keys} toast={(m) => ctx.current!.toast(m)} onChanged={() => ctx.current!.onChanged()} />
+      )}
+      {selected && c.cardExtra && <div class="nfmt">{c.cardExtra(n)}</div>}
+    </div>
+  );
+}, (a, b) => !b.selected && !a.selected && a.n === b.n && a.atT === b.atT && a.atTOut === b.atTOut && a.atFrom === b.atFrom && a.label === b.label
+  && a.tag === b.tag && a.opened === b.opened && a.backOpen === b.backOpen && a.readOnly === b.readOnly && a.version === b.version
+  && a.agentStatus === b.agentStatus && a.agentUnfinished === b.agentUnfinished && a.ctx === b.ctx);
+
 /** The notes column used on every tab: list, filter, done circles and the note box. */
 export function Notes({
   notes, version, placeholder, attachments, inputRef, toast, onAdd, onSeek, onPick, onChanged, onTextChange, target, marks, onLabel, fixedTimes, selectedId,
@@ -263,6 +338,11 @@ export function Notes({
   useEffect(() => {
     if (backId && !notes.some((n) => n.id === backId && toCheck(n))) setBackId(null);
   }, [notes, backId]);
+  // The cards' handlers and the parts drawn only on the selected card, read when they are used, so a card can skip a
+  // redraw (the Timeline redraws its notes list on every frame while it plays; audit 2026-11-30).
+  const cardCtx = useRef<CardCtx>(null!);
+  cardCtx.current = { toggle: (n) => void toggle(n), onSeek, onPick, toggleOpen, setBackId, toast, onChanged, keys: !!sendBack, agent, cardCompare, cardExtra };
+
   const toggle = async (n: Note) => {
     try {
       await api.patch(`/api/notes/${n.id}`, { status: n.status === "done" ? "todo" : "done" });
@@ -297,45 +377,28 @@ export function Notes({
       )}
       <div class="list">
         {placed.length === 0 && <div class="none">{filter === "check" ? "Nothing to check." : filter !== "all" ? "Nothing here." : footer ? "None on this format." : readOnly ? "No notes yet." : "No notes yet. Pause on a moment and write one below."}</div>}
-        {placed.map(({ n, at }) => (
-          // Keyed (review M3): a card that shows on the next format keeps its node, and its focus.
-          <div key={n.id} class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}`} data-note={n.id} aria-current={selectedId === n.id ? "true" : undefined}>
-            <button class="chk" aria-label={dotName(n)} data-tip={dotName(n)} onClick={() => void toggle(n)}>
-              <Icon name="check" />
-            </button>
-            <div class="nt">
-              {n.stage !== "storyboard" && <button class="t" onClick={() => at.t !== null && onSeek?.(at.t, n)}>{noteTime(at.t, at.tOut)}</button>}
-              {onLabel && onLabel(n) && (onPick ? <button class="on onpick" onClick={() => onPick(n)}>{onLabel(n)}</button> : <span class="on">{onLabel(n)}</span>)}
-              {(() => {
-                const tag = formatTag?.(n) ?? null;
-                return tag && <span class={`ftag${tag === "All" ? " all" : ""}`}>{tag}</span>;
-              })()}
-              {at.from && <span class="from">from {at.from}</span>}
-              {/* §39: a note a guest left on a share link names them. */}
-              {n.guest && <span class="guest" data-tip="Left on a share link">{n.guest.name} · guest</span>}
-            </div>
-            {marksLabel(n.marks) && <div class="nmarks">{marksLabel(n.marks)}</div>}
-            {n.shot && n.stage !== "storyboard" && <div class="shotref">Shot {shotLabel(n.shot.n)} · {n.shot.name}</div>}
-            <div class={`nx${longNote(n.text) && !opened.has(n.id) ? " folded" : ""}`}>{n.text}</div>
-            {longNote(n.text) && (
-              <button type="button" class="nmore" aria-expanded={opened.has(n.id)} onClick={() => toggleOpen(n.id)}>
-                {opened.has(n.id) ? "Show less" : "Show all"}
-              </button>
-            )}
-            {n.grab && (
-              <div class="att">
-                <img class="thumb" src={mediaUrl(n.grab)} alt="Frame grab" />
-              </div>
-            )}
-            {agent && <NoteBadge n={n} agent={agent} version={version} onSeek={onSeek} />}
-            <NoteThread n={n} />
-            {selectedId === n.id && cardCompare && cardCompare(n)}
-            {toCheck(n) && !readOnly && (
-              <FixCheck n={n} open={backId === n.id} onOpen={() => setBackId(n.id)} onClose={() => setBackId(null)} keys={!!sendBack} toast={toast} onChanged={onChanged} />
-            )}
-            {selectedId === n.id && cardExtra && <div class="nfmt">{cardExtra(n)}</div>}
-          </div>
-        ))}
+        {placed.map(({ n, at }) => {
+          const selected = selectedId === n.id;
+          return (
+            <NoteCard
+              key={n.id}
+              n={n}
+              atT={at.t}
+              atTOut={at.tOut}
+              atFrom={at.from}
+              label={onLabel ? onLabel(n) : null}
+              tag={formatTag?.(n) ?? null}
+              selected={selected}
+              opened={opened.has(n.id)}
+              backOpen={backId === n.id}
+              readOnly={!!readOnly}
+              version={version}
+              agentStatus={agent?.status ?? null}
+              agentUnfinished={(n.batch !== null && agent?.unfinished?.[n.batch]) || null}
+              ctx={cardCtx}
+            />
+          );
+        })}
         {footer}
       </div>
       <div class="comp" hidden={readOnly}>
