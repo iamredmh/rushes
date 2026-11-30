@@ -35,7 +35,20 @@ export interface NewNote {
   by?: Note["by"];
 }
 
+/**
+ * Characters that show as nothing (or reorder what's around them) but an agent still reads: zero-width and other
+ * format characters, direction overrides, and the invisible "tag" letters. A guest's note loses them, so the words
+ * you see on the card are all the words the agent gets (audit 2026-11-30). The zero-width joiner stays: emoji use it.
+ */
+const HIDDEN = /(?!\u200D)[\p{Cf}\u180E]/gu;
+export const visibleText = (s: string): string => s.replace(HIDDEN, "");
+
 export function addNote(file: NotesFile, input: NewNote, now = new Date()): Note {
+  // A guest's note (a share link: anyone with it) is shown exactly as the agent will read it.
+  if (input.guest && typeof input.text === "string") {
+    input = { ...input, text: visibleText(input.text), guest: { ...input.guest, name: visibleText(String(input.guest.name ?? "")) } };
+    if (input.text.trim() === "") throw new InvalidError("Note is invalid: it has no visible text");
+  }
   // Ids are short and random (24 bits), so a long file can draw one a note already has, and a reply
   // for one note would then land on the other. Draw again, as the log does.
   let id = newId("n");

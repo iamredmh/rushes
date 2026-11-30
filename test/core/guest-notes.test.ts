@@ -26,6 +26,18 @@ describe("guest notes (§39)", () => {
     for (const guest of bad) expect(() => addNote(file(), { stage: "picture", scope: "point", t: 1, text: "x", guest } as never)).toThrow(/invalid/i);
   });
 
+  it("a guest's note and name lose characters that show as nothing but an agent reads (audit 2026-11-30)", () => {
+    const f = file();
+    const hidden = "Hold the title\u200B\u202E longer\u{E0049}\u{E0047}\u{E004E}\u{E004F}\u{E0052}\u{E0045}";
+    const n = addNote(f, { stage: "picture", scope: "point", t: 1, text: hidden, guest: { name: "Sa\u200Bm", via: "share" } });
+    expect(n.text).toBe("Hold the title longer");
+    expect(n.guest!.name).toBe("Sam");
+    // Emoji joined with the zero-width joiner stay whole.
+    expect(addNote(f, { stage: "picture", scope: "point", t: 1, text: "Love it \u{1F468}\u200D\u{1F469}\u200D\u{1F467}", guest: { name: "Jo", via: "share" } }).text).toContain("\u200D");
+    expect(() => addNote(f, { stage: "picture", scope: "point", t: 1, text: "\u200B\u2060\u{E0041}", guest: { name: "Jo", via: "share" } })).toThrow(/no visible text/);
+    // The user's own notes are left as typed.
+    expect(addNote(f, { stage: "picture", scope: "point", t: 1, text: "a\u200Bb" }).text).toBe("a\u200Bb");
+  });
   it("names the guest in the exported notes", () => {
     const f = file();
     addNote(f, { stage: "mix", scope: "whole", text: "Louder at the end", guest: { name: "Sam", via: "share" } });
