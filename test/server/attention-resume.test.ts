@@ -24,11 +24,13 @@ describe("the resume command (§35.5)", () => {
     expect(resumeFor(null, "/p", "darwin")).toBeNull();
   });
 
-  it("a session id with odd characters is quoted for the shell it will be pasted into", () => {
-    expect(resumeFor(session("claude", "a b'c"), "/p", "darwin")!.command).toBe(`claude --resume 'a b'\\''c'`);
-    expect(resumeFor(session("claude", 'a b"c'), "/p", "win32")!.command).toBe(`claude --resume "a bc"`);
+  it("only a plain session id resumes: a flag or odd characters from the project's agent.json give nothing (audit 2026-11-30)", () => {
+    for (const id of ["--dangerously-skip-permissions", "-c", "a b'c", 'a b"c', "x;rm -rf ~", "", "%PATH%"]) {
+      for (const platform of ["darwin", "linux", "win32"] as const) expect(resumeFor(session("claude", id), "/p", platform), `${id} ${platform}`).toBeNull();
+      expect(resumeFor(session("codex", id), "/p", "darwin"), id).toBeNull();
+    }
+    expect(resumeFor(session("claude", "4f2c9a1e-7b3d-4e8a-9c1f-0a2b3c4d5e6f"), "/p", "darwin")).not.toBeNull();
   });
-
   it("the terminal script goes to the project folder first, per OS, and stops if it can't", () => {
     expect(signInScript("darwin", "claude --resume x", ["/bin/claude", "--resume", "x"], "/Users/red/My Film")).toBe("#!/bin/sh\ncd '/Users/red/My Film' || exit 1\n/bin/claude --resume x\n");
     expect(signInScript("linux", "claude --resume x", undefined, "/srv/film")).toBe("#!/bin/sh\ncd /srv/film || exit 1\nclaude --resume x\n");

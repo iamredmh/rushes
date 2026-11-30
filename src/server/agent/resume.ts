@@ -24,9 +24,16 @@ const PROGRAM: Readonly<Record<AgentId, string>> = { claude: "claude", codex: "c
 /** A word quoted for the shell the user will paste into: cmd on Windows, a POSIX shell elsewhere. */
 const quoteFor = (platform: NodeJS.Platform, w: string): string => (platform === "win32" ? (/^[A-Za-z0-9_.:-]+$/.test(w) ? w : `"${w.replace(/"/g, "")}"`) : shQuote(w));
 
-/** The resume for a kept session, or null when there is none to go back to. */
+/**
+ * A session id as Claude Code and Codex make them: letters, digits and `_ . : -`, never starting with `-`. The id comes
+ * from the project's own agent.json, so anything else (`--dangerously-skip-permissions`) is refused: it would reach
+ * the CLI as a flag, and a project must never choose the agent's permissions (R10; audit 2026-11-30).
+ */
+const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/;
+
+/** The resume for a kept session, or null when there is none to go back to (or its id isn't a plain session id). */
 export function resumeFor(session: AgentSettings["session"], _root: string, platform: NodeJS.Platform): Resume | null {
-  if (!session?.id) return null;
+  if (!session?.id || !SESSION_ID.test(session.id)) return null;
   const args = RESUME_ARGS[session.agent](session.id);
   return { agent: session.agent, session: session.id, args, command: [PROGRAM[session.agent], ...args].map((w) => quoteFor(platform, w)).join(" ") };
 }
