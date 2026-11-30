@@ -227,6 +227,8 @@ const StoryboardShotBody = z
   })
   .refine((b) => b.description !== undefined || b.direction !== undefined || b.status !== undefined, { message: "Nothing to change" });
 // A pick is a variant or take id; null clears it. picks.json itself only ever holds strings.
+/** Keys that reach every object's prototype when used on a plain object: never a film, lane or section id. */
+const UNSAFE_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
 const PickMap = z.record(z.string(), z.string().nullable());
 // §19.6: a level is −24..6 dB in 0.5 dB steps; null resets it to 0 (removes the key).
 const LevelValue = z.number().min(LEVEL_MIN).max(LEVEL_MAX).multipleOf(LEVEL_STEP);
@@ -1829,6 +1831,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // Merged key by key: a string sets that pick, null removes it, anything not named is kept.
     const merge = (into: Record<string, string>, from: Record<string, string | null> = {}) => {
       for (const [k, v] of Object.entries(from)) {
+        if (UNSAFE_KEYS.has(k)) continue;
         if (v === null) delete into[k];
         else into[k] = v;
       }
@@ -1847,6 +1850,11 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // The lanes' sounds come from project.json: a pick in a lane it knows also settles which take
     // is in use for that sound (§27.6). If it can't be read now, the pick still stands, plainly.
     const projectBefore = await store.read("project").catch(() => null);
+    // Never a film name like `__proto__`, which as a key reaches every object's prototype (audit 2026-11-30). A film
+    // without a cut yet may still have picks, so other names stand.
+    if (b.video !== undefined && UNSAFE_KEYS.has(b.video)) {
+      throw new InvalidError(`There's no film ${JSON.stringify(b.video)} in this project.`);
+    }
     const lanes = projectBefore?.lanes ?? [];
     const now = new Date();
     let usedBefore: InUse = {};

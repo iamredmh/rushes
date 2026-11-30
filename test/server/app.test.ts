@@ -345,6 +345,18 @@ describe("API", () => {
       await s.call("POST", "/api/variants", { stage: "voice", name: "George slow", file: "audio/gs.wav", round: "Round 2", video: "Hero" });
       return s;
     };
+    it("PUT /api/picks refuses __proto__ and its kind as a film, so they never reach every object (audit 2026-11-30)", async () => {
+      const { call } = await two();
+      for (const video of ["__proto__", "constructor", "prototype"]) {
+        const r = await call("PUT", "/api/picks", { video, lanes: { "round-2": "george-slow" } });
+        expect(r.status, video).toBe(400);
+      }
+      expect(({} as Record<string, unknown>).lanes).toBeUndefined();
+      expect((await call("GET", "/api/health")).status).toBe(200);
+      const lanes = await call("PUT", "/api/picks", { lanes: { __proto__: "x", music: "deep-house" } as Record<string, string> });
+      expect(lanes.status).toBe(200);
+      expect(({} as Record<string, unknown>).music).toBeUndefined();
+    });
     it("PUT /api/picks records the take in use and says so in the reply", async () => {
       const { call } = await two();
       const put = await call("PUT", "/api/picks", { video: "hero", lanes: { "round-2": "george-slow" } });
