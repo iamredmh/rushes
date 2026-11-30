@@ -1,3 +1,4 @@
+import { localStore, recall } from "../../changelog.js";
 // A size the desk remembers per browser as a share of its column: the Timeline's divider, and on a sound's tab the
 // preview's divider. Kept apart from frame.tsx so it can be tested without a renderer.
 
@@ -11,11 +12,7 @@ export const NOTES_ROOM = 448;
 
 /** A remembered share, held between `min` and `max`; null when none is kept, it is not a number, or storage is refused. */
 export function readShare(key: string, min: number, max: number): number | null {
-  try {
-    const raw = localStorage.getItem(key);
-    const n = Number(raw);
-    return raw !== null && raw.trim() !== "" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
-  } catch {
-    return null;
-  }
+  const raw = recall(localStore(), key);
+  const n = Number(raw);
+  return raw !== null && raw.trim() !== "" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
 }

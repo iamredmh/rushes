@@ -4,6 +4,7 @@
 // region or click for a point; the note itself is written in the notes panel, which says which shot it is on. Overview
 // swaps the frame for a grid of every shot.
 import type { ComponentChildren } from "preact";
+import { localStore, recall, remember } from "../changelog.js";
 import { typing, inTabRow } from "../lib.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { shotOfNote } from "../../../src/core/shotNotes.js";
@@ -304,20 +305,8 @@ function Overview({ board, open, onOpen }: { board: StoryboardView; open: number
 
 /** Overview is remembered for this browser, per project (§38.4); a refused storage leaves it off. */
 const overviewKey = (project: string) => `rushes:sb-overview:${project}`;
-function readOverview(project: string): boolean {
-  try {
-    return localStorage.getItem(overviewKey(project)) === "1";
-  } catch {
-    return false;
-  }
-}
-function writeOverview(project: string, on: boolean) {
-  try {
-    localStorage.setItem(overviewKey(project), on ? "1" : "0");
-  } catch {
-    /* private window: not remembered */
-  }
-}
+const readOverview = (project: string): boolean => recall(localStore(), overviewKey(project)) === "1";
+const writeOverview = (project: string, on: boolean) => remember(localStore(), overviewKey(project), on ? "1" : "0");
 
 /** storyboard.md: one shot at a time, or every shot in Overview, and the planned length against what the brief says. */
 export function Storyboard({

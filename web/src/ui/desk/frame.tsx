@@ -1,6 +1,7 @@
 // §27, 5.4 and 5.5: what the Timeline tab and each sound's tab share around the monitor: the player's level and mute,
 // remembered per browser, and the divider that sets the timeline panel's share of the column (moved here from Picture).
 import type { RefObject } from "preact";
+import { localStore, remember as keepLocal } from "../../changelog.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { NOTES_ROOM, PREVIEW_KEY, PREVIEW_MAX, PREVIEW_MIN, readShare } from "./share.js";
 
@@ -48,14 +49,8 @@ function readVolume(): { level: number; muted: boolean } {
 
 const readSplit = () => readShare(SPLIT_KEY, SPLIT_MIN, SPLIT_MAX);
 
-function remember(key: string, value: string | null): void {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    // Storage refused (a private window): the setting holds for this visit only.
-  }
-}
+// A refused storage (a private window): the setting holds for this visit only.
+const remember = (key: string, value: string | null): void => keepLocal(localStore(), key, value);
 
 /** The transport's level and mute, remembered per browser. */
 export function useVolume(): [{ level: number; muted: boolean }, (sound: { level: number; muted: boolean }) => void] {

@@ -26,7 +26,7 @@ import { VariantTab } from "./VariantTab.js";
 import { Voice } from "./Voice.js";
 import { Visuals } from "./Visuals.js";
 import { focusRow, useChangeLog } from "./ChangeLog.js";
-import type { JumpTarget } from "../changelog.js";
+import { localStore, recall, remember, type JumpTarget } from "../changelog.js";
 import { CutMenu } from "./desk/CutMenu.js";
 import { NoCutTimeline } from "./desk/NoCut.js";
 import { AllShelved, FilmSelect, ShelvedBanner } from "./desk/FilmSelect.js";
@@ -168,21 +168,8 @@ function PlanNotesPanel({ onPendingChange, ...props }: NotesPanelProps & { onPen
 
 
 /** §36.7: a remembered on/off for this browser, read safely (a private window refuses storage; then it is off). */
-function readFlag(key: string): boolean {
-  try {
-    return window.localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-function writeFlag(key: string, on: boolean): void {
-  try {
-    if (on) window.localStorage.setItem(key, "1");
-    else window.localStorage.removeItem(key);
-  } catch {
-    // Storage refused: the choice holds for this visit only.
-  }
-}
+const readFlag = (key: string): boolean => recall(localStore(), key) === "1";
+const writeFlag = (key: string, on: boolean): void => remember(localStore(), key, on ? "1" : null);
 
 export function App() {
   const { state, assets, problem, wrongProject, refresh, proxyJobs, noteProxyJob, agent, noteAgent } = useRushes();

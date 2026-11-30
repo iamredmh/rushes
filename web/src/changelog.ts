@@ -139,14 +139,34 @@ export function isNews(mark: string | null, seen: string | null): boolean {
 export interface KeyStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
+
+/** The browser's local and session storage, or undefined where even asking for them throws (some private windows). */
+export const localStore = (): KeyStore | undefined => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+};
+export const sessionStore = (): KeyStore | undefined => {
+  try {
+    return globalThis.sessionStorage;
+  } catch {
+    return undefined;
+  }
+};
 
 export function storageKey(projectId: string, what: "log-open" | "log-seen" | "log-filter"): string {
   return `rushes:${projectId}:${what}`;
 }
 
-/** Storage that's blocked, missing or full (a private window, say) reads as nothing and never breaks the drawer. */
-export function recall(store: KeyStore | undefined, key: string): string | null {
+/**
+ * Storage that's blocked, missing or full (a private window, say) reads as nothing and never breaks the page: the one
+ * try/catch every view uses for what it remembers (audit 2026-11-30: it had been written eight times).
+ */
+export function recall(store: KeyStore | undefined = localStore(), key: string): string | null {
   try {
     return store?.getItem(key) ?? null;
   } catch {
@@ -154,9 +174,11 @@ export function recall(store: KeyStore | undefined, key: string): string | null 
   }
 }
 
-export function remember(store: KeyStore | undefined, key: string, value: string): void {
+/** Keeps `value` under `key`, or forgets the key for null; a refused write just isn't remembered. */
+export function remember(store: KeyStore | undefined = localStore(), key: string, value: string | null): void {
   try {
-    store?.setItem(key, value);
+    if (value === null) store?.removeItem?.(key);
+    else store?.setItem(key, value);
   } catch {
     // Nothing to do: the choice just isn't remembered.
   }

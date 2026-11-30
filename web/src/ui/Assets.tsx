@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { localStore, recall, remember } from "../changelog.js";
 import { api, mediaUrl } from "../api.js";
 import { claim, release } from "../audio/bus.js";
 import {
@@ -59,21 +60,11 @@ function viewKey(id: FolderId): string {
 /** The remembered grid/list choice for a folder (§16.1), wrapped in try/catch: a browser with
  *  localStorage disabled, or a private window that throws on read, must never break the tab. */
 function loadView(id: FolderId): View | null {
-  try {
-    const v = localStorage.getItem(viewKey(id));
-    return v === "grid" || v === "list" ? v : null;
-  } catch {
-    return null;
-  }
+  const v = recall(localStore(), viewKey(id));
+  return v === "grid" || v === "list" ? v : null;
 }
 
-function saveView(id: FolderId, view: View): void {
-  try {
-    localStorage.setItem(viewKey(id), view);
-  } catch {
-    // Ignored: the choice just won't be remembered this session.
-  }
-}
+const saveView = (id: FolderId, view: View): void => remember(localStore(), viewKey(id), view);
 
 /** The view a folder should render in: always "list" for a folder with no grid toggle (I5),
  *  whatever an older, stale localStorage value might still say -- otherwise the remembered

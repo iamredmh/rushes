@@ -2,6 +2,7 @@
 // shares the panel's height between them again. And the stretch of the cut the lanes show, zoomed with the bar under
 // them, paging to follow the playhead.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { localStore, recall, remember } from "../../changelog.js";
 import { clampView, followView, fullView, isFull, type TimeView } from "../../desk.js";
 
 /** The rows' heights once one has been dragged, remembered per browser (none kept: the rows fit the panel). */
@@ -11,7 +12,7 @@ export const ROW_MAX = 480;
 
 function readHeights(): Record<string, number> | null {
   try {
-    const v = JSON.parse(localStorage.getItem(HEIGHTS_KEY) ?? "null") as unknown;
+    const v = JSON.parse(recall(localStore(), HEIGHTS_KEY) ?? "null") as unknown;
     if (!v || typeof v !== "object") return null;
     const out: Record<string, number> = {};
     for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
@@ -23,14 +24,8 @@ function readHeights(): Record<string, number> | null {
   }
 }
 
-function keepHeights(h: Record<string, number> | null): void {
-  try {
-    if (h === null) localStorage.removeItem(HEIGHTS_KEY);
-    else localStorage.setItem(HEIGHTS_KEY, JSON.stringify(h));
-  } catch {
-    // Storage refused (a private window): the heights hold for this visit only.
-  }
-}
+// A refused storage (a private window): the heights hold for this visit only.
+const keepHeights = (h: Record<string, number> | null): void => remember(localStore(), HEIGHTS_KEY, h === null ? null : JSON.stringify(h));
 
 export interface TrackHeights {
   /** Each row's height in px once one has been dragged; null while the rows fit the panel. */

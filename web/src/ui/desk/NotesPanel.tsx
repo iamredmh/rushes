@@ -6,6 +6,7 @@
 // the Send to AI row (AgentRow); under it, what Send does now (footLine). Under the tab row, on every tab, the agent's
 // pending permission asks (AskCards).
 import { createContext, type RefObject } from "preact";
+import { localStore, recall, remember } from "../../changelog.js";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { footLine, revealText } from "../../agent.js";
 import { toCheck } from "../../desk.js";
@@ -92,21 +93,9 @@ const WIDTH_KEY = "rushes:notes-width";
 const ALL_TABS_KEY = "rushes:notes-all-tabs";
 const HIDDEN_KEY = "rushes:notes-hidden";
 
-function recall(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-function keep(key: string, value: string | null): void {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    // Storage refused (a private window): the setting holds for this visit only.
-  }
-}
+// A refused storage (a private window): the setting holds for this visit only.
+const recallKey = (key: string) => recall(localStore(), key);
+const keep = (key: string, value: string | null) => remember(localStore(), key, value);
 const narrowQuery = () => (typeof matchMedia === "function" ? matchMedia(`(max-width: ${PANEL_DRAWER_BELOW - 1}px)`) : null);
 
 /**
@@ -115,10 +104,10 @@ const narrowQuery = () => (typeof matchMedia === "function" ? matchMedia(`(max-w
  */
 export function usePanelPlace() {
   const [width, setWidthState] = useState(() => {
-    const n = Number(recall(WIDTH_KEY));
-    return recall(WIDTH_KEY) !== null && Number.isFinite(n) ? Math.min(PANEL_MAX, Math.max(PANEL_MIN, n)) : PANEL_WIDTH;
+    const n = Number(recallKey(WIDTH_KEY));
+    return recallKey(WIDTH_KEY) !== null && Number.isFinite(n) ? Math.min(PANEL_MAX, Math.max(PANEL_MIN, n)) : PANEL_WIDTH;
   });
-  const [hidden, setHidden] = useState(() => recall(HIDDEN_KEY) === "1");
+  const [hidden, setHidden] = useState(() => recallKey(HIDDEN_KEY) === "1");
   const [drawer, setDrawer] = useState(false);
   const [narrow, setNarrow] = useState(() => narrowQuery()?.matches ?? false);
   useEffect(() => {
@@ -145,7 +134,7 @@ export function usePanelPlace() {
 
 /** §35.3: the sound tabs' "All tabs" switch, off by default and remembered per browser. */
 export function useAllTabs(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(() => recall(ALL_TABS_KEY) === "1");
+  const [on, setOn] = useState(() => recallKey(ALL_TABS_KEY) === "1");
   return [on, (to: boolean) => {
     setOn(to);
     keep(ALL_TABS_KEY, to ? "1" : null);

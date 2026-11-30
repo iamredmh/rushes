@@ -5,8 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { api } from "../../api.js";
 import {
   AREA_LABELS, BY_UI, FILTERS, clock, filterShows, footText, groupByDay, isFilter, jumpOf, localDate, newCount, ownKey, problemText, recall, remember, rowName, storageKey,
-  type Filter, type JumpTarget, type KeyStore,
-} from "../../changelog.js";
+  type Filter, type JumpTarget, sessionStore } from "../../changelog.js";
 import { Icon } from "../Icon.js";
 import type { LogHead, LogLine, LogView, Note, Project, Stage } from "../../types.js";
 import { onFilm } from "../../lib.js";
@@ -25,13 +24,7 @@ const READING_PX = 40;
 const loaded = new Map<string, { head: string; view: LogView }>();
 const headKey = (h: LogHead | null | undefined) => `${h?.rev ?? ""}:${h?.mark ?? ""}`;
 
-const session = (): KeyStore | undefined => {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return undefined;
-  }
-};
+const session = sessionStore;
 
 export interface ActivityListProps {
   log: ChangeLogState;

@@ -2,23 +2,11 @@
 // the session), and the dot that says lines arrived since it was last on screen (the last line seen is kept in the
 // browser). The list itself is ActivityList.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { isNews, recall, remember, storageKey, type KeyStore } from "../changelog.js";
+import { isNews, localStore, recall, remember, sessionStore, storageKey } from "../changelog.js";
 import type { LogHead } from "../types.js";
 
-const session = (): KeyStore | undefined => {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return undefined;
-  }
-};
-const local = (): KeyStore | undefined => {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-};
+const session = sessionStore;
+const local = localStore;
 
 export interface ChangeLogState {
   /** Activity is the panel's tab chosen (it shows when the panel does). */
