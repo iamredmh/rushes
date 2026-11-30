@@ -854,6 +854,30 @@ const tokenColor = (page: Page, token: string) => page.evaluate((t) => {
 const bg = (l: import("@playwright/test").Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
 const ring = (l: import("@playwright/test").Locator) => l.evaluate((el) => getComputedStyle(el).borderTopColor);
 
+test("K keeps, and X sends back, a fixed note on a take selected on the Timeline (audit 2026-11-30)", async ({ page, rushes }) => {
+  await rushes.addCut();
+  const bed = await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
+  await rushes.api("PUT", "/api/picks", { video: "hero", lanes: { [bed.lane.id]: bed.variant.id } });
+  const on = `${bed.lane.id}/${bed.variant.id}`;
+  const { note: a } = await rushes.api("POST", "/api/notes", { stage: "music", video: "hero", on, scope: "point", t: 2, text: "Pad in late." });
+  const { note: b } = await rushes.api("POST", "/api/notes", { stage: "music", video: "hero", on, scope: "point", t: 3, text: "Too loud at the end." });
+  await rushes.api("POST", "/api/replies", { replies: [{ id: a.id, reply: "Moved the pad.", status: "done", fixVersion: "v1" }, { id: b.id, reply: "Lowered it.", status: "done", fixVersion: "v1" }] });
+  await openTimeline(page, rushes, 1);
+  const note = async (id: string) => (await rushes.api("GET", "/api/notes")).notes.find((n: { id: string }) => n.id === id);
+
+  const cardA = notesPanel(page).locator(`.note[data-note="${a.id}"]`);
+  await cardA.locator(".t").click();
+  await expect(cardA).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("k");
+  await expect.poll(async () => (await note(a.id)).checked).toBe(true);
+
+  const cardB = notesPanel(page).locator(`.note[data-note="${b.id}"]`);
+  await cardB.locator(".t").click();
+  await expect(cardB).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("x");
+  await expect(notesPanel(page).getByLabel("What's still wrong?")).toBeFocused();
+});
+
 test("a note is amber to do, blue once sent, green when done: on the ruler, its sound row, its take row and its dot", async ({ page, rushes }) => {
   await rushes.addCut();
   const bed = await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });

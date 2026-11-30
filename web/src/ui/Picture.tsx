@@ -317,8 +317,9 @@ export function Picture({
 
   // R6, review M4: a selected note that no longer shows (another format on screen, or the note
   // narrowed away by an agent) lets go of the selection.
+  // The list holds the takes' notes too, so a selected one of those stays selected (audit 2026-11-30).
   useEffect(() => {
-    if (selectedId && !visible.some((n) => n.id === selectedId)) setSelectedId(null);
+    if (selectedId && !listed.some((n) => n.id === selectedId)) setSelectedId(null);
   }, [format, notes]);
 
   // Review M3: when a note moves between the list and the Other formats row, focus goes with it rather
@@ -533,6 +534,7 @@ export function Picture({
   // with their tab. Only the tab's own count toward its Notes count, and only notes on a take in use are marked on a row.
   const own = [...visible, ...takeNotes];
   const listed = timelineNotes(own, state.notes.notes);
+  const selectedListed = listed.find((n) => n.id === selectedId) ?? null;
   const ownTodo = own.filter((n) => n.status === "todo").length;
   const ownIds = new Set(own.map((n) => n.id));
   const labelOf = (n: Note) => tabLabel(n, state.project.lanes, (x) => mix.noteRow(x) !== null, mix.noteLabel);
@@ -682,10 +684,11 @@ export function Picture({
     }
     // Before / After on the selected fixed note; Keep and Send back on a note to check. Not on a shelved film.
     else if (k === "a" && !e.repeat && selected && fixPair(selected, video.versions)) flipSide(selected);
-    else if (k === "k" && !readOnly && !e.repeat && selected && toCheck(selected)) void keepFix(selected, toast, onChanged);
-    else if (k === "x" && !readOnly && !e.repeat && selected && toCheck(selected)) {
+    // K and X work on any note in the list, a take's included; A (Before / After) is the picture's own.
+    else if (k === "k" && !readOnly && !e.repeat && selectedListed && toCheck(selectedListed)) void keepFix(selectedListed, toast, onChanged);
+    else if (k === "x" && !readOnly && !e.repeat && selectedListed && toCheck(selectedListed)) {
       e.preventDefault();
-      setBackId(selected.id);
+      setBackId(selectedListed.id);
       // The line is in the notes panel: shown first when it is hidden, or showing Activity.
       if (desk && (!desk.shown || desk.log.open || desk.proxies?.open)) desk.revealNotes(() => document.querySelector<HTMLInputElement>(".nbackin")?.focus());
     }
