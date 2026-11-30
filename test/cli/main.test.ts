@@ -662,6 +662,27 @@ describe("cli", () => {
     }
   });
 
+  it("status with several films leaves out the brief and asks for --film; --film shows that film's (audit 2026-11-30)", async () => {
+    const { root } = await tmpProject();
+    await writeFile(join(root, "brief.md"), "# Brief: X\n\nStatus: draft\n\n## Purpose\nA\n");
+    const s = await startServer(root, { port: 0 });
+    try {
+      for (const video of ["Hero", "Teaser"]) {
+        await fetch(`${s.url}/api/versions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ video, file: `${video}.mp4` }) });
+      }
+      const a = io(root);
+      expect(await main(["status"], a.x)).toBe(0);
+      expect(a.out.find((l) => l.startsWith("brief"))).toBeUndefined();
+      expect(a.out.at(-1)).toBe("This project has 2 films. Add --film NAME for one film's brief, storyboard and build.");
+      const b = io(root);
+      expect(await main(["status", "--film", "hero"], b.x)).toBe(0);
+      expect(b.out.find((l) => l.startsWith("brief"))).toBe("brief    draft");
+      expect(b.out.some((l) => l.startsWith("This project has"))).toBe(false);
+    } finally {
+      await s.close();
+    }
+  });
+
   it("status adds a storyboard line and a build line once planning has begun", async () => {
     const { root } = await tmpProject();
     await writeFile(join(root, "storyboard.md"), "# Storyboard: X\n\n## Shot 01 · A\nLength: 2\nStatus: approved\n\nWords\n\n## Shot 02 · B\nLength: 2\n\nWords\n");

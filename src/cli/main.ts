@@ -55,7 +55,7 @@ Usage
   rushes setup [--only claude-code,codex,...] [--dry-run]
                                                     add Rushes to every agent harness on this machine
   rushes mcp [folder] [--pinned]                    run the MCP server over stdio (--pinned: that folder only)
-  rushes status [dir]                               tabs and open items
+  rushes status [dir] [--film NAME]                 tabs and open items; --film for one film's brief and build
   rushes doctor [dir] [--json]                      check Node, ffmpeg, agent harnesses and this project
   rushes add version <file> --video NAME [--label TEXT] [--note TEXT]
                                                     --label: the cut's short label in the version list (48 characters)
@@ -371,7 +371,12 @@ export async function main(argv: string[], io: Io): Promise<number> {
         return 0;
       case "status": {
         const root = rest[0] ? resolve(io.cwd, rest[0]) : dir;
-        const { tabs, brief, storyboard, build, films } = await (await ensureServer(root, io.ensure)).get("/api/tabs");
+        // §31.6: the brief, storyboard and build are a film's: --film names it. With several films and none named they
+        // are left out, as rushes_status does, rather than printing the first film's as the project's (audit 2026-11-30).
+        const r = await (await ensureServer(root, io.ensure)).get(o.film ? `/api/tabs?video=${encodeURIComponent(o.film)}` : "/api/tabs");
+        const several = !o.film && Array.isArray(r.films) && r.films.length > 1;
+        const { tabs, films } = r;
+        const { brief, storyboard, build } = several ? { brief: undefined, storyboard: undefined, build: undefined } : r;
         // The second column starts in the same place on every line: as wide as the longest label shown.
         const w = storyboard?.exists ? "storyboard".length : 8;
         const all = tabs as { stage: string; unlocked: boolean; todo: number }[];
@@ -388,6 +393,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
         // §26: the films the user has set aside, so an agent leaves them alone. Nothing is printed when none are.
         const shelved = ((films ?? []) as { name: string; shelved: string | null }[]).filter((f) => f.shelved).map((f) => f.name);
         if (shelved.length) io.out(`${"shelved".padEnd(w)} ${shelved.join(", ")}`);
+        if (several) io.out(`This project has ${r.films.length} films. Add --film NAME for one film's brief, storyboard and build.`);
         return 0;
       }
       case "doctor": {
