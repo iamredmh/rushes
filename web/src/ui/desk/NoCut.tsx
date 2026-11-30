@@ -2,7 +2,7 @@
 // with no cut: the takes play together with the audio engine as the clock (there is no picture to follow), with the
 // same rows, mute, solo, levels and loudness as the Timeline tab (`useMix`, `SoundTracks`), and notes on the mix.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { typing, inTabRow } from "../../lib.js";
+import { typing } from "../../lib.js";
 import { api } from "../../api.js";
 import { noteTarget } from "../../desk.js";
 import { copyShortcut, LOCKED_TAB, snap, spacePressesButton, stepFrame } from "../../lib.js";
@@ -80,8 +80,8 @@ export function NoCutTimeline({ state, assets, video, notes, prompt, readOnly = 
       if (spacePressesButton(e.target)) return;
       e.preventDefault();
       toggle();
-    } else if (e.key === "ArrowLeft" && !inTabRow(e.target)) { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
-    else if (e.key === "ArrowRight" && !inTabRow(e.target)) { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
+    } else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
     else if (e.key.toLowerCase() === "n" && !readOnly) { e.preventDefault(); openNoteBox(); }
   };
   useLayoutEffect(() => {

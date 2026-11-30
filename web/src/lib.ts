@@ -81,7 +81,8 @@ import { LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, lanesForVideo as filmLanes, markLabel
 /** Whether a key press is the user typing (a field, or anything editable): every view's shortcuts skip it. One copy, so a new
  *  kind of field is one change, not six (audit 2026-11-30). */
 export const typing = (el: EventTarget | null): boolean => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
-/** Whether a key press comes from a row of tabs: ← and → move between its tabs there, never the playhead or the page. */
+/** Whether a key press comes from a row of tabs. The Storyboard leaves those to the row (the Plan switch has arrows of its
+ *  own); elsewhere, after clicking a tab, ← and → still step the playhead, as they always have. */
 export const inTabRow = (el: EventTarget | null): boolean => el instanceof Element && el.closest("[role=tablist]") !== null;
 
 export function latest(video: Video | undefined): Version | undefined {

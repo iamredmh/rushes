@@ -11,7 +11,7 @@
 // timecode and the notes panel) each follow the engine on their own (Clocked), and the takes' playheads are moved
 // through a ref.
 import type { ComponentChildren } from "preact";
-import { typing, inTabRow } from "../lib.js";
+import { typing } from "../lib.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, putAway, setPick } from "../api.js";
 import { type AudioEngine, type EngineSnapshot, liveContexts } from "../audio/engine.js";
@@ -520,8 +520,8 @@ export function AudioStage(props: AudioStageProps) {
       e.preventDefault();
       toggle();
     }
-    else if (e.key === "ArrowLeft" && !inTabRow(e.target)) { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
-    else if (e.key === "ArrowRight" && !inTabRow(e.target)) { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
     else if (k === "v") selectTool();
     else if (escapeIsFree(e)) clearAim();
     else if (k === "f" && preview) { e.preventDefault(); if (!e.repeat) fullScreen(); }

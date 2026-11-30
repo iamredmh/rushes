@@ -854,24 +854,6 @@ const tokenColor = (page: Page, token: string) => page.evaluate((t) => {
 const bg = (l: import("@playwright/test").Locator) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
 const ring = (l: import("@playwright/test").Locator) => l.evaluate((el) => getComputedStyle(el).borderTopColor);
 
-test("← and → on the focused Review tab row leave the playhead alone; elsewhere they step a frame (audit 2026-11-30)", async ({ page, rushes }) => {
-  await rushes.addCut();
-  await openTimeline(page, rushes, 0);
-  const video = page.locator(".monitor .frame video").first();
-  const now = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
-  await video.evaluate((v: HTMLVideoElement) => { v.pause(); v.currentTime = 1; });
-  await expect.poll(now).toBeCloseTo(1, 2);
-  // On the tab row: nothing. Then on the page: one frame. So the playhead ends one frame on, not two.
-  await page.getByRole("tablist", { name: "Review" }).getByRole("tab").first().focus();
-  await page.keyboard.press("ArrowRight");
-  await page.locator("body").focus();
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(now).toBeGreaterThan(1.01);
-  const moved = (await now()) - 1;
-  expect(moved).toBeLessThan(0.06); // one frame at 25 fps is 0.04 s; two would be 0.08
-});
-
 test("K keeps, and X sends back, a fixed note on a take selected on the Timeline (audit 2026-11-30)", async ({ page, rushes }) => {
   await rushes.addCut();
   const bed = await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
