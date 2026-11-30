@@ -3,7 +3,7 @@
 // runs the user's own claude or codex instead (CLAUDE_CODE_EXECUTABLE, CODEX_PATH). Run from the cache folder with the
 // npm that came with this Node, so a project's own .npmrc can't send the download elsewhere.
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { renameRetry } from "../../core/fsRetry.js";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -165,15 +165,6 @@ async function fetchConnector(agent: AgentId, base: string, npm: NpmRunner): Pro
 }
 
 export { renameRetry } from "../../core/fsRetry.js";
-
-/** Reads the marker (the doctor shows which version is ready). */
-export async function connectorVersion(agent: AgentId, base = cacheDir()): Promise<string | null> {
-  try {
-    return (await readFile(join(connectorDir(agent, base), READY), "utf8")).trim() || null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * §34: fetches the connector of every installed agent in the background, so the first Send never waits on a download.

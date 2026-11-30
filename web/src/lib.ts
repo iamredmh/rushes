@@ -120,9 +120,6 @@ export function filmAfterShelving(videos: Video[], id: string): string | null {
   return (others.find(({ j }) => j > i) ?? others[others.length - 1])?.v.id ?? null;
 }
 
-/** Is this stage built in this release of the dashboard? Later releases add the audio tabs. */
-export const BUILT: Record<Stage, boolean> = { script: true, picture: true, voice: true, music: true, sfx: true, mix: true, visuals: true, storyboard: true };
-
 export const STAGE_NAMES: Record<Stage, string> = {
   script: "Script",
   picture: "Picture",
@@ -277,12 +274,6 @@ export function briefSendPrompt(projectName: string, filmName: string | null, br
   if (edited.length) parts.push(`I changed ${edited.length === 1 ? "this section" : "these sections"} in ${paths.brief}: ${edited.join(", ")}. Read the file again before you go on, and keep my wording.`);
   parts.push(approved ? "Next: write the script with rushes_set_script." : "Don't build anything until I approve it.");
   return parts.join(" ");
-}
-
-/** How many items Send sends, from any tab: every tab's open notes on films in play and
- *  changed script lines (each tab's `todo`), plus the brief's and the storyboard's changed rows. */
-export function openToSend(tabs: Pick<TabState, "todo">[], brief: Pick<BriefView, "changed">, board: Pick<StoryboardView, "changed">): number {
-  return tabs.reduce((n, t) => n + t.todo, 0) + brief.changed + board.changed;
 }
 
 /** What Send says from the Storyboard page: how many shots are approved, and which ones I changed. */

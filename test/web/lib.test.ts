@@ -14,7 +14,7 @@ import {
 import { OPEN_SAFE_EXT as SERVER_OPEN_SAFE_EXT } from "../../src/server/reveal.js";
 import { markLabel as serverMarkLabel, type Mark } from "../../src/core/schema.js";
 import {
-  BUILT, blindOrder, markLabel, marksLabel, scopeOptions, noteFocus, setMarkDb, spacePressesButton, testFlags, toggleMark, watchFocusOrigin, variantMeta, takeDetails,
+  blindOrder, markLabel, marksLabel, scopeOptions, noteFocus, setMarkDb, spacePressesButton, testFlags, toggleMark, watchFocusOrigin, variantMeta, takeDetails,
   variantNoteRow, variantNoteTarget, variantOnLabel, variantOnOptions, variantRows,
 } from "../../web/src/lib.js";
 import type { Lane } from "../../web/src/types.js";
@@ -531,10 +531,6 @@ describe("audio tabs: lanes", () => {
       { id: "pass-b", name: "Pass B", file: "pb.wav", meta: {}, cues: [{ id: "swipe", name: "Swipe", t: 1.6 }] },
     ] },
   ];
-  it("turns on Music and Sound effects", () => {
-    expect(BUILT.music).toBe(true);
-    expect(BUILT.sfx).toBe(true);
-  });
   it("makes one row per variant in manifest order, with description or BPM · key", () => {
     const rows = variantRows(lanes, "music");
     expect(rows.map((r) => r.key)).toEqual(["music/a", "music/b"]);
@@ -666,9 +662,6 @@ describe("Space on a focused button (§19.8)", () => {
 });
 
 describe("Voiceover", () => {
-  it("turns on Voiceover", () => {
-    expect(BUILT.voice).toBe(true);
-  });
   it("names sections, for older notes", () => {
     expect(sectionLabel("s2")).toBe("S2");
   });
@@ -796,10 +789,6 @@ describe("Mix", () => {
   const model = (heard: Partial<MixModel["heard"]> = {}): MixModel => ({
     variants: { music, sfx },
     heard: { vo: true, music: [music[1]], sfx: [sfx[0]], ...heard },
-  });
-
-  it("turns on Mix", () => {
-    expect(BUILT.mix).toBe(true);
   });
 
   describe("which lanes are measured", () => {
