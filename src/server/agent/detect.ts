@@ -86,8 +86,9 @@ export function olderThan(a: string, b: string): boolean {
 }
 
 let cache: { at: number; value: AgentInfo[] } | null = null;
-/** Forget the 30 s cache (tests, and after the user signs in). */
-export function clearDetectCache(): void { cache = null; }
+let inFlight: Promise<AgentInfo[]> | null = null;
+/** Forget the 30 s cache, and any check in flight (tests, and after the user signs in). */
+export function clearDetectCache(): void { cache = null; inFlight = null; }
 
 async function detectOne(spec: (typeof SPECS)[number], run: CommandRunner, find: Finder): Promise<AgentInfo> {
   const path = find(spec.bin);
@@ -103,7 +104,15 @@ async function detectOne(spec: (typeof SPECS)[number], run: CommandRunner, find:
 /** Which agents are installed and signed in on this computer. Signed in = the status command exits 0. */
 export async function detectAgents(run: CommandRunner = defaultRunner, find: Finder = (bin) => findOnPath(bin)): Promise<AgentInfo[]> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
-  const value = await Promise.all(SPECS.map((s) => detectOne(s, run, find)));
-  cache = { at: Date.now(), value };
-  return value;
+  // A check already running is shared, so requests at the same moment start the agents' CLIs once, not once each.
+  if (inFlight) return inFlight;
+  const run1 = Promise.all(SPECS.map((s) => detectOne(s, run, find)));
+  inFlight = run1;
+  try {
+    const value = await run1;
+    if (inFlight === run1) cache = { at: Date.now(), value };
+    return value;
+  } finally {
+    if (inFlight === run1) inFlight = null;
+  }
 }

@@ -20,6 +20,12 @@ beforeEach(() => clearDetectCache());
 const finder = (table: Record<string, string>) => (bin: string) => table[bin] ?? null;
 
 describe("detectAgents", () => {
+  it("shares a check already running, so requests at the same moment start the CLIs once (audit 2026-11-30)", async () => {
+    const run = fakeRunner({ "/usr/local/bin/claude auth status": ok(""), "/usr/local/bin/claude --version": ok("2.1.328 (Claude Code)\n") });
+    const find = finder({ claude: "/usr/local/bin/claude" });
+    await Promise.all(Array.from({ length: 25 }, () => detectAgents(run, find)));
+    expect(run.calls).toHaveLength(2);
+  });
   it("signed in when installed and the status command exits 0, with its version", async () => {
     const run = fakeRunner({ "/usr/local/bin/claude auth status": ok(""), "/usr/local/bin/claude --version": ok("2.1.328 (Claude Code)\n") });
     expect(await detectAgents(run, finder({ claude: "/usr/local/bin/claude" }))).toEqual([

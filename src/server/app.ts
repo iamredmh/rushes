@@ -647,6 +647,14 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     if (!hostname || !LOCAL_HOSTS.has(hostname)) {
       return c.json({ error: "forbidden_host", message: `Rushes only answers requests to 127.0.0.1 or localhost, not "${host}"` }, 403);
     }
+    // A page on another site (or another port on this computer, which browsers call the same site) gets nothing
+    // here, reads included: an <img> or fetch from it could otherwise start ffmpeg or the agent CLIs, one process a
+    // request (audit 2026-11-30). Opening the desk itself (a navigation) is fine; the desk's own requests are
+    // same-origin; MCP, the CLI and curl send no Sec-Fetch-Site at all.
+    const site = c.req.header("sec-fetch-site");
+    if ((site === "cross-site" || site === "same-site") && c.req.header("sec-fetch-mode") !== "navigate") {
+      return c.json({ error: "forbidden_site", message: "Rushes doesn't answer requests from other websites" }, 403);
+    }
     if (c.req.method !== "GET" && c.req.method !== "HEAD") {
       const type = (c.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
       if (type !== "application/json") {

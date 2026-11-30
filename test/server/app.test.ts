@@ -65,6 +65,22 @@ describe("local-only guard", () => {
     expect((await app.request("/api/batches", { method: "POST" })).status).toBe(415);
   });
 
+  it("refuses any request a page on another site sends, reads included, but not opening the desk (audit 2026-11-30)", async () => {
+    const { store } = await tmpProject();
+    const app = createApp(store);
+    for (const site of ["cross-site", "same-site"]) {
+      for (const path of ["/api/state", "/api/agent/detect?fresh=1", "/api/health"]) {
+        const r = await app.request(path, { headers: { "sec-fetch-site": site, "sec-fetch-mode": "no-cors" } });
+        expect(r.status, `${site} ${path}`).toBe(403);
+        expect(await r.json()).toMatchObject({ error: "forbidden_site" });
+      }
+    }
+    // A link to the desk from another site still opens it; the desk's own requests and tools without the header pass.
+    expect((await app.request("/api/health", { headers: { "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" } })).status).toBe(200);
+    expect((await app.request("/api/health", { headers: { "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors" } })).status).toBe(200);
+    expect((await app.request("/api/health")).status).toBe(200);
+  });
+
   it("rejects a write from a foreign Origin with 403 and accepts a local one", async () => {
     const { store } = await tmpProject();
     const app = createApp(store);
