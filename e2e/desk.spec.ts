@@ -87,7 +87,7 @@ test("the More menu's arrows step over a disabled row instead of sticking on it"
   await expect(menu.getByRole("menuitem", { name: /Export notes/ })).toBeFocused();
 });
 
-test("Tab from the Cut menu's list on a shelved film skips its disabled lock row and closes the menu", async ({ page, rushes }) => {
+test("Tab from the Cut menu's list on a shelved film skips its disabled lock and Final render rows and closes the menu", async ({ page, rushes }) => {
   await rushes.addCut("hero cut");
   await rushes.addCut("cutdown cut", "Cutdown");
   await rushes.api("PUT", "/api/videos/cutdown/shelve", { shelved: true });
@@ -99,7 +99,9 @@ test("Tab from the Cut menu's list on a shelved film skips its disabled lock row
   await cutButton(page).click();
   const list = page.getByRole("listbox", { name: "Versions" });
   await expect(list).toBeVisible();
-  await expect(page.locator(".vfoot .mi")).toBeDisabled();
+  // Lock picture and (§42.4) Final render are both off on a shelved film.
+  await expect(page.locator(".vfoot .mi")).toHaveCount(2);
+  for (const row of await page.locator(".vfoot .mi").all()) await expect(row).toBeDisabled();
   await page.keyboard.press("Tab");
   await expect(list).toHaveCount(0);
 });
