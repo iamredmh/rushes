@@ -28,6 +28,7 @@ import { useTimeView, useTrackHeights } from "./desk/tracks.js";
 import { RowSizer, timelineWheel, ZoomRow } from "./desk/ZoomBar.js";
 import { DEFAULT_SPLIT, type ReviewClock, SplitDivider, splitPanel, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
 import { shortLabel } from "../versions.js";
+import { LiveFrame } from "./desk/LiveFrame.js";
 
 /**
  * Before / After: the other cut's frame over the player, paused at the note's time there. Both sides stay loaded while
@@ -146,6 +147,18 @@ export function Picture({
   state, assets,
 }: PictureProps) {
   const ref = useRef<HTMLVideoElement>(null);
+  // §42.3: the film's Live preview, on the newest cut only. On by itself when the page is newer than that cut (its render
+  // is on the way); off again once a newer cut lands. The toggle in the tool strip switches it either way.
+  const liveDraft = video.live ?? null;
+  const newest = video.versions[video.versions.length - 1] ?? null;
+  const liveAhead = !!liveDraft && (!newest || liveDraft.at > newest.addedAt);
+  const liveOffered = !!liveDraft && !!newest && version.id === newest.id;
+  const [liveOn, setLiveOn] = useState(false);
+  const [liveProblem, setLiveProblem] = useState<string | null>(null);
+  useEffect(() => {
+    setLiveOn(liveAhead && liveOffered);
+    setLiveProblem(null);
+  }, [video.id, liveDraft?.at, newest?.id, version.id]);
   // The film's playhead, read once as the tab mounts (after the tab it replaces has left its time), for applyMetadata.
   const startAt = useRef(0);
   useLayoutEffect(() => {
@@ -556,6 +569,8 @@ export function Picture({
   const [grabbing, setGrabbing] = useState(0);
 
   const grabFrame = async () => {
+    // §42.3: a grab is of the render; the Live page is still to be rendered.
+    if (showLive) return toast("Turn Live off to grab a frame of the render");
     const v = ref.current;
     const at = now();
     const forVideo = video.id;
@@ -648,6 +663,8 @@ export function Picture({
       text,
       box,
       grab,
+      // §42.3: made on the Live page: it moves to the next cut when that lands.
+      ...(showLive ? { live: true } : {}),
       // §21.2 (4): the format on screen, or every format. A one-format cut names none (R4; Task 2
       // review M4: a format in a request on an older cut with no stored size is refused).
       ...(many ? { format: scopeNow === "this" ? format : null } : {}),
@@ -796,6 +813,7 @@ export function Picture({
   // Before / After: the selected note's two cuts, when it was fixed in another one.
   const pair = selected ? fixPair(selected, video.versions) : null;
   const comparing = compare && selected && compare.id === selected.id && pair ? { side: compare.side, ...pair[compare.side] } : null;
+  const showLive = liveOn && liveOffered && !comparing;
   /** Shows one side, paused at the note's time on that cut (the note's own place for a whole-cut note: the playhead). */
   const showSide = (n: Note, side: FixSide) => {
     const p = fixPair(n, video.versions);
@@ -920,6 +938,7 @@ export function Picture({
             onBox={() => setBoxMode((m) => !m)}
             onGrab={() => void grabFrame()}
             proxies={ffmpeg && onProxiesChange ? { on: proxiesOn, tip: proxiesTip(proxiesOn, onPrimary ? quality : null), onToggle: () => onProxiesChange(!proxiesOn) } : undefined}
+            live={liveOffered ? { on: liveOn, tip: liveTip(liveOn, liveAhead, newest?.id ?? "", liveProblem), onToggle: () => setLiveOn((o) => !o) } : undefined}
           />
           {/* The picture, centred on black, as large as the monitor allows in the cut's own shape. Its width is worked out
               from the box's size (container units): Safari doesn't narrow a width from a height through aspect-ratio. */}
@@ -961,6 +980,10 @@ export function Picture({
                   onPause={() => { clearWait(); setPlaying(false); }}
                   onEnded={() => setPlaying(false)}
                 />
+                {showLive && liveDraft && (
+                  <LiveFrame video={video.id} at={liveDraft.at} player={ref} pic={pic} width={version.width ?? 1920} height={version.height ?? 1080} onProblem={setLiveProblem} />
+                )}
+                {showLive && liveProblem && <div class="msg">{liveProblem}</div>}
                 {comparing && pair && (["before", "after"] as const).map((side) => {
                   // The cut on screen is shown by the player itself; the other cut(s) by a still frame over it.
                   const at = pair[side];
@@ -984,7 +1007,7 @@ export function Picture({
                     {live && <div class="bx" style={style(live)} />}
                   </div>
                 </div>
-                <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}</div>
+                <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}{showLive && " · Live"}</div>
                 {comparing && selected && pair && (
                   // Before / After, over the picture: which cut is on screen, and the switch. Its clicks stay its own.
                   <div class="cmpbar" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
@@ -1208,4 +1231,11 @@ export function Picture({
       />
     </div>
   );
+}
+
+/** §42.3: the Live toggle's tip: what it shows, and when the page is ahead of the newest cut. */
+export function liveTip(on: boolean, ahead: boolean, newest: string, problem: string | null): string {
+  if (problem) return problem;
+  if (on) return ahead ? `Live: the HTML page, newer than ${newest}. Its render is on the way` : "Live: the HTML page";
+  return ahead ? `Live preview: newer than ${newest}` : "Live preview of the HTML page";
 }

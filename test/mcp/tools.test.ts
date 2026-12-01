@@ -45,7 +45,7 @@ async function connect(opts: { files?: string[]; probe?: Probe; formatProbe?: Vi
 }
 
 describe("MCP tools", () => {
-  it("lists the twenty-eight tools", async () => {
+  it("lists the twenty-nine tools", async () => {
     const t = await connect();
     const { tools } = await t.client.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([

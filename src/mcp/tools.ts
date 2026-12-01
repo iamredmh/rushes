@@ -253,6 +253,22 @@ export function createMcpServer(ctx: ToolContext): McpServer {
   );
 
   server.registerTool(
+    "rushes_set_live",
+    {
+      title: "Show a Live preview",
+      description:
+        "For a film built as an HTML page (HyperFrames, or your own page that draws any moment): point Rushes at the page so the user sees your change in seconds, in Picture's Live view, while the render is still being made. Call it as soon as the page is changed, before you render; then render and register the cut with rushes_add_version as usual. `page` is the HTML file in the project; the files beside it load too. Rushes moves the page to the playhead's time: define `window.rushesSeek = (seconds) => …` in the page to draw that moment (a HyperFrames page needs nothing: its own seek is used). Live plays with the film's picked voice, music and effects. `label` says what changed, like a cut's label.",
+      inputSchema: { project, film: filmArg, page: z.string().min(1), label: z.string().max(200).optional() },
+    },
+    safe(async ({ project, film, page, label }) => {
+      const c = await ctx.client(project);
+      const video = await filmFor(c, film, "the Live preview");
+      if (!video) throw new Error("Register the film's first cut with rushes_add_version before a Live preview.");
+      return c.post(`/api/videos/${encodeURIComponent(video)}/live`, { page, ...(label ? { label } : {}) });
+    }),
+  );
+
+  server.registerTool(
     "rushes_add_version",
     {
       title: "Add a cut",

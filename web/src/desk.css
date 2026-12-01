@@ -608,6 +608,9 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .tool.proxytoggle[aria-pressed="true"], .tool.proxytoggle.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .tool.proxytoggle[aria-pressed="true"]:hover { background: var(--accent-2, var(--accent)); }
 .tool.proxytoggle[aria-pressed="true"] .ic { fill: currentColor; }
+.tool.livetoggle[aria-pressed="true"] .ic { fill: none; }
+/* §42.3: the Live page, laid out at the cut's size and scaled onto the picture; clicks go to the overlay above it. */
+.frame .liveframe { position: absolute; border: 0; transform-origin: 0 0; background: var(--black); pointer-events: none; }
 
 /* §36.7: the notes panel's Proxies tab. */
 /* Fits the panel's width: it scrolls down when it must, never sideways (Red, 26 Nov). */

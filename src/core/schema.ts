@@ -135,6 +135,14 @@ export const VideoSchema = fileObject({
   lockedVersion: z.string().nullable().default(null),
   // §26: the time a film was shelved. Absent (or null) means it is in play; restoring removes the key.
   shelved: z.string().max(40).nullable().optional(),
+  // §42.3: the film's live HTML preview, which plays in Picture in seconds while its next render is made. `page` is the
+  // project path of its HTML; `at` when the agent last updated it (ahead of the newest cut's addedAt: the render is still
+  // to come); `label` what changed. Absent for a film with none.
+  live: fileObject({
+    page: z.string().min(1),
+    at: z.string(),
+    label: z.string().max(200).default(""),
+  }).nullable().optional(),
 });
 export type Video = z.infer<typeof VideoSchema>;
 
@@ -375,6 +383,9 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
     // §42.2: the frame a Picture note was made on, with its box outlined, saved by Rushes for the agent (never shown on
     // the card or in Assets): ".rushes/frames/<note>.png". Absent until it is saved, and on notes from before.
     markedFrame: z.string().nullable().optional(),
+    // §42.3: made while the Live preview was on screen, ahead of the note's version (the newest cut then). Moves to the
+    // next cut when it lands, and gets its marked frame from it.
+    live: z.boolean().optional(),
     shot: fileObject({ n: z.number().int().positive(), name: z.string() }).nullable().default(null),
     // §38.4: on a storyboard note, the still (a project path) the box or pin was drawn on, so a later still doesn't show it.
     still: z.string().nullable().default(null),

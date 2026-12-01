@@ -27,10 +27,10 @@ import { AUDIO_FORMATS, PROBE_TIMEOUT_MS, VIDEO_EXT, giveUpAfter, probe, probeVi
 import { PROXY_PATH, ProxyJobs, type ProxyEvent, type ProxyJob } from "./proxy.js";
 import { ladderOrder, missingPresets, proxyList } from "../core/proxyPresets.js";
 import { PeakJobs } from "./peaks.js";
-import { lstat, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { basename, dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRAB_PATH, OUTSIDE_CUT_EXT, OUTSIDE_MEDIA_EXT, SCREENSHOT_PATH, contentDisposition, contentType, cutOnlyFiles, foundMediaFile, inside, isInlineSafeType, mediaSecurityHeaders, registeredMedia, sendFile, servableFile } from "./files.js";
 import { BRING_IN_MAX, FoundScanner, type BringInFailure, type BringInKind, ffprobeDuration, foundAnnouncer, type FoundEntry } from "./found.js";
@@ -42,6 +42,7 @@ import { filmTakes, putAway } from "../core/takes.js";
 import { AGENTS, AgentPermissionsSchema, ProxyPresetSchema, PROXY_PRESETS, LEGACY_PROXY, type ProxyPreset, type ProxySlot, type Version, AlwaysRuleSchema, LaneStageSchema, SectionStatusSchema, StageSchema, BoxSchema, PinSchema, GuestSchema, FileKindSchema, MarkSchema, ProjectIdSchema, ShotSchema, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, lanesForVideo, picksForVideo, variantFilms, type InUse, type Levels, type Batch, type Note, type Picks, type Project, type VisualsFile } from "../core/schema.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import { byOf, logBookFor } from "./logbook.js";
+import { withLiveBridge } from "./live.js";
 import { briefRecords, storyboardRecords, type BriefRecords, type StoryboardRecords } from "./plans.js";
 import type { BriefService } from "./brief.js";
 import type { StoryboardService } from "./storyboard.js";
@@ -118,6 +119,8 @@ const NewNoteBody = z.object({
   format: formatId.nullish(),
   // §39: a note a guest left on a share link, posted by Rushes Cloud.
   guest: GuestSchema.nullish(),
+  // §42.3: made on the Live preview.
+  live: z.boolean().optional(),
 });
 
 // §25.5: a new visual (a name) or a new version of one (a visual), with the pages that are new or changed.
@@ -655,7 +658,10 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // request (audit 2026-11-30). Opening the desk itself (a navigation) is fine; the desk's own requests are
     // same-origin; MCP, the CLI and curl send no Sec-Fetch-Site at all.
     const site = c.req.header("sec-fetch-site");
-    if ((site === "cross-site" || site === "same-site") && c.req.header("sec-fetch-mode") !== "navigate") {
+    // §42.3: a Live preview page runs sandboxed (an opaque origin), so its own scripts, styles and fonts arrive as
+    // cross-site reads. /live serves only that film's folder, read-only, and starts nothing.
+    const liveRead = (c.req.method === "GET" || c.req.method === "HEAD") && c.req.path.startsWith("/live/");
+    if ((site === "cross-site" || site === "same-site") && c.req.header("sec-fetch-mode") !== "navigate" && !liveRead) {
       return c.json({ error: "forbidden_site", message: "Rushes doesn't answer requests from other websites" }, 403);
     }
     if (c.req.method !== "GET" && c.req.method !== "HEAD") {
@@ -1170,7 +1176,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   // note is saved and never fails it: no ffmpeg, a missing file or a note with the user's own grab just leaves none.
   const marking = new Set<Promise<void>>();
   const markFrame = (n: Note): void => {
-    if (n.stage !== "picture" || !n.video || !n.version || n.t === null || n.grab) return;
+    // A note made on the Live preview gets its frame from the next cut, once it lands (see /api/versions).
+    if (n.stage !== "picture" || !n.video || !n.version || n.t === null || n.grab || n.live) return;
     const work = (async () => {
       if (!(await jobs.available())) return;
       const project = await store.read("project");
@@ -1492,6 +1499,22 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // §26: a cut on a shelved film brings it back; the Change Log says so, then says what was added.
     if (restored) await log.add(() => filmEvent(result.video, false), by(c));
     await log.add(() => cutEvent(films, result.video, result.version, result.version.formats.map((f) => f.label)), by(c));
+    // §42.3: notes made on the Live preview, not yet sent, move to the cut that rendered it and get their frames from it.
+    const previous = known?.versions.at(-1)?.id ?? null;
+    if (previous && previous !== result.version.id) {
+      const { result: moved } = await store.update("notes", (f) => {
+        const out: Note[] = [];
+        for (const n of f.notes) {
+          if (n.live && n.video === result.video.id && n.version === previous && n.batch === null && n.status !== "done") {
+            n.version = result.version.id;
+            delete n.live;
+            out.push(n);
+          }
+        }
+        return out;
+      });
+      for (const n of moved) markFrame(n);
+    }
     // §19.5: say when the cut is likely to play badly. §37.4: with the project's switch on, every new cut gets a proxy
     // at every ticked quality straight away, whatever the criteria say. Without ffmpeg, nothing is offered or made.
     // §19.9: its waveform is made in the background; nothing here waits for it.
@@ -1513,6 +1536,76 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const reply = { video: result.video, version: result.version, ...(restored ? { restored: true } : {}) };
     if (lockedVersion) return c.json({ ...reply, ...proxy, ...warnings, warning: `Picture is locked at ${lockedVersion}` }, 201);
     return c.json({ ...reply, ...proxy, ...warnings }, 201);
+  });
+
+  // ---- §42.3: Live preview ----
+  // The agent points a film at the HTML its next render is made from, so the user sees a change in seconds.
+  const LiveBody = z.object({ page: z.string().min(1).max(1000), label: z.string().max(200).optional() });
+  app.post("/api/videos/:video/live", async (c) => {
+    const b = await body(c, LiveBody);
+    const page = toManifestPath(store.root, b.page);
+    if (!/\.html?$/i.test(page)) throw new InvalidError("A Live preview is an HTML page (.html)");
+    const abs = inside(store.root, page);
+    if (!abs || !(await isPlainFile(abs))) throw new RushesError(`There is no page at ${page} in this project`, 404, "missing_file", { path: page });
+    const project0 = await store.read("project");
+    const film = chooseFilm(project0, c.req.param("video"));
+    if (!film) throw new NotFoundError("film", c.req.param("video"));
+    const at = new Date().toISOString();
+    const { result } = await store.update("project", (p) => {
+      const v = p.videos.find((x) => x.id === film.id);
+      if (!v) throw new NotFoundError("film", film.id);
+      v.live = { page, at, label: b.label ?? "" };
+      return v;
+    });
+    await log.add(() => lineEvent(`Live preview of ${result.name} updated${b.label ? `: ${b.label}` : ""}`, "picture", { video: result.id }), by(c));
+    return c.json({ video: result.id, live: result.live }, 201);
+  });
+  app.delete("/api/videos/:video/live", async (c) => {
+    const id = c.req.param("video");
+    await store.update("project", (p) => {
+      const v = p.videos.find((x) => x.id === id);
+      if (!v) throw new NotFoundError("film", id);
+      delete v.live;
+    });
+    return c.json({ ok: true });
+  });
+
+  // The page and the files beside it, sandboxed: the page runs scripts but with an opaque origin, so it can't call the
+  // desk's API (which refuses Origin: null) or read the desk's storage. A small bridge is added to the page so the
+  // player can move it to a time (window.rushesSeek, HyperFrames' __hf.seek or its GSAP timelines).
+  app.get("/live/:video/*", async (c) => {
+    const project = await store.read("project");
+    const v = project.videos.find((x) => x.id === c.req.param("video"));
+    if (!v?.live) throw new NotFoundError("live preview", c.req.param("video"));
+    const pageAbs = inside(store.root, v.live.page);
+    if (!pageAbs) throw new NotFoundError("live preview", v.id);
+    const dir = dirname(pageAbs);
+    let rest: string;
+    try {
+      rest = decodeURIComponent(c.req.path.slice(`/live/${v.id}/`.length));
+    } catch {
+      throw new NotFoundError("file", c.req.path);
+    }
+    const file = rest === "" ? pageAbs : inside(dir, rest);
+    if (!file) throw new NotFoundError("file", rest);
+    const real = await realpath(file).catch(() => null);
+    const realDir = await realpath(dir).catch(() => null);
+    if (!real || !realDir || !inside(realDir, relative(realDir, real))) throw new NotFoundError("file", rest);
+    const headers: Record<string, string> = {
+      "content-security-policy": "sandbox allow-scripts",
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-store",
+      // The sandboxed page's own font and module loads carry Origin: null.
+      "access-control-allow-origin": "null",
+      "cross-origin-resource-policy": "cross-origin",
+    };
+    if (real === (await realpath(pageAbs).catch(() => pageAbs))) {
+      const html = await readFile(real, "utf8");
+      return new Response(withLiveBridge(html), { status: 200, headers: { ...headers, "content-type": "text/html; charset=utf-8" } });
+    }
+    const res = await sendFile(real, c.req.header("range"));
+    for (const [name, value] of Object.entries(headers)) res.headers.set(name, value);
+    return res;
   });
 
   // ---- formats (§21.4) ----
