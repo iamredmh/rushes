@@ -814,7 +814,7 @@ export class AgentRunner {
     this.ending = true;
     this.announce();
     // §42.1: the conversation's size as the agent last reported it, kept for the next Send's check and the settings.
-    if (this.sessionId) this.track(this.countSend(this.sessionId, 0));
+    if (this.sessionId && this.usage) this.track(this.countSend(this.sessionId, 0));
     // Still busy while the notes are read, so a send now queues and is picked up below.
     let back = 0;
     let kept = 0;
