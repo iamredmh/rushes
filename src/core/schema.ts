@@ -372,6 +372,9 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
     box: BoxSchema.nullable().default(null),
     pin: PinSchema.nullable().default(null),
     grab: z.string().nullable().default(null),
+    // §42.2: the frame a Picture note was made on, with its box outlined, saved by Rushes for the agent (never shown on
+    // the card or in Assets): ".rushes/frames/<note>.png". Absent until it is saved, and on notes from before.
+    markedFrame: z.string().nullable().optional(),
     shot: fileObject({ n: z.number().int().positive(), name: z.string() }).nullable().default(null),
     // §38.4: on a storyboard note, the still (a project path) the box or pin was drawn on, so a later still doesn't show it.
     still: z.string().nullable().default(null),

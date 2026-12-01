@@ -1540,6 +1540,54 @@ describe.skipIf(!HAS_FFMPEG)("the frame endpoint, with real ffmpeg", () => {
   });
 });
 
+describe.skipIf(!HAS_FFMPEG)("§42.2 a Picture note's marked frame, with real ffmpeg", () => {
+  const pngSize = (png: Buffer) => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
+  /** The RGB of one pixel of a PNG. */
+  const pixel = (png: Buffer, x: number, y: number) => {
+    const raw = execFileSync("ffmpeg", ["-v", "error", "-f", "png_pipe", "-i", "-", "-vf", `crop=1:1:${x}:${y}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { input: png });
+    return [raw[0], raw[1], raw[2]];
+  };
+  const until = async (what: string, ok: () => Promise<boolean>) => {
+    for (let i = 0; i < 200; i++) {
+      if (await ok()) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error(`timed out waiting for ${what}`);
+  };
+
+  it("saves the note's frame with its box outlined, hands the agent its full path, and leaves the note's own grab alone", async () => {
+    const { root, store } = await tmpProject();
+    await mkdir(join(root, "renders"));
+    execFileSync("ffmpeg", ["-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:size=640x360:rate=30:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(root, "renders", "hero.mp4")]);
+    const { call } = await setupWith(store, {});
+    await call("POST", "/api/versions", { video: "Hero", file: "renders/hero.mp4" });
+    const note = (await call("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, frame: 30, text: "Change this text", box: { x: 0.25, y: 0.25, w: 0.5, h: 0.5 } })).json.note;
+    await until("the marked frame", async () => (await store.read("notes")).notes.find((n) => n.id === note.id)?.markedFrame != null);
+    const saved = (await store.read("notes")).notes.find((n) => n.id === note.id)!;
+    expect(saved.markedFrame).toBe(`.rushes/frames/${note.id}.png`);
+    const png = await readFile(join(root, saved.markedFrame!));
+    expect(pngSize(png)).toEqual({ width: 640, height: 360 });
+    // The box's left edge (x = 160) is orange; the middle of the box and outside it stay black.
+    const [r, g, b] = pixel(png, 160, 180);
+    expect(r).toBeGreaterThan(200);
+    expect(g).toBeGreaterThan(100);
+    expect(b).toBeLessThan(110);
+    expect(pixel(png, 320, 180)).toEqual([0, 0, 0]);
+    expect(pixel(png, 40, 40)).toEqual([0, 0, 0]);
+
+    // The agent's batch carries the full path; the desk's prompt tells it to look.
+    const sent = await call("POST", "/api/batches", {});
+    const batch = (await call("GET", `/api/batches/${sent.json.batch.id}`)).json;
+    expect(batch.notes[0].markedFrame).toBe(join(root, ".rushes", "frames", `${note.id}.png`));
+    expect(batch.batch.prompt).toContain("markedFrame");
+
+    // A note with the user's own grab gets none.
+    const own = (await call("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 0.5, frame: 15, text: "Mine", grab: "screenshots/hero_v1_00m00.50s_f15.png" })).json.note;
+    await new Promise((r) => setTimeout(r, 400));
+    expect((await store.read("notes")).notes.find((n) => n.id === own.id)!.markedFrame).toBeUndefined();
+  });
+});
+
 describe("proxies, fix round 1", () => {
   it("GET /api/state never waits on a probe: null at once, then a change when the probe finds a need (ruling B)", async () => {
     let land!: (p: Probe) => void;

@@ -599,6 +599,12 @@ export class ProxyJobs {
    * The PNG of the frame at `seconds` in `orig`. Identical requests in flight share one ffmpeg
    * (Grab Frame pressed twice, or two tabs on the same frame), so a burst never stacks up decodes.
    */
+  /** §42.2: a note's frame with its box outlined (one ffmpeg; not shared, as each note's box differs). */
+  markedFrame(orig: string, seconds: number, box: { x: number; y: number; w: number; h: number } | null): Promise<Buffer | null> {
+    if (this.closing) return Promise.resolve(null);
+    return this.tracked((signal) => extractFrame(this.run, orig, seconds, FRAME_TIMEOUT_MS, signal, markedFrameArgs(orig, seconds, box)));
+  }
+
   frame(orig: string, seconds: number): Promise<Buffer | null> {
     const k = `${orig}\0${seconds.toFixed(6)}`;
     const flying = this.frames.get(k);
@@ -802,6 +808,20 @@ export async function removePartials(root: string): Promise<string[]> {
 }
 
 /** The PNG for one frame, as ffmpeg writes it. */
+/**
+ * §42.2: the frame at `seconds` with `box` (fractions of the picture) outlined in orange, about 3 px at 1080p. Same
+ * safety as frameArgs; with no box it is the plain frame.
+ */
+export function markedFrameArgs(orig: string, seconds: number, box: { x: number; y: number; w: number; h: number } | null): string[] {
+  const args = frameArgs(orig, seconds);
+  if (!box) return args;
+  const f = (n: number) => Math.min(1, Math.max(0, n)).toFixed(4);
+  const draw = `drawbox=x=iw*${f(box.x)}:y=ih*${f(box.y)}:w=iw*${f(box.w)}:h=ih*${f(box.h)}:color=0xff8a3d:t=max(2\\,ih/360)`;
+  const at = args.indexOf("-frames:v");
+  args.splice(at, 0, "-vf", draw);
+  return args;
+}
+
 export function frameArgs(orig: string, seconds: number): string[] {
   return [
     "-hide_banner", "-v", "error",
@@ -821,7 +841,7 @@ export function frameArgs(orig: string, seconds: number): string[] {
 export const FRAME_TIMEOUT_MS = 30_000;
 
 /** Runs `frameArgs` and collects the PNG. Null when ffmpeg failed or wrote nothing (a time past the end). */
-export async function extractFrame(run: FfmpegRunner, orig: string, seconds: number, timeoutMs = FRAME_TIMEOUT_MS, signal?: AbortSignal): Promise<Buffer | null> {
+export async function extractFrame(run: FfmpegRunner, orig: string, seconds: number, timeoutMs = FRAME_TIMEOUT_MS, signal?: AbortSignal, args = frameArgs(orig, seconds)): Promise<Buffer | null> {
   const chunks: Buffer[] = [];
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -829,7 +849,7 @@ export async function extractFrame(run: FfmpegRunner, orig: string, seconds: num
   if (signal?.aborted) controller.abort();
   signal?.addEventListener("abort", stop, { once: true });
   try {
-    const res = await run(frameArgs(orig, seconds), { signal: controller.signal, onStdout: (c) => chunks.push(c) });
+    const res = await run(args, { signal: controller.signal, onStdout: (c) => chunks.push(c) });
     if (res.code !== 0 || controller.signal.aborted) return null;
     const png = Buffer.concat(chunks);
     return png.length > 0 ? png : null;

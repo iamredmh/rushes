@@ -114,7 +114,8 @@ function stepsFor(stage: Stage): string {
             "Use rushes_get_batch: each note names its visual, version, page and aspect ratio, where on the picture it is (a region or a point, as fractions and in words) and the file to open. Change each marked picture, register the result as a new version with rushes_add_visual (send only the pages that changed), then rushes_reply to each note you fixed with status \"done\" and fixVersion set to that version. A note with no ratio is for every ratio: say in your reply which ratios you fixed."
           : AUDIO_STAGES.includes(stage)
           ? 'Use rushes_get_batch and rushes_get_picks, fix each note (marks such as "Fall" or "Quieter 3 dB" are part of the note), register the new variant, then rushes_reply.'
-          : "Use rushes_get_batch, fix each note, then rushes_reply with a fixT for each and rushes_add_version for the new cut.";
+          : // §42.2: each Picture note carries the frame it was made on, its box outlined.
+            "Use rushes_get_batch, fix each note, then rushes_reply with a fixT for each and rushes_add_version for the new cut. Each note's `markedFrame` is the frame it was made on, with the area the user marked outlined in orange: look at it before changing anything, and say in your reply what you changed in that area.";
 }
 
 /** §31.2.2: the film a batch is about, by name, in a project with more than one film (with one, nothing changes). */

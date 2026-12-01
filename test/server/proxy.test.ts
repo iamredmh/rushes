@@ -966,3 +966,15 @@ describe("§36 presets, encoder and queue", () => {
     for (const bad of ["proxies/hero_v3_proxy-4k.mp4", "renders/hero_v3_proxy-1080l.mp4", "proxies/../hero_v3_proxy-1080l.mp4"]) expect(PROXY_PATH.test(bad)).toBe(false);
   });
 });
+
+describe("§42.2 markedFrameArgs", () => {
+  it("adds an orange drawbox at the box's fractions before the single frame, and is the plain frame with no box", async () => {
+    const { frameArgs, markedFrameArgs } = await import("../../src/server/proxy.js");
+    expect(markedFrameArgs("/a.mp4", 1.5, null)).toEqual(frameArgs("/a.mp4", 1.5));
+    const args = markedFrameArgs("/a.mp4", 1.5, { x: 0.1, y: 0.2, w: 0.3, h: 1.4 });
+    const vf = args[args.indexOf("-vf") + 1];
+    expect(vf).toBe("drawbox=x=iw*0.1000:y=ih*0.2000:w=iw*0.3000:h=ih*1.0000:color=0xff8a3d:t=max(2\\,ih/360)");
+    expect(args.indexOf("-vf")).toBeLessThan(args.indexOf("-frames:v"));
+    expect(args.indexOf("-i")).toBeLessThan(args.indexOf("-vf"));
+  });
+});

@@ -178,7 +178,7 @@ describe("createBatch", () => {
     addVersion(c.project, { video: "Hero", file: "renders/hero_v1.mp4", duration: 8, width: 1920, height: 1080 });
     addNote(c.notes, { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text: "a" });
     expect(createBatch(c, "picture").prompt).toBe(
-      "Work through picture batch b_1 on spring-launch: 1 note.\nUse rushes_get_batch, fix each note, then rushes_reply with a fixT for each and rushes_add_version for the new cut.",
+      "Work through picture batch b_1 on spring-launch: 1 note.\nUse rushes_get_batch, fix each note, then rushes_reply with a fixT for each and rushes_add_version for the new cut. Each note's `markedFrame` is the frame it was made on, with the area the user marked outlined in orange: look at it before changing anything, and say in your reply what you changed in that area.",
     );
   });
 

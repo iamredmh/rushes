@@ -1166,6 +1166,39 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return c.json({ notes: withVisualViews(listed, visuals) });
   });
 
+  // §42.2: a Picture note's frame, with the box the user drew outlined, saved for the agent to look at. Runs after the
+  // note is saved and never fails it: no ffmpeg, a missing file or a note with the user's own grab just leaves none.
+  const marking = new Set<Promise<void>>();
+  const markFrame = (n: Note): void => {
+    if (n.stage !== "picture" || !n.video || !n.version || n.t === null || n.grab) return;
+    const work = (async () => {
+      if (!(await jobs.available())) return;
+      const project = await store.read("project");
+      const version = project.videos.find((v) => v.id === n.video)?.versions.find((v) => v.id === n.version);
+      if (!version) return;
+      const view = n.format ? versionFormats(version).find((f) => f.id === n.format) : undefined;
+      const source = view && !view.primary ? view.file : version.file;
+      const fps = version.fps ?? project.fps;
+      let frame = n.frame ?? Math.round(n.t! * fps);
+      const length = view?.duration ?? version.duration;
+      if (length !== null) frame = Math.min(frame, Math.max(0, Math.ceil(length * fps - 1e-6) - 1));
+      const png = await jobs.markedFrame(fromManifestPath(store.root, source), frame / fps, n.box);
+      if (!png) return;
+      const rel = `.rushes/frames/${n.id}.png`;
+      const dir = join(store.root, ".rushes", "frames");
+      await mkdir(dir, { recursive: true });
+      const tmp = join(dir, `.${n.id}.${process.pid}.${randomUUID()}.tmp`);
+      await writeFile(tmp, png);
+      await renameRetry(tmp, join(store.root, rel));
+      await store.update("notes", (f) => {
+        const x = f.notes.find((y) => y.id === n.id);
+        if (x && !x.grab) x.markedFrame = rel;
+      });
+    })().catch((e: unknown) => console.error(`Rushes: couldn't save the frame for note ${n.id}: ${e instanceof Error ? e.message : String(e)}`));
+    marking.add(work);
+    void work.finally(() => marking.delete(work));
+  };
+
   app.post("/api/notes", async (c) => {
     const b = await body(c, NewNoteBody);
     // The client never sends shot; the server stamps it from the version's shots.
@@ -1199,6 +1232,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       if (project.videos.length > 1) video = project.videos[0].id;
     }
     const { result } = await store.update("notes", (f) => addNote(f, { ...b, video, shot, ...(b.stage === "storyboard" ? { still } : {}), by: "user" }));
+    markFrame(result);
     return c.json({ note: withState(result) }, 201);
   });
 
@@ -1209,6 +1243,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const visuals = project ? await store.read("visuals") : null;
     const check = project && visuals ? (next: Note, prev: Note) => (next.stage === "visuals" ? checkVisualNote(next, visuals) : checkNoteFormat({ next, prev, boxRedrawn: b.box !== undefined }, project)) : undefined;
     const { result } = await store.update("notes", (f) => applyUserEdit(f, { id: c.req.param("id"), ...b }, check));
+    // §42.2: a box redrawn or a note moved gets its frame again.
+    if (b.box !== undefined || b.t !== undefined || b.format !== undefined) markFrame(result);
     // §35.5: ticked done by the user: its Attention items clear.
     if (result.status === "done") await settleAttention(new Set([result.id]));
     return c.json({ note: withState(result) });
@@ -2190,7 +2226,10 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return c.json({
       batch,
       ...(film ? { film: { id: film.id, name: film.name } } : {}),
-      notes: withVisualViews(notes.notes.filter((n) => batch.noteIds.includes(n.id)), visuals),
+      // §42.2: a note's marked frame as a full path, for the agent to open.
+      notes: withVisualViews(notes.notes.filter((n) => batch.noteIds.includes(n.id)), visuals).map((n) =>
+        n.markedFrame ? { ...n, markedFrame: fromManifestPath(store.root, n.markedFrame) } : n,
+      ),
       sections: filmScript(script, project, batch.video ?? null).sections.filter((s) => batch.sectionIds.includes(s.id)),
       // §41: the house rules in force now, to follow in every change the batch asks for.
       rules: activeRules(rules).map((r) => r.text),
