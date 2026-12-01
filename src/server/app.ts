@@ -459,7 +459,8 @@ export interface AppOptions {
 }
 
 /** What the routes use of the agent runner. */
-export type AgentControl = Pick<AgentRunner, "status" | "reload" | "send" | "resend" | "stop" | "answer" | "removeRule" | "workingOn">;
+export type AgentControl = Pick<AgentRunner, "status" | "reload" | "send" | "resend" | "stop" | "answer" | "removeRule" | "workingOn"> &
+  Partial<Pick<AgentRunner, "newConversation">>;
 
 /**
  * What Send's response says about the agent: the runner's own result, or, when the agent is still starting after
@@ -472,7 +473,7 @@ export const SEND_WAIT_MS = 5_000;
 
 // `asked`: with no runner there is nothing to set up, so Send never opens the first-Send sheet.
 const OFF_STATUS: AgentStatus = {
-  on: false, agent: null, phase: "off", batches: [], current: { note: null, doing: null }, asks: [], lines: [], error: null, session: null,
+  on: false, agent: null, phase: "off", batches: [], current: { note: null, doing: null }, asks: [], lines: [], error: null, session: null, conversation: null,
   asked: true, permissions: "project-edits", always: [],
 };
 
@@ -2343,8 +2344,12 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return c.json(await agentStatusOf());
   });
   // Start a fresh conversation: the next Send starts a new session.
+  // §42.1: through the runner, so the conversation's adapter goes too and the next Send is told where things stand.
+  // Refused while a run is on (the run is in that conversation).
   app.post("/api/agent/fresh", async (c) => {
-    await store.update("agent", (f) => { f.session = null; });
+    if (agent.newConversation) {
+      if (!(await agent.newConversation())) throw new RushesError("Wait for the agent to finish, then start a fresh conversation.", 409, "agent_busy");
+    } else await store.update("agent", (f) => { f.session = null; });
     return c.json(await agentStatusOf());
   });
   app.post("/api/agent/stop", async (c) => {

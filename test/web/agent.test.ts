@@ -2,7 +2,7 @@
 // the live strip and what the desk does after Send. Every string is the plan's own.
 import { describe, expect, it } from "vitest";
 import {
-  ASK_ARM_MS, ASK_WORDS, BYPASS_WARNING, askArmKey, askChoices, askHeading, askLead, revealParts, revealText, MENU_WORDS, PERMISSION_CHOICES, setDeskPlatform, signInWord, SHEET_WORDS, afterSend, focusAfterRemove, followSend, planLead, mayQuestion, notSignedInWhy, sendToLabel, sheetDefault, sheetPrimary, sheetRows, whoNext, agentName, canStop, chipShows, chipText, chipTone, footLine, liveLines, stripMode, stripLine, runLabel, menuAgents, menuRowCount, noteAgentBadge, rowText, ruleRows, whoLine, badgeText, fixGo, noteLite, noteThread, threadParts, newCutFor, stepCuts, cutAction, unseenCut,
+  ASK_ARM_MS, ASK_WORDS, BYPASS_WARNING, askArmKey, askChoices, askHeading, askLead, revealParts, revealText, MENU_WORDS, PERMISSION_CHOICES, setDeskPlatform, signInWord, SHEET_WORDS, afterSend, focusAfterRemove, followSend, planLead, mayQuestion, notSignedInWhy, sendToLabel, sheetDefault, sheetPrimary, sheetRows, whoNext, agentName, canStop, conversationSize, chipShows, chipText, chipTone, footLine, liveLines, stripMode, stripLine, runLabel, menuAgents, menuRowCount, noteAgentBadge, rowText, ruleRows, whoLine, badgeText, fixGo, noteLite, noteThread, threadParts, newCutFor, stepCuts, cutAction, unseenCut,
   type NoteLite,
 } from "../../web/src/agent.js";
 import type { AgentInfo, AgentStatus, Note, PendingAsk } from "../../web/src/types.js";
@@ -777,5 +777,14 @@ describe("the new cut (task 8)", () => {
     expect(unseenCut(u, "teaser", "v2", ["v1", "v2", "v3"])).toBeNull();
     expect(unseenCut(u, "hero", "v2", ["v1", "v2"])).toBeNull();
     expect(unseenCut(null, "hero", "v2", ["v1", "v2"])).toBeNull();
+  });
+});
+
+describe("§42.1 conversationSize", () => {
+  it("says how full the conversation is, else its Sends, else nothing", () => {
+    expect(conversationSize(status())).toBe("");
+    expect(conversationSize(status({ conversation: { startedAt: "2026-12-01T09:00:00Z", sends: 9, fill: 0.384 } }))).toBe("38% full");
+    expect(conversationSize(status({ conversation: { startedAt: "2026-12-01T09:00:00Z", sends: 1, fill: null } }))).toBe("1 send");
+    expect(conversationSize(status({ conversation: { startedAt: "2026-12-01T09:00:00Z", sends: 0, fill: null } }))).toBe("");
   });
 });

@@ -727,7 +727,15 @@ const AgentSettingsShape = fileObject({
   rev: z.number().int(),
   on: z.boolean().default(false),
   agent: z.enum(AGENTS).nullable().default(null),
-  session: fileObject({ id: z.string(), agent: z.enum(AGENTS), startedAt: z.string() }).nullable().default(null),
+  // §42.1: how long the conversation has grown: Sends so far, and (from the agent's own reports) context used of its size.
+  session: fileObject({
+    id: z.string(),
+    agent: z.enum(AGENTS),
+    startedAt: z.string(),
+    sends: z.number().int().nonnegative().optional(),
+    used: z.number().nonnegative().optional(),
+    size: z.number().positive().optional(),
+  }).nullable().default(null),
 });
 export type AgentSettings = z.infer<typeof AgentSettingsShape>;
 /**

@@ -615,6 +615,71 @@ describe("agent routes", () => {
     expect(await r.store.read("agent")).toMatchObject({ on: true, agent: "claude", session: null });
   });
 
+  it("§42.1 a kept conversation the agent reported 40% full is not loaded: the next Send starts fresh, told where things stand", async () => {
+    const session = { id: "fake-session-9", agent: "claude" as const, startedAt: "2026-11-17T09:00:00.000Z", sends: 3, used: 450_000, size: 1_000_000 };
+    const r = await rig({ settings: { on: true, agent: "claude", session }, scenario: { loadSession: true, turns: [] } });
+    await r.note("Tighten the opening");
+    expect((await r.call("POST", "/api/batches", {})).json.agent).toEqual({ handedTo: "claude" });
+    await waitFor("the agent to be handed the batch", () => r.log().some((m) => m.method === "session/prompt"));
+    expect(r.log().some((m) => m.loaded)).toBe(false);
+    const prompt = JSON.stringify(r.log().find((m) => m.method === "session/prompt"));
+    expect(prompt).toContain("This is a fresh conversation");
+    expect(prompt).toContain("Where things stand");
+    expect(r.runner.status().lines.map((l) => l.text)).toContain("Started a fresh conversation (the last one was 45% full)");
+    await waitFor("the new conversation to be kept", async () => (await r.store.read("agent")).session?.id === "fake-session-1");
+  });
+
+  it("§42.1 a conversation under 40% is loaded and its Sends are counted", async () => {
+    const session = { id: "fake-session-9", agent: "claude" as const, startedAt: "2026-11-17T09:00:00.000Z", sends: 3, used: 100_000, size: 1_000_000 };
+    const r = await rig({ settings: { on: true, agent: "claude", session }, scenario: { loadSession: true, turns: [[{ update: { sessionUpdate: "usage_update", used: 120_000, size: 1_000_000 } }]] } });
+    await r.note("Tighten the opening");
+    await r.call("POST", "/api/batches", {});
+    await waitFor("the agent to be handed the batch", () => r.log().some((m) => m.method === "session/prompt"));
+    expect(r.log().some((m) => m.loaded === "fake-session-9")).toBe(true);
+    expect(JSON.stringify(r.log().find((m) => m.method === "session/prompt"))).not.toContain("This is a fresh conversation");
+    await waitFor("the size to be kept", async () => (await r.store.read("agent")).session?.used === 120_000);
+    expect((await r.store.read("agent")).session).toMatchObject({ id: "fake-session-9", sends: 4, used: 120_000, size: 1_000_000 });
+    expect(r.runner.status().conversation).toMatchObject({ sends: 4, fill: 0.12 });
+  });
+
+  it("§42.1 without a size from the agent, 12 Sends start a fresh conversation", async () => {
+    const session = { id: "fake-session-9", agent: "claude" as const, startedAt: "2026-11-17T09:00:00.000Z", sends: 12 };
+    const r = await rig({ settings: { on: true, agent: "claude", session }, scenario: { loadSession: true, turns: [] } });
+    await r.note("Tighten the opening");
+    await r.call("POST", "/api/batches", {});
+    await waitFor("the agent to be handed the batch", () => r.log().some((m) => m.method === "session/prompt"));
+    expect(r.log().some((m) => m.loaded)).toBe(false);
+    expect(r.runner.status().lines.map((l) => l.text)).toContain("Started a fresh conversation (after 12 sends)");
+  });
+
+  it("§42.1 a conversation that fills up during a turn is replaced before the next Send", async () => {
+    const r = await rig({
+      settings: { on: true, agent: "claude" },
+      scenario: { turns: [[{ update: { sessionUpdate: "usage_update", used: 500_000, size: 1_000_000 } }], []] },
+    });
+    await r.note("First");
+    await r.call("POST", "/api/batches", {});
+    await waitFor("the first turn to end", async () => (await r.store.read("agent")).session?.used === 500_000);
+    await waitFor("the runner to be idle", () => !r.runner.busy());
+    await r.note("Second");
+    await r.call("POST", "/api/batches", {});
+    await waitFor("a second prompt", () => r.log().filter((m) => m.method === "session/prompt").length === 2);
+    const second = r.log().filter((m) => m.method === "session/prompt")[1];
+    // A new adapter opened a new conversation (each fake adapter numbers its sessions from 1).
+    expect(r.log().filter((m) => m.method === "session/new")).toHaveLength(2);
+    expect(JSON.stringify(second)).toContain("This is a fresh conversation");
+  });
+
+  it("§42.1 fresh is refused while a run is on", async () => {
+    const r = await rig({ settings: { on: true, agent: "claude" }, scenario: { turns: [[{ sleep: 60000 }]] } });
+    await r.note("Tighten the opening");
+    await r.call("POST", "/api/batches", {});
+    await waitFor("the turn to start", () => r.runner.status().phase === "working");
+    const res = await r.call("POST", "/api/agent/fresh", {});
+    expect(res.status).toBe(409);
+    await r.call("POST", "/api/agent/stop", {});
+  });
+
   it("stop stops a run and gives the notes back", async () => {
     const r = await rig({ settings: { on: true, agent: "claude" }, scenario: { turns: [[{ sleep: 60000 }]] } });
     const id = await r.note("Tighten the opening");

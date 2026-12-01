@@ -2,7 +2,7 @@
 // Send sends to (and whether it is signed in), a fresh conversation when there is one to leave, what the agent may do
 // without asking, the Always rules, and what switching off does. The row (AgentRow) talks to the server; this draws.
 import { Fragment } from "preact";
-import { BYPASS_WARNING, MENU_WORDS, signInWord, NEXT_SEND_LINE, PERMISSION_CHOICES, ruleRows, type MenuAgent } from "../../agent.js";
+import { BYPASS_WARNING, MENU_WORDS, conversationSize, signInWord, NEXT_SEND_LINE, PERMISSION_CHOICES, ruleRows, type MenuAgent } from "../../agent.js";
 import type { AgentId, AgentRules, AgentStatus, AlwaysRule } from "../../types.js";
 import { Icon } from "../Icon.js";
 import type { Menu } from "../desk/useMenu.js";
@@ -58,6 +58,7 @@ export function AgentMenu({ menu, status, agents, refused, onPick, onSignIn, onF
           <button ref={menu.row(i++)} type="button" role="menuitem" class="mi" tabIndex={-1} onClick={onFresh}>
             <Icon name="refresh" />
             <span class="nm">{MENU_WORDS.fresh}</span>
+            {conversationSize(status) && <span class="afill">{conversationSize(status)}</span>}
           </button>
         </>
       )}

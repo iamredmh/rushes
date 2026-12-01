@@ -34,6 +34,7 @@ import { detectAgents, type AgentInfo } from "./detect.js";
 import { connectorEntry, ensureConnector } from "./connectors.js";
 import { agentRulesFor, type AgentRulesFile } from "./rules.js";
 import { batchJob, batchLabel, type TurnJob } from "./turns.js";
+import { freshReason, whereThingsStand } from "./handover.js";
 
 export type AgentPhase = "off" | "idle" | "starting" | "working" | "waiting" | "finished" | "failed";
 
@@ -50,6 +51,8 @@ export interface AgentStatus {
   lines: ActivityLine[];
   error: string | null;
   session: string | null;
+  /** §42.1: how long the kept conversation has grown, for the agent settings. Null when there is none. */
+  conversation?: { startedAt: string; sends: number; fill: number | null } | null;
   /** The first-Send sheet has been answered (any setup): Send no longer opens it. */
   asked: boolean;
   /** What the agent may do without asking, from the user's own rules file (R10), for the agent menu. */
@@ -225,6 +228,10 @@ export class AgentRunner {
 
   private conn: AcpConnection | null = null;
   private sessionId: string | null = null;
+  /** §42.1: the agent's latest report of the conversation's context, used of size (Claude reports it; Codex doesn't). */
+  private usage: { used: number; size: number } | null = null;
+  /** §42.1: the next prompt opens a fresh conversation that replaced an older one, so it leads with where things stand. */
+  private handover = false;
   /** The agent the running adapter was started for. */
   private info: AgentInfo | null = null;
   private exits = new WeakMap<AcpConnection, { code: number | null; stderr: string }>();
@@ -282,6 +289,7 @@ export class AgentRunner {
       lines: this.lines.slice(),
       error: this.error,
       session: this.settings?.session?.id ?? null,
+      conversation: this.conversation(),
       // I1: from the user's own rules file, never the project's agent.json.
       asked: this.rules.setUp,
       permissions: this.rules.permissions,
@@ -530,7 +538,14 @@ export class AgentRunner {
     const mcp = [this.mcp(root)];
     const level = this.adapters.get(c)?.level ?? "project-edits";
     const setup = sessionSetup(info.id, level);
-    const kept = settings.session;
+    let kept = settings.session;
+    // §42.1: a kept conversation that has grown too long isn't loaded: a fresh one starts, told where things stand.
+    const why = freshReason(kept);
+    if (kept && why) {
+      this.addLine(`Started a fresh conversation (${why})`, null);
+      this.handover = true;
+      kept = null;
+    }
     let sessionId: string | null = null;
     let modes: string[] = [];
     let current: string | null = null;
@@ -634,6 +649,7 @@ export class AgentRunner {
   private attach(conn: AcpConnection, agent: AgentId, level: AgentPermissions): void {
     this.conn = conn;
     this.sessionId = null;
+    this.usage = null;
     this.live.add(conn);
     // R16: Codex names an MCP call's server and tool only in its tool_call update, before the approval comes.
     const calls: McpCalls = new Map();
@@ -649,6 +665,10 @@ export class AgentRunner {
       if (m?.sessionUpdate === "current_mode_update" && typeof m.currentModeId === "string") {
         adapter.mode = m.currentModeId;
         adapter.modeReported = true;
+      }
+      const usage = u as { sessionUpdate?: unknown; used?: unknown; size?: unknown } | null;
+      if (usage?.sessionUpdate === "usage_update" && conn === this.conn && typeof usage.used === "number" && typeof usage.size === "number" && usage.size > 0) {
+        this.usage = { used: Math.max(0, usage.used), size: usage.size };
       }
       this.onUpdate(conn, u);
     });
@@ -743,6 +763,12 @@ export class AgentRunner {
       this.ensureStarted().then(() => this.pump(), () => undefined);
       return;
     }
+    // §42.1: a conversation grown long is replaced before the next Send, so the agent works fast and with a clear head.
+    const why = freshReason(this.keptSize());
+    if (why) {
+      this.renew(why).then(() => this.pump(), () => undefined);
+      return;
+    }
     const job = this.queue.shift()!;
     if (job.level) this.lastLevel = job.level;
     const gen = this.gen;
@@ -756,8 +782,11 @@ export class AgentRunner {
     this.current = { note: null, doing: null };
     this.milestone(`${name} started on ${job.label}`, job, (p) => `${name} started on ${p.label}`);
     this.announce();
+    const lead = this.handover;
+    this.handover = false;
+    this.track(this.countSend(sessionId));
     this.track(
-      conn.prompt(sessionId, job.prompt).then(
+      (lead ? whereThingsStand(this.store).then((w) => `${w}\n\n${job.prompt}`, () => job.prompt) : Promise.resolve(job.prompt)).then((prompt) => conn.prompt(sessionId, prompt)).then(
         (r) => {
           done();
           return r.failure !== null ? this.turnFailedInPlace(gen, job, r.failure) : this.turnEnded(gen, job, r.stopReason);
@@ -784,6 +813,8 @@ export class AgentRunner {
     this.turn = null;
     this.ending = true;
     this.announce();
+    // §42.1: the conversation's size as the agent last reported it, kept for the next Send's check and the settings.
+    if (this.sessionId) this.track(this.countSend(this.sessionId, 0));
     // Still busy while the notes are read, so a send now queues and is picked up below.
     let back = 0;
     let kept = 0;
@@ -1098,7 +1129,7 @@ export class AgentRunner {
   }
 
   private applySettings(next: AgentSettings, seq = ++this.reads): void {
-    const key = (s: AgentSettings | null) => JSON.stringify(s ? [s.on, s.agent, s.session?.id ?? null] : null);
+    const key = (s: AgentSettings | null) => JSON.stringify(s ? [s.on, s.agent, s.session?.id ?? null, s.session?.sends ?? 0, s.session?.used ?? null] : null);
     const changed = key(next) !== key(this.settings);
     this.settings = next;
     this.applied = seq;
@@ -1160,6 +1191,79 @@ export class AgentRunner {
     const groups = byFilm(b.noteIds, (id) => filmOf.get(id));
     if (groups.length === 0 || (b.sectionIds.length > 0 && !groups.some(([f]) => f === null))) groups.push([null, []]);
     return groups.map(([film, ids]) => ({ film, ids, label: batchLabel({ noteIds: ids, sectionIds: film === null ? b.sectionIds : [] }) }));
+  }
+
+  /** §42.1: the kept conversation's size, when it is the one this adapter has open. */
+  private keptSize(): { sends?: number; used?: number; size?: number } | null {
+    const s = this.settings?.session;
+    if (!s || s.id !== this.sessionId) return null;
+    return { sends: s.sends, used: this.usage?.used ?? s.used, size: this.usage?.size ?? s.size };
+  }
+
+  /** §42.1: how long the kept conversation has grown, for the status. */
+  private conversation(): NonNullable<AgentStatus["conversation"]> | null {
+    const s = this.settings?.session;
+    if (!s) return null;
+    const live = this.usage && s.id === this.sessionId ? this.usage : null;
+    const used = live?.used ?? s.used;
+    const size = live?.size ?? s.size;
+    return { startedAt: s.startedAt, sends: s.sends ?? 0, fill: used !== undefined && size ? Math.min(1, used / size) : null };
+  }
+
+  /** §42.1: one more Send in `sessionId`, with the agent's latest report of its size. */
+  private async countSend(sessionId: string, add = 1): Promise<void> {
+    const usage = this.usage;
+    const { data } = await this.store.update("agent", (f) => {
+      if (f.session?.id !== sessionId) return;
+      if (add) f.session.sends = (f.session.sends ?? 0) + add;
+      if (usage) {
+        f.session.used = usage.used;
+        f.session.size = usage.size;
+      }
+    });
+    this.applySettings(data);
+  }
+
+  /** §42.1: lets the long conversation go and clears it from agent.json, so the next start opens a fresh one. */
+  private renew(why: string): Promise<void> {
+    const old = this.sessionId;
+    const p = (async () => {
+      this.dropConn();
+      this.usage = null;
+      const { data } = await this.store.update("agent", (f) => {
+        if (f.session && (old === null || f.session.id === old)) f.session = null;
+      });
+      this.applySettings(data);
+      this.handover = true;
+      this.addLine(`Started a fresh conversation (${why})`, null);
+      this.announce();
+    })();
+    const q: Promise<void> = p.finally(() => {
+      if (this.starting === q) this.starting = null;
+    });
+    this.starting = q;
+    return q;
+  }
+
+  /**
+   * §42.1: the settings' "Start a new conversation". Refused (false) while a run is on; otherwise the kept conversation
+   * is let go and the next Send opens a fresh one, told where things stand.
+   */
+  async newConversation(): Promise<boolean> {
+    if (this.busy() || this.closed) return false;
+    const had = this.settings?.session ?? null;
+    if (this.conn) this.dropConn();
+    this.usage = null;
+    const { data } = await this.store.update("agent", (f) => {
+      f.session = null;
+    });
+    this.applySettings(data);
+    if (had) {
+      this.handover = true;
+      this.addLine("The next Send starts a fresh conversation", null);
+    }
+    this.announce();
+    return true;
   }
 
   private addLine(text: string, note: string | null): void {

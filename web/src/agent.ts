@@ -118,6 +118,17 @@ export function afterSend(r: SendHandOver | undefined): "dialog" | "handed" | "s
   return "handed";
 }
 
+/**
+ * §42.1: how long the kept conversation has grown, beside the menu's Start a fresh conversation: "38% full" when the agent
+ * reports it, else the Sends so far. Empty for a conversation just begun. Rushes starts a fresh one by itself at 40%.
+ */
+export function conversationSize(s: AgentStatus): string {
+  const c = s.conversation;
+  if (!c) return "";
+  if (c.fill !== null) return `${Math.round(c.fill * 100)}% full`;
+  return c.sends > 0 ? `${c.sends} ${c.sends === 1 ? "send" : "sends"}` : "";
+}
+
 /** Under Send while Send to AI is on: what the agent may do without asking. */
 export function whoLine(s: AgentStatus): string {
   const may = WHO_MAY[s.permissions](agentName(s.agent));
