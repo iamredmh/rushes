@@ -1,5 +1,7 @@
 import { HouseRules } from "./HouseRules.js";
 import { agentName } from "../agent.js";
+import { finalPrompt } from "../final.js";
+import { copyText } from "./AskAgent.js";
 import type { ComponentChildren } from "preact";
 import { typing } from "../lib.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -14,7 +16,7 @@ import { rulesPreamble } from "../../../src/core/shared.js";
 import { shotNoteLabel, shotOfNote } from "../../../src/core/shotNotes.js";
 import type { Shape } from "../visuals.js";
 import { deskPlace, deskView, noteTarget, sendAgainOffer, takeCount, takeGroups, unfinishedLines, unsentCount, unsentEdits, viewForKey, type DeskView } from "../desk.js";
-import type { AgentStatus, Batch, BriefView, FoundCounts, FoundKind, Note, SendHandOver, Stage, StoryboardView, Video } from "../types.js";
+import type { AgentId, AgentStatus, Batch, BriefView, FoundCounts, FoundKind, Note, SendHandOver, Stage, StoryboardView, Video } from "../types.js";
 import { useRushes } from "../useRushes.js";
 import { Assets, type FoundRequest } from "./Assets.js";
 import { Brief } from "./Brief.js";
@@ -409,6 +411,24 @@ export function App() {
     if (!video || !version) return;
     try {
       await api.put<{ video: Video }>(`/api/videos/${video.id}/lock`, { version: video.lockedVersion ? null : version.id });
+      void refresh();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+
+  // §42.4: Final render. Locks the cut on screen (unless the film is already locked) and sends the agent the final job;
+  // with Send to AI off, the job is copied to paste to an agent.
+  const requestFinal = async () => {
+    if (!video || !version) return;
+    try {
+      let cut = version;
+      if (video.lockedVersion) cut = video.versions.find((v) => v.id === video.lockedVersion) ?? version;
+      else await api.put<{ video: Video }>(`/api/videos/${video.id}/lock`, { version: version.id });
+      const prompt = finalPrompt(video, cut);
+      const r = await api.post<{ agent: { handedTo: AgentId | null; why?: string; starting?: boolean } }>("/api/agent/ask", { prompt, label: `the final render of ${video.name}`, video: video.id });
+      if (r.agent.handedTo) toast(`Final render of ${cut.id} sent to ${agentName(r.agent.handedTo)}`);
+      else await copyText(prompt, toast, `${r.agent.why ?? "It couldn't be sent"}, so the final-render job is copied instead`);
       void refresh();
     } catch (e) {
       toast((e as Error).message);
@@ -921,6 +941,8 @@ export function App() {
               newer={readyVersionId ?? unseenCut}
               onPick={pickCut}
               onToggleLock={() => void toggleLock()}
+              notes={pictureNotes}
+              onFinal={() => void requestFinal()}
             />
           ) : null
         }

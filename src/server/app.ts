@@ -60,7 +60,7 @@ import type { AgentRunner, AgentStatus, SendResult } from "./agent/runner.js";
 import { clearDetectCache, detectAgents, type AgentInfo } from "./agent/detect.js";
 import { AGENT_HELP, signInLabel } from "../core/agentHelp.js";
 import type { ConnectorStatus } from "./agent/connectors.js";
-import type { AgentId, Section } from "../core/schema.js";
+import type { AgentId, Final, Section } from "../core/schema.js";
 import { openInTerminal, type TerminalOpener } from "./agent/terminal.js";
 import { ATTENTION_TITLE_MAX, raiseAttention, replySettles, resolveAttention } from "../core/attention.js";
 import { resumeFor } from "./agent/resume.js";
@@ -178,7 +178,22 @@ const VersionBody = z.object({
     .optional(),
   // §21.4: the other shapes of this same cut, registered in the same call. `file` is the main one.
   formats: z.array(z.object({ file: z.string().min(1).max(MAX_PATH) })).max(MAX_FORMATS - 1).optional(),
+  // §42.4: this cut is a final render: the checks run on it, and where it was delivered.
+  final: z
+    .object({
+      checks: z.array(z.object({ name: z.string().min(1).max(200), ok: z.boolean(), detail: z.string().max(300).optional() })).min(1).max(20),
+      delivery: z.object({ url: z.string().url().max(1000).optional(), file: z.string().max(1000).optional() }).optional(),
+    })
+    .optional(),
 });
+/** §42.4: a final's checks and delivery as stored: a delivered file as a project path. */
+function finalOf(f: NonNullable<z.infer<typeof VersionBody>["final"]>, root: string): Final {
+  return {
+    at: new Date().toISOString(),
+    checks: f.checks.map((c) => ({ name: c.name, ok: c.ok, detail: c.detail ?? "" })),
+    delivery: f.delivery ? { url: f.delivery.url ?? null, file: f.delivery.file ? toManifestPath(root, f.delivery.file) : null } : null,
+  };
+}
 // §21.4: `label` here is only a hint for the ratio's name ("2.39:1"), not a version's short label.
 const FormatBody = z.object({
   video: z.string().min(1).max(200).optional(),
@@ -1465,6 +1480,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       const out = addVersion(p, {
         video: b.video, file, note: b.note, label: b.label, duration: info.duration ?? read?.duration ?? null, fps: info.fps ?? read?.fps ?? null,
         width: size?.width ?? null, height: size?.height ?? null,
+        ...(b.final ? { final: finalOf(b.final, store.root) } : {}),
       });
       // Throwing here leaves project.json unwritten: the cut and its formats land together or not at all.
       for (const s of shapes?.slice(1) ?? []) {

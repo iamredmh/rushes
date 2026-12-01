@@ -131,3 +131,24 @@ describe("§42.3 Live preview", () => {
     expect(notes.find((n) => n.id === onCut.id)!.version).toBe("v1");
   });
 });
+
+describe("§42.4 a final render's checks", () => {
+  it.skipIf(!HAS_FFMPEG)("a cut registered with `final` keeps its checks and delivery; one without stays a preview", async () => {
+    const { root, store, call } = await setup();
+    execFileSync("ffmpeg", ["-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:size=320x180:rate=30:duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(root, "renders", "v1.mp4")]);
+    await writeFile(join(root, "exports.mp4"), "");
+    const plain = await call("POST", "/api/versions", { video: "Call", file: "renders/v1.mp4" });
+    expect(plain.json.version.final).toBeUndefined();
+    const r = await call("POST", "/api/versions", {
+      video: "Call", file: "renders/v1.mp4", label: "Final",
+      final: { checks: [{ name: "Loudness", ok: true, detail: "-16.1 LUFS" }, { name: "End card", ok: false }], delivery: { url: "https://drive.google.com/file/d/x/view", file: join(root, "exports.mp4") } },
+    });
+    expect(r.status).toBe(201);
+    expect(r.json.version.final).toMatchObject({
+      checks: [{ name: "Loudness", ok: true, detail: "-16.1 LUFS" }, { name: "End card", ok: false, detail: "" }],
+      delivery: { url: "https://drive.google.com/file/d/x/view", file: "exports.mp4" },
+    });
+    expect((await store.read("project")).videos[0].versions[1].final?.checks).toHaveLength(2);
+    expect((await call("POST", "/api/versions", { video: "Call", file: "renders/v1.mp4", final: { checks: [] } })).status).toBe(400);
+  });
+});

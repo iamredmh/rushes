@@ -9,7 +9,7 @@ import { copyShortcut } from "../lib.js";
 import { PanelContext } from "./desk/NotesPanel.js";
 import { Icon } from "./Icon.js";
 
-async function copyText(text: string, toast: (m: string) => void, lead = "Prompt copied", refused?: () => string) {
+export async function copyText(text: string, toast: (m: string) => void, lead = "Prompt copied", refused?: () => string) {
   try {
     await navigator.clipboard.writeText(text);
     toast(lead);

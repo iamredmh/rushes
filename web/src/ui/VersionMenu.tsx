@@ -9,6 +9,8 @@ import { ago, agoSpoken, moveActive, notePoints, oneLineOf, shortLabel, typeAhea
 import { Icon } from "./Icon.js";
 
 export interface VersionMenuProps {
+  /** §42.4: a small tag after a cut's label (Preview or Final), on the button and in the list. */
+  tag?: (v: Version) => { text: string; tone: string; tip: string } | null;
   /** The film's versions, oldest first, as stored. */
   versions: Version[];
   /** The version on screen. */
@@ -31,7 +33,7 @@ const TYPE_AHEAD_MS = 700;
 const EDGE = 16;
 const touchScreen = () => typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
 
-export function VersionMenu({ versions, shown, lockedVersion, onPick, name = "Version", newer = null, footer, openFooter = 0 }: VersionMenuProps) {
+export function VersionMenu({ versions, shown, lockedVersion, onPick, name = "Version", newer = null, footer, openFooter = 0, tag }: VersionMenuProps) {
   const rows = [...versions].reverse(); // newest at the top, as before
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(shown.id);
@@ -211,6 +213,7 @@ export function VersionMenu({ versions, shown, lockedVersion, onPick, name = "Ve
         {name !== "Version" && <small>{name}</small>}
         <span class="vid">{shown.id}</span>
         <span class="vlbl" dir="auto">{label}</span>
+        {tag?.(shown) && <span class={`vtag ${tag(shown)!.tone}`} data-tip={tag(shown)!.tip}>{tag(shown)!.text}</span>}
         {newer && (
           <span class="vnewer" id={newerId}>
             <span class="vh">{newer} is ready</span>
@@ -239,6 +242,7 @@ export function VersionMenu({ versions, shown, lockedVersion, onPick, name = "Ve
                 <span class="vid">{v.id}</span>
                 <span class="vlbl" dir="auto">{shortLabel(v)}</span>
                 <span class="vwhen">
+                  {tag?.(v)?.tone === "final" && <span class="vtag final">Final</span>}
                   {v.id === lockedVersion && <Icon name="lock" />}
                   {ago(v.addedAt, now)}
                 </span>
@@ -279,6 +283,23 @@ export function VersionMenu({ versions, shown, lockedVersion, onPick, name = "Ve
             <div class="vdetail" id="vdetail">
               <h4>{detail.id}</h4>
               <NoteDetail note={detail.note} />
+              {detail.final && (
+                // §42.4: what the final render was checked for, and where it went.
+                <ul class="vchecks">
+                  {detail.final.checks.map((c) => (
+                    <li key={c.name} class={c.ok ? "ok" : "no"}>
+                      <Icon name={c.ok ? "check" : "x"} />
+                      <span>{c.name}{c.detail ? `: ${c.detail}` : ""}</span>
+                    </li>
+                  ))}
+                  {detail.final.delivery?.url && (
+                    <li class="ok">
+                      <Icon name="send" />
+                      <a href={detail.final.delivery.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>Delivered</a>
+                    </li>
+                  )}
+                </ul>
+              )}
               <span class="vmeta">{versionMeta(detail, now)}</span>
             </div>
           )}

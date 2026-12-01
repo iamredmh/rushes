@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { variantFilms, type Cue, type FileEntry, type FileKind, type Format, type Lane, type LaneStage, type Note, type Project, type Variant, type Version, type Video } from "./schema.js";
+import { variantFilms, type Cue, type FileEntry, type FileKind, type Final, type Format, type Lane, type LaneStage, type Note, type Project, type Variant, type Version, type Video } from "./schema.js";
 import { newProjectId, slugify, uniqueId } from "./ids.js";
 import { InvalidError, NotFoundError, RushesError } from "./errors.js";
 import { checkCueFile } from "./cues.js";
@@ -50,6 +50,8 @@ export interface AddVersionInput {
   /** §21.3: the primary render's picture size as shown, when known. */
   width?: number | null;
   height?: number | null;
+  /** §42.4: a final render, with its checks and delivery. */
+  final?: Final | null;
 }
 
 /** §26: a film is in play unless it has been shelved. */
@@ -106,6 +108,7 @@ export function addVersion(p: Project, input: AddVersionInput, now = new Date())
     width: input.width ?? null,
     height: input.height ?? null,
     formats: [],
+    ...(input.final ? { final: input.final } : {}),
   };
   video.versions.push(version);
   return { video, version, restored };

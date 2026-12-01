@@ -31,6 +31,17 @@
 .top .vbtn .vlbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
 /* A cut newer than the one on screen. */
 .vnewer { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+/* §42.4: Preview or Final, a small tag after the cut's label. */
+.vtag { flex: none; font: 600 10.5px/1 var(--sans, inherit); letter-spacing: .03em; padding: 3px 5px; border-radius: 4px; color: var(--text-3); background: var(--tint); border: 1px solid var(--line); }
+.vtag.final { color: var(--done); background: var(--done-soft); border-color: var(--done-line); }
+.vtag.failed { color: var(--todo); background: var(--todo-soft); border-color: var(--todo-line); }
+.vwhen .vtag { margin-right: 6px; }
+.vchecks { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; font-size: var(--t-small, 12.5px); color: var(--text-2); }
+.vchecks li { display: flex; gap: 6px; align-items: flex-start; }
+.vchecks .ic { flex: none; width: 13px; height: 13px; margin-top: 2px; }
+.vchecks li.ok .ic { color: var(--done); }
+.vchecks li.no .ic { color: var(--todo); }
+.vchecks a { color: var(--accent); }
 .top .vmenu { top: calc(100% + 6px); }
 .top .vdetail { grid-column: 2; grid-row: 1 / span 2; }
 .vfoot { grid-column: 1; display: grid; gap: 2px; padding: 4px 6px 6px; border-top: 1px solid var(--line); }

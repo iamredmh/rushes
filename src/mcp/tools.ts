@@ -294,6 +294,15 @@ export function createMcpServer(ctx: ToolContext): McpServer {
           .describe(
             "Other shapes of this same cut (the same edit at other aspect ratios, e.g. a 9:16 and a 1:1 of the 16:9), registered as its formats in one call. `file` is the main one.",
           ),
+        final: z
+          .object({
+            checks: z.array(z.object({ name: z.string().min(1).max(200), ok: z.boolean(), detail: z.string().max(300).optional() })).min(1).max(20),
+            delivery: z.object({ url: z.string().max(1000).optional(), file: z.string().max(1000).optional() }).optional(),
+          })
+          .optional()
+          .describe(
+            "Only for a final render the user asked for (Final render in the Cut menu): every check you ran on it, each with ok and, when it failed or needs a number, detail (\"−16.1 LUFS, peak −1.2 dB\"), and where you delivered it (`url` for a link such as Drive, `file` for a file in the project). The cut shows as Final only when every check passed; a failed check keeps it a preview and the user sees why. Never set it on a review cut.",
+          ),
       },
     },
     safe(async ({ project, ...b }) => {

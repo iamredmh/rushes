@@ -93,6 +93,16 @@ export const FormatSchema = fileObject({
 });
 export type Format = z.infer<typeof FormatSchema>;
 
+/** §42.4: one check a final render passed or failed ("No frozen or repeated frames"). */
+export const FinalCheckSchema = fileObject({ name: z.string().min(1).max(200), ok: z.boolean(), detail: z.string().max(300).default("") });
+export const FinalSchema = fileObject({
+  at: z.string(),
+  checks: z.array(FinalCheckSchema).max(20).default([]),
+  // Where the final went: a link (a Drive file) and/or a file in the project.
+  delivery: fileObject({ url: z.string().max(1000).nullable().default(null), file: z.string().max(1000).nullable().default(null) }).nullable().default(null),
+});
+export type Final = z.infer<typeof FinalSchema>;
+
 export const VersionSchema = z.preprocess(migrateVersion, fileObject({
     id,
     file: z.string().min(1),
@@ -114,6 +124,9 @@ export const VersionSchema = z.preprocess(migrateVersion, fileObject({
     height: z.number().int().positive().nullable().default(null),
     // §21.3: the other renders of this cut, one per aspect ratio. The primary (`file`) is a format too.
     formats: z.array(FormatSchema).max(8).default([]),
+    // §42.4: set when this cut is a final render: the checks the agent ran on it and where it was delivered. It is Final
+    // when every check passed; otherwise it stays a preview, and the failed checks say why. Absent on a preview.
+    final: FinalSchema.nullable().optional(),
   })
   .superRefine((v, ctx) => {
     // One shape per ratio: no two formats share an id, and none repeats the primary's.
