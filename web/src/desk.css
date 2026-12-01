@@ -25,7 +25,7 @@
 .filmsel { flex: 0 1 auto; min-width: 72px; position: relative; display: inline-flex; }
 /* The cut's label gives way first (its id stays): the project's and the film's names keep their width until even the Cut
    menu at its narrowest leaves no room for them whole, and only then (.tight, TopBar's useTight) do they shrink too. */
-.top .vwrap { flex: 0 1 auto; min-width: 96px; max-width: 380px; }
+.top .vwrap { flex: 0 1 auto; min-width: 96px; max-width: 340px; }
 /* §42.4: the Preview or Final tag keeps its place; the cut's label gives way before it. A Final keeps room for its tag
    at every width; Preview, the everyday state, steps aside when the bar is narrow. */
 .top .vbtn .vtag { flex: none; }

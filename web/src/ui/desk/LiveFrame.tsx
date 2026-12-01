@@ -1,7 +1,7 @@
 // §42.3: the Live preview. The film's HTML page, sandboxed, drawn exactly over the picture at the cut's own size and
 // moved to the player's time on every frame. The <video> underneath stays the clock (play, scrub, frame steps, notes and
 // the sound all follow it as before); this only replaces what you see.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 export interface LiveFrameProps {
   video: string;
@@ -20,7 +20,8 @@ export function LiveFrame({ video, at, player, pic, width, height, onProblem }: 
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
+  // Listening before the page can speak (a layout effect runs before the frame's first paint and its load).
+  useLayoutEffect(() => {
     setReady(false);
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return;
@@ -61,6 +62,9 @@ export function LiveFrame({ video, at, player, pic, width, height, onProblem }: 
       sandbox="allow-scripts"
       src={`/live/${encodeURIComponent(video)}/?at=${encodeURIComponent(at)}`}
       style={{ left: `${pic.x}px`, top: `${pic.y}px`, width: `${width}px`, height: `${height}px`, transform: `scale(${scale})` }}
+      // Belt and braces: the page's own "ready" can be missed if it spoke first, so the frame's load says hello and the
+      // page answers (and the player's clock starts at once).
+      onLoad={() => frame.current?.contentWindow?.postMessage({ rushes: "hello" }, "*")}
       tabIndex={-1}
       aria-hidden="true"
     />

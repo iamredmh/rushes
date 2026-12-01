@@ -20,7 +20,9 @@ const BRIDGE = `<script data-rushes-live>(function () {
   function report(e) { parent.postMessage({ rushes: "live-error", message: String(e && e.message || e) }, "*"); }
   addEventListener("message", function (e) {
     var d = e.data;
-    if (e.source !== parent || !d || d.rushes !== "seek" || typeof d.t !== "number") return;
+    if (e.source !== parent || !d) return;
+    if (d.rushes === "hello") { ready(); return; }
+    if (d.rushes !== "seek" || typeof d.t !== "number") return;
     asked = d.t;
     requestAnimationFrame(run);
   });

@@ -122,7 +122,7 @@ test("the version list works from the keyboard: arrows, Home, End, type-ahead, E
   // Closed, the arrows step frames again.
   await page.keyboard.press("ArrowRight");
   await expect(page.getByLabel("Timecode")).toContainText("0:00.03");
-  // Tab from an open list carries on to the lock row at its foot (§27, 5.2), and Tab from there closes it.
+  // Tab from an open list carries on to the lock row at its foot (§27, 5.2), and Tab from there closes it (in WebKit, after Final render).
   await button.focus();
   await page.keyboard.press("ArrowDown");
   await expect(option(page, "v1")).toBeFocused();
@@ -131,6 +131,12 @@ test("the version list works from the keyboard: arrows, Home, End, type-ahead, E
   await expect(page.getByRole("button", { name: "Lock picture at v1" })).toBeFocused();
   await expect(page.getByRole("listbox")).toBeVisible();
   await page.keyboard.press(tab);
+  // WebKit's Alt+Tab is the browser's own move (the menu's handler stands aside for Alt): it goes on to Final render (§42.4)
+  // and then out of the menu, which closes it. Chromium's Tab is the menu's own: out at once.
+  if (test.info().project.name === "webkit") {
+    await expect(page.getByRole("button", { name: /Final render/ })).toBeFocused();
+    await page.keyboard.press(tab);
+  }
   await expect(page.getByRole("listbox")).toHaveCount(0);
 });
 
