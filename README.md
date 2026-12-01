@@ -77,7 +77,11 @@ Four workspaces in the top bar, in the order the work happens; the first, Plan, 
 
 <img src="docs/assets/screens/picture-review.jpg" alt="The Review workspace's Timeline tab on cut v1 of the demo film, paused at 0:03.00 on a test pattern of colour bars. A dashed box is drawn round a checker block in the lower right of the frame. The notes panel on the right lists the open notes, with the boxed note selected; under the monitor, the ruler marks each note above the Picture track and a row each for Voice, Music and Effects." width="880">
 
-Pin a note to a moment, to a range, or to a box drawn on the frame. Grab a frame to show what you mean. Every note records the shot it falls in.
+Pin a note to a moment, to a range, or to a box drawn on the frame. Grab a frame to show what you mean. Every note records the shot it falls in, and the agent gets the frame it was made on with your box outlined, so it changes what you pointed at.
+
+**Live preview.** For a film built as an HTML page (HyperFrames, or a page of your agent's that draws any moment), your agent can point Rushes at the page as soon as it makes a change. The **Live** toggle in the tool strip then shows the page in place of the cut, moved to the playhead, with your picked sound: a change shows in seconds while the render is still being made. Live comes on by itself while the page is newer than the newest cut and goes off when the render lands. Notes made on Live move to that cut.
+
+**Preview and Final.** Every cut is a **Preview** until you ask for the final. **Final render**, in the Cut menu under Lock picture, locks the cut and sends your agent one job: render every frame fresh at full quality, mix your picks at your levels to about −16 LUFS, run the checks (no frozen frames, no placeholder text, in sync, the end card), and deliver it where your house rules say finals go (the project's `exports/` folder when they say nothing). The cut comes back marked **Final**, with its checks and delivery link in the Cut menu; a failed check keeps it a preview and says which.
 
 ### The agent replies on every note
 
@@ -194,7 +198,7 @@ If your user asked you to use Rushes, do this:
 2. If it added anything, tell the user to restart the app (or start a new session) so the `rushes_*` tools load.
 3. From then on, follow [AGENTS.md](AGENTS.md). If the user wants a new film, start with **Starting a film** in AGENTS.md: plan it with them first, then build. Otherwise, in short: register what you made, call `rushes_open`, wait for the user to press **Send**, then `rushes_get_batch`, fix the notes, and `rushes_reply`.
 
-The MCP server has twenty-nine tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`.
+The MCP server has twenty-nine tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_set_live`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`.
 
 If you can't run commands, give the user the matching line from **Manual setup** below.
 
@@ -315,6 +319,8 @@ The first time you press Send, a sheet asks "Who should get these notes?" (an ag
 If the agent fails to start, the notes go back in to do and nothing is copied. If Send to AI is not set up, not signed in or not installed, Send opens the copy dialog with the prompt and says why, with **Set up**: once you finish the sheet it opens, the notes in that dialog go to the agent. A note says it is with the agent by name only while the agent has it. Lines about the brief and the storyboard are not handed to the agent yet: when they changed, Send hands over the notes and opens **Message for your agent** with those lines, saying the agent has the notes but not these lines, for you to copy to it yourself.
 
 The agent's name opens a menu to choose another agent, **Start a fresh conversation**, change what it may do without asking, and see the "Always" rules. **Stop** ends a run and gives its unfinished notes back.
+
+**Fresh conversations.** A long conversation makes the agent slow and mixes old versions up with new ones, so Rushes starts a fresh one by itself: when the agent reports its conversation is 40% full, or after 12 Sends when it reports no size. The fresh one opens with where things stand (each film's latest cut, the lock, the picks, recent Activity). The menu's **Start a fresh conversation** shows how full the current one is, if you want to start fresh sooner.
 
 **New cuts.** When the agent adds a version and nothing holds the picture, the desk switches to it and a toast says so, such as "v3 is in". When something does (a cut or a sound playing on any tab, a note or mark you are making, or a locked picture), the picture stays where it is: the toast offers the cut with **Show**, and the **Cut** menu shows a dot until you look. The agent only adds a version when the picture or sound changed, and it is asked to wait for its commands to finish before it replies, so a run does not leave work going in the background.
 

@@ -59,6 +59,13 @@ For stills, standalone images and carousels, register one visual per post with `
 
 The project's house rules are standing instructions from the user, for every change on every film: follow every one that is on. They lead each Send's prompt, come back as `rules` from `rushes_get_batch`, and `rushes_get_rules` lists them. When two or more notes ask for the same thing, offer a rule with `rushes_suggest_rule` (`text`, and `from`: those notes' ids). Only the user can keep it.
 
+## Live preview, previews and finals
+
+- **Picture notes carry their frame.** Each Picture note in a batch has `markedFrame`: the frame it was made on, with the user's box outlined in orange. Open it before changing anything, and say in your reply what you changed in that area.
+- **Live preview.** For a film built as an HTML page, call `rushes_set_live` with the page as soon as you change it, before you render. The page must draw any moment on request: define `window.rushesSeek = (seconds) => …` (a HyperFrames page needs nothing). Then render and register the cut as usual.
+- **Review cuts are previews.** Render them fast: 1x, in parallel (HyperFrames `--workers auto`; Remotion's default concurrency; any other HTML page with a parallel renderer). Full quality (2x or 4K) is for the final only.
+- **Final render.** When the user presses Final render, the batch says what a final means. Render fresh at full quality from the locked cut, mix the picks at their levels to about -16 LUFS with peaks under -1 dB, run every check, deliver where the house rules say, then `rushes_add_version` with `final`: each check with ok and detail, and the delivery. Never set `final` on a review cut.
+
 ## Reviewing and fixing
 
 1. Register what you made:
@@ -84,4 +91,4 @@ When asked to open or review work in Rushes, call `rushes_open`, then tell the u
 
 No project to show yet? Run `npx -y rushes demo <folder> --no-browser`, then `rushes_open` with `project: "<folder>"`. The demo builds a complete working example on the user's machine, with a cut, script, voice reads, music and notes already in place. Always pass `--no-browser`: without it the command stays running as the server and never returns.
 
-Rushes has twenty-nine tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor` (environment and project health check) — `rushes_add_take` stays only for compatibility and isn't used for voiceover. The full contract is in `AGENTS.md` at the package root.
+Rushes has twenty-nine tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_set_live`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor` (environment and project health check) — `rushes_add_take` stays only for compatibility and isn't used for voiceover. The full contract is in `AGENTS.md` at the package root.
