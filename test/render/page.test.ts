@@ -1,0 +1,109 @@
+// §43.7: Rushes' own HTML renderer. The pure parts are checked directly; the real-browser tests launch only an installed
+// Chrome or Edge and use the ffmpeg on PATH, so nothing here fetches anything or touches Rushes' cache.
+import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { installedBrowser } from "../../src/tools/browser.js";
+import { PAGE_READY_MS, pageUrl, planRuns, renderPage, stitchArgs, workerCount, type PageRenderDeps, type PageRenderOptions } from "../../src/render/page.js";
+
+const found = spawnSync(process.platform === "win32" ? "where" : "which", ["ffmpeg"], { encoding: "utf8" });
+const ffmpeg = found.status === 0 ? found.stdout.split(/\r?\n/)[0].trim() : "";
+const ffprobe = ffmpeg ? ffmpeg.replace(/ffmpeg(\.exe)?$/, (m) => m.replace("ffmpeg", "ffprobe")) : "";
+const chrome = installedBrowser();
+const real = !chrome || !ffmpeg;
+
+describe("the pure parts", () => {
+  it("pageUrl: a path with spaces becomes a file URL; a URL is kept", () => {
+    expect(pageUrl("film.html", "/tmp/My Films")).toBe("file:///tmp/My%20Films/film.html");
+    expect(pageUrl("http://127.0.0.1:5173/film.html", "/x")).toBe("http://127.0.0.1:5173/film.html");
+  });
+  it("workers: auto is 4, at most a third of the cores, never more than the frames", () => {
+    expect(workerCount("auto", 24, 1000)).toBe(4);
+    expect(workerCount(8, 9, 1000)).toBe(3);
+    expect(workerCount("auto", 2, 1000)).toBe(1);
+    expect(workerCount(4, 24, 2)).toBe(2);
+    expect(planRuns(10, 3)).toEqual([[0, 4], [4, 8], [8, 10]]);
+  });
+  it("the stitch is render.mjs's: libx264 CRF 16, BT.709, faststart, Lanczos at 2x", () => {
+    expect(stitchArgs({ fps: 30, frameDir: "/f", scale: 2, width: 1920, height: 1080, out: "/o.mp4" })).toEqual([
+      "-hide_banner", "-v", "error", "-y", "-framerate", "30", "-start_number", "0", "-i", "/f/%05d.png",
+      "-vf", "scale=1920:1080:flags=lanczos,format=yuv420p",
+      "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
+    ]);
+    expect(stitchArgs({ fps: 24, frameDir: "/f", scale: 1, width: 64, height: 36, out: "/o.mp4" }).slice(10, 12)).toEqual(["-pix_fmt", "yuv420p"]);
+  });
+  it("a page waits 60 s to be ready", () => expect(PAGE_READY_MS).toBe(60_000));
+});
+
+describe.skipIf(real)("real browser and ffmpeg", () => {
+  const cwd = resolve(".");
+  let dir: string;
+  let start: number;
+  let closed: number;
+  const leaked = () => readdirSync(tmpdir()).filter((n) => n.startsWith("rushes-render-") && !before.has(n));
+  let before: Set<string>;
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "rushes-pagetest-"));
+    before = new Set(readdirSync(tmpdir()));
+    start = Date.now();
+    closed = 0;
+  });
+  afterEach(() => rm(dir, { recursive: true, force: true }));
+
+  const deps = (extra: Partial<PageRenderDeps> = {}): PageRenderDeps => ({
+    launch: async () => {
+      const b = await (await import("playwright-core")).chromium.launch({ headless: true, channel: chrome!.channel });
+      b.on("disconnected", () => closed++);
+      return b;
+    },
+    ffmpeg,
+    onProgress: () => {},
+    log: () => {},
+    ...extra,
+  });
+  const opts = (extra: Partial<PageRenderOptions> = {}): PageRenderOptions => ({
+    page: "test/fixtures/render/clock.html", cwd, duration: 0.5, fps: 10, width: 64, height: 36, scale: 1, workers: 2, out: join(dir, "sub folder", "out.mp4"), ...extra,
+  });
+
+  it("renders a page that draws any moment to an H.264 file, progress rising to 0.95", async () => {
+    const seen: number[] = [];
+    const r = await renderPage(opts(), deps({ onProgress: (p) => seen.push(p) }));
+    expect(r.frames).toBe(5);
+    expect(r.out).toBe(join(dir, "sub folder", "out.mp4"));
+    const p = spawnSync(ffprobe, ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,nb_read_frames,color_space", "-of", "json", r.out], { encoding: "utf8" });
+    const s = JSON.parse(p.stdout).streams[0];
+    expect(s).toMatchObject({ codec_name: "h264", width: 64, height: 36, nb_read_frames: "5", color_space: "bt709" });
+    expect(seen.at(-1)).toBe(0.95);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(leaked()).toEqual([]);
+    expect(closed).toBe(1);
+  });
+  it("a page with no seek hook is refused in plain words, and no frames are left", async () => {
+    await expect(renderPage(opts({ page: "test/fixtures/render/no-seek.html" }), deps())).rejects.toThrow("The page has no window.rushesSeek(t) and no HyperFrames player, so Rushes can't draw it at a given time");
+    expect(leaked()).toEqual([]);
+    expect(closed).toBe(1);
+  });
+  it("a --ready that never appears ends in plain words", async () => {
+    await expect(renderPage(opts({ ready: "body[data-ready]", readyMs: 1000 }), deps())).rejects.toThrow("The page never showed body[data-ready] (waited 1 s)");
+    expect(Date.now() - start).toBeLessThan(15_000);
+    expect(leaked()).toEqual([]);
+  });
+  it("a seek that throws is fatal and says the page's own words", async () => {
+    await expect(renderPage(opts({ page: "test/fixtures/render/throws.html" }), deps())).rejects.toThrow("the title card is missing");
+    expect(leaked()).toEqual([]);
+    expect(closed).toBe(1);
+  });
+  it("stopping mid-render throws 'The render was stopped' and removes the frames", async () => {
+    const ac = new AbortController();
+    let ticks = 0;
+    await expect(
+      renderPage(opts({ duration: 12, fps: 10, workers: 1 }), deps({ signal: ac.signal, onProgress: () => { ticks++; ac.abort(); } })),
+    ).rejects.toThrow("The render was stopped");
+    expect(ticks).toBeGreaterThan(0);
+    expect(closed).toBe(1);
+    expect(leaked()).toEqual([]);
+  }, 30_000);
+});

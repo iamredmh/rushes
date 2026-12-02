@@ -1,0 +1,167 @@
+// §43.7: Rushes' own HTML-page-to-MP4 renderer. Any page that can draw a given moment (Live's seek contract:
+// window.rushesSeek(t), else the HyperFrames player's window.__player.seek(t)) is rendered to PNG frames across several
+// headless browsers at once, one contiguous run of frames per worker, then stitched by ffmpeg. The same pixels as one
+// browser, about N times faster. The page must draw the same picture every time for the same t.
+import type { Browser, Page } from "playwright-core";
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpus, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+/** How long a page gets to open and, with --ready, to show its selector. */
+export const PAGE_READY_MS = 60_000;
+
+export interface PageRenderOptions {
+  page: string; cwd: string; duration: number; fps: number; width: number; height: number; scale: 1 | 2;
+  workers: number | "auto"; ready?: string; out: string;
+  /** PAGE_READY_MS unless a test gives less. */
+  readyMs?: number;
+}
+export interface PageRenderDeps {
+  launch(): Promise<Browser>;
+  ffmpeg: string;
+  onProgress(p: number): void;
+  log(line: string): void;
+  signal?: AbortSignal;
+}
+
+/** A URL as given; a path is taken from `cwd` and becomes a file URL (spaces and all). */
+export function pageUrl(page: string, cwd: string): string {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(page) ? page : pathToFileURL(resolve(cwd, page)).href;
+}
+
+/** Browsers at once: "auto" is 4, at most a third of the cores, never more than the frames, never fewer than one. */
+export function workerCount(requested: number | "auto", cores: number, frames: number): number {
+  const want = requested === "auto" ? 4 : requested;
+  return Math.max(1, Math.min(want, Math.floor(cores / 3), frames));
+}
+
+/** One contiguous [from, to) run of frames per worker, as even as they come. */
+export function planRuns(frames: number, workers: number): [number, number][] {
+  const runs: [number, number][] = [];
+  const per = Math.ceil(frames / workers);
+  for (let a = 0; a < frames; a += per) runs.push([a, Math.min(frames, a + per)]);
+  return runs;
+}
+
+/** ffmpeg's arguments for the frames: libx264 CRF 16, BT.709, faststart, a Lanczos down-scale from a 2x render. */
+export function stitchArgs(o: { fps: number; frameDir: string; scale: 1 | 2; width: number; height: number; out: string }): string[] {
+  return [
+    "-hide_banner", "-v", "error", "-y", "-framerate", String(o.fps), "-start_number", "0", "-i", join(o.frameDir, "%05d.png"),
+    ...(o.scale === 2 ? ["-vf", `scale=${o.width}:${o.height}:flags=lanczos,format=yuv420p`] : ["-pix_fmt", "yuv420p"]),
+    "-c:v", "libx264", "-crf", "16", "-preset", "medium",
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", o.out,
+  ];
+}
+
+const message = (e: unknown): string => String((e as Error)?.message ?? e).replace(/\s+/g, " ").trim();
+
+const STOPPED = "The render was stopped";
+const NO_SEEK = "The page has no window.rushesSeek(t) and no HyperFrames player, so Rushes can't draw it at a given time";
+
+/** Live's seek, run in the page. A thrown or rejected seek comes back as its message, not as a Playwright error. */
+const SEEK = async (t: number): Promise<string | null> => {
+  const w = window as unknown as { rushesSeek?: (t: number) => unknown; __player?: { seek?: (t: number) => unknown } };
+  try {
+    if (typeof w.rushesSeek === "function") await w.rushesSeek(t);
+    else if (w.__player && typeof w.__player.seek === "function") await w.__player.seek(t);
+    return null;
+  } catch (e) {
+    return String((e as Error)?.message ?? e);
+  }
+};
+const CAN_SEEK = (): boolean => {
+  const w = window as unknown as { rushesSeek?: unknown; __player?: { seek?: unknown } };
+  return typeof w.rushesSeek === "function" || !!(w.__player && typeof w.__player.seek === "function");
+};
+const IMAGES = (): Promise<unknown> =>
+  Promise.all([...document.images].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+
+/** Renders `o.page` to an H.264 file at `o.out`. Owns the browser it is given: closed on every way out. */
+export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Promise<{ out: string; frames: number; seconds: number }> {
+  const started = Date.now();
+  const frames = Math.round(o.duration * o.fps);
+  if (!(frames > 0)) throw new Error("There is nothing to render: the duration is too short for one frame");
+  const readyMs = o.readyMs ?? PAGE_READY_MS;
+  const url = pageUrl(o.page, o.cwd);
+  const out = resolve(o.cwd, o.out);
+  mkdirSync(dirname(out), { recursive: true });
+  const frameDir = mkdtempSync(join(tmpdir(), "rushes-render-"));
+
+  let browser: Browser | undefined;
+  let ticker: NodeJS.Timeout | undefined;
+  let ffmpegChild: ReturnType<typeof spawn> | undefined;
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    ffmpegChild?.kill();
+    void browser?.close().catch(() => {});
+  };
+  deps.signal?.addEventListener("abort", stop);
+  let done = 0;
+  try {
+    if (deps.signal?.aborted) stopped = true;
+    if (!stopped) browser = await deps.launch();
+    if (stopped) throw new Error(STOPPED);
+    const b = browser!;
+    ticker = setInterval(() => deps.onProgress(Math.min(0.95, (done / frames) * 0.95)), 2000);
+
+    const runs = planRuns(frames, workerCount(o.workers, cpus().length, frames));
+    const runOne = async ([a, z]: [number, number]) => {
+      const context = await b.newContext({ viewport: { width: o.width, height: o.height }, deviceScaleFactor: o.scale });
+      const page: Page = await context.newPage();
+      page.on("pageerror", (e) => deps.log(`page error: ${e.message}`));
+      try {
+        await page.goto(url, { timeout: readyMs });
+      } catch (e) {
+        throw new Error(`Couldn't open the page: ${message(e)}`);
+      }
+      if (o.ready) {
+        try {
+          await page.waitForSelector(o.ready, { timeout: readyMs });
+        } catch {
+          throw new Error(`The page never showed ${o.ready} (waited ${Math.round(readyMs / 1000)} s)`);
+        }
+      } else await page.evaluate(() => document.fonts.ready.then(() => true));
+      if (!(await page.evaluate(CAN_SEEK))) throw new Error(NO_SEEK);
+      const draw = async (t: number) => {
+        const bad = await page.evaluate(SEEK, t);
+        if (bad !== null) throw new Error(bad);
+      };
+      for (let f = a; f < z; f++) {
+        const t = f / o.fps;
+        await draw(t);
+        await page.evaluate(IMAGES);
+        await draw(t);
+        await page.screenshot({ path: join(frameDir, `${String(f).padStart(5, "0")}.png`), type: "png" });
+        done++;
+      }
+      await context.close();
+    };
+    await Promise.all(runs.map(runOne));
+    clearInterval(ticker);
+    await b.close();
+    if (stopped) throw new Error(STOPPED);
+
+    deps.onProgress(0.95);
+    let last = "";
+    const code = await new Promise<number | null>((res, rej) => {
+      ffmpegChild = spawn(deps.ffmpeg, stitchArgs({ fps: o.fps, frameDir, scale: o.scale, width: o.width, height: o.height, out }), { stdio: ["ignore", "ignore", "pipe"] });
+      ffmpegChild.stderr!.on("data", (d: Buffer) => { last = String(d).trim().split(/\r?\n/).filter(Boolean).at(-1) ?? last; });
+      ffmpegChild.on("error", rej);
+      ffmpegChild.on("close", res);
+    });
+    if (stopped) throw new Error(STOPPED);
+    if (code !== 0) throw new Error(`ffmpeg stopped: ${last || `exit ${code}`}`);
+    return { out, frames, seconds: (Date.now() - started) / 1000 };
+  } catch (e) {
+    if (stopped) throw new Error(STOPPED);
+    throw e;
+  } finally {
+    clearInterval(ticker);
+    deps.signal?.removeEventListener("abort", stop);
+    await browser?.close().catch(() => {});
+    rmSync(frameDir, { recursive: true, force: true });
+  }
+}
