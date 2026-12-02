@@ -9,6 +9,7 @@ import { AGENTS } from "../core/schema.js";
 import { Store } from "../core/store.js";
 import { ensureProjectIdOnce } from "../core/project.js";
 import { createApp, type AppOptions } from "./app.js";
+import { RenderBoard } from "./renders.js";
 import { removeLock, writeLock } from "./lock.js";
 import { watchStore } from "./watch.js";
 import { briefRecords, storyboardRecords } from "./plans.js";
@@ -184,7 +185,9 @@ export async function startServer(rootDir: string, opts: StartOptions = {}): Pro
   const runner = new AgentRunner(store, agentOpts);
   // The lock's token, once this server holds the lock: §35.5's here key (lock.ts hereKey).
   let token: string | undefined;
+  const renders = new RenderBoard(store);
   const appOpts: AppOptions = {
+    renders,
     here: () => token,
     briefs, storyboards, webDir: opts.webDir, onShutdown: () => void close(), reveal: opts.reveal, proxyJobs, peakJobs, found, formatProbe: opts.formats?.probe,
     agent: runner, detect: agentOpts?.detect, notify: opts.notify,
@@ -221,6 +224,7 @@ export async function startServer(rootDir: string, opts: StartOptions = {}): Pro
   } catch (e) {
     // Another server owns this project, or the lock couldn't be written: don't leave a socket open.
     found.close();
+    renders.close();
     await runner.close();
     server.closeAllConnections?.();
     await new Promise<void>((ok) => server.close(() => ok()));
@@ -272,6 +276,7 @@ export async function startServer(rootDir: string, opts: StartOptions = {}): Pro
       stopStoryboard();
       // No probe starts after this, and those in flight are stopped.
       found.close();
+      renders.close();
       // A running proxy's ffmpeg must not outlive the server; its partial file is deleted too.
       // From here no new job starts either (a POST or an autoProxy cut racing the close).
       // The agent's adapter goes too (its pending asks are cancelled); the notes it had go back to to do.

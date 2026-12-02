@@ -41,6 +41,8 @@ import { inUse, setInUse } from "../core/picks.js";
 import { filmTakes, putAway } from "../core/takes.js";
 import { AGENTS, AgentPermissionsSchema, ProxyPresetSchema, PROXY_PRESETS, LEGACY_PROXY, type ProxyPreset, type ProxySlot, type Version, AlwaysRuleSchema, LaneStageSchema, SectionStatusSchema, StageSchema, BoxSchema, PinSchema, GuestSchema, FileKindSchema, MarkSchema, ProjectIdSchema, ShotSchema, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, lanesForVideo, picksForVideo, variantFilms, type InUse, type Levels, type Batch, type Note, type Picks, type Project, type VisualsFile } from "../core/schema.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
+import type { RenderRecord } from "../core/renders.js";
+import { RenderBoard } from "./renders.js";
 import { byOf, logBookFor } from "./logbook.js";
 import { withLiveBridge } from "./live.js";
 import { briefRecords, storyboardRecords, type BriefRecords, type StoryboardRecords } from "./plans.js";
@@ -176,6 +178,8 @@ const VersionBody = z.object({
     .transform(oneLineOf)
     .refine((s) => Array.from(s).length <= LABEL_MAX, `label is ${LABEL_MAX} characters at most: put the detail in note`)
     .optional(),
+  // §43.3: the render this cut ends.
+  render: z.string().max(40).optional(),
   // §21.4: the other shapes of this same cut, registered in the same call. `file` is the main one.
   formats: z.array(z.object({ file: z.string().min(1).max(MAX_PATH) })).max(MAX_FORMATS - 1).optional(),
   // §42.4: this cut is a final render: the checks run on it, and where it was delivered.
@@ -395,6 +399,8 @@ export const DEFAULT_WEB_DIR = fileURLToPath(new URL("../../web-dist/", import.m
 export const FOUND_WAIT_MS = 20_000;
 
 export interface AppOptions {
+  /** §43.2: the render board. startServer passes its own so it can stop its timer on close; defaults to one on the store. */
+  renders?: RenderBoard;
   /** §24 step 2, §31.3: every film's brief.md service. startServer passes its own so it can poll the files and stop on close. */
   briefs?: BriefRecords;
   /** The root brief.md's service (the first film's), when the caller has made one (tests). */
@@ -548,6 +554,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   const reveal = opts.reveal ?? osRevealer;
   const open = opts.open ?? osOpener;
   const jobs = opts.proxyJobs ?? new ProxyJobs(store);
+  const renders = opts.renders ?? new RenderBoard(store);
   const peaks = opts.peakJobs ?? new PeakJobs(store, { run: jobs.run, available: () => jobs.available() });
   const found = opts.found ?? new FoundScanner({ store, probe: ffprobeDuration, announce: foundAnnouncer(store) });
   const briefs = opts.briefs ?? briefRecords(store, opts.brief);
@@ -1549,9 +1556,41 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // §31.4: a project that has just gained its second film moves what was on no film to the first one.
     if (films > 1) await moveToFirstFilmOnce(store, log).catch((e: unknown) => console.error(`Rushes: couldn't move what was on no film: ${(e as Error).message}`));
     const warnings = { ...(formatWarnings.length ? { formatWarnings } : {}), ...(planNote ? { planWarning: planNote } : {}) };
+    // §43.3: the cut ends its render. The cut is already saved, so a board failure is told, never refused.
+    await renders.landed({ id: result.video.id, name: result.video.name }, result.version.id, b.render).catch((e: unknown) => console.error(`Rushes: couldn't end the render: ${(e as Error).message}`));
     const reply = { video: result.video, version: result.version, ...(restored ? { restored: true } : {}) };
     if (lockedVersion) return c.json({ ...reply, ...proxy, ...warnings, warning: `Picture is locked at ${lockedVersion}` }, 201);
     return c.json({ ...reply, ...proxy, ...warnings }, 201);
+  });
+
+  // ---- §43.2: renders in progress ----
+  const RenderStartBody = z.object({
+    film: z.string().min(1).max(200),
+    label: z
+      .string()
+      .transform(oneLineOf)
+      .refine((s) => Array.from(s).length <= LABEL_MAX, `label is ${LABEL_MAX} characters at most`),
+  });
+  const RenderReportBody = z.object({
+    progress: z.number().finite().optional(),
+    etaSec: z.number().finite().min(0).optional(),
+    state: z.enum(["running", "failed"]).optional(),
+    error: z.string().max(200).optional(),
+  });
+  app.get("/api/renders", (c) => c.json({ renders: renders.list() }));
+  app.post("/api/renders", async (c) => {
+    const b = await body(c, RenderStartBody);
+    const r = await renders.start(b);
+    const url = new URL(c.req.url);
+    const port = url.port || c.req.header("host")?.split(":")[1] || "80";
+    return c.json({ id: r.id, expected: r.expected, reportUrl: `http://127.0.0.1:${port}/api/renders/${r.id}`, header: { "x-rushes-project": await getProjectId() } }, 201);
+  });
+  app.post("/api/renders/:id", async (c) => {
+    if (c.req.header("x-rushes-project") === undefined) throw new RushesError("This report needs the x-rushes-project header", 400, "missing_project");
+    const b = await body(c, RenderReportBody);
+    const r = await renders.report(c.req.param("id"), b);
+    if (!r) throw new NotFoundError("render", c.req.param("id"));
+    return c.json({ render: r });
   });
 
   // ---- §42.3: Live preview ----
@@ -2541,6 +2580,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       store.on("corrupt", corrupt);
       store.on("proxy", proxy);
       store.on("agent", agentStatus);
+      const rendersEvent = (e: { renders: RenderRecord[] }) => void stream.writeSSE({ event: "renders", data: JSON.stringify(e) });
+      store.on("renders", rendersEvent);
       streams++;
       stream.onAbort(() => {
         streams--;
@@ -2548,6 +2589,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         store.off("corrupt", corrupt);
         store.off("proxy", proxy);
         store.off("agent", agentStatus);
+        store.off("renders", rendersEvent);
       });
       await stream.writeSSE({ event: "hello", data: JSON.stringify({ root: store.root }) });
       while (!stream.aborted) await stream.sleep(15000).then(() => stream.writeSSE({ event: "ping", data: "" }));
