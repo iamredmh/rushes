@@ -3,7 +3,7 @@
 // button and the Cut menu carries a dot until that cut is on screen. Never on first load: stepCuts (agent.ts) keeps what
 // the desk has already seen.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { cutAction, stepCuts, unseenCut, type CutMemory } from "../../agent.js";
+import { cutAction, liveArrival, stepCuts, unseenCut, type CutMemory } from "../../agent.js";
 
 /** How long a toast with Show waits for a press. */
 const OFFER_MS = 8000;
@@ -41,6 +41,46 @@ export function useNewCut({ film, versions, shown, busy, select, toast }: NewCut
     now.toast(act.text, act.offer ? OFFER_MS : undefined, act.offer ? { label: "Show", run: () => latest.current.select(id) } : null);
   }, [key]);
   return unseenCut(unseen, film, shown, versions);
+}
+
+/** §43.1: what the desk says when the film's Live page has a newer edit. */
+const LIVE_WORDS = "Live: the page's newest edit";
+
+export interface NewLive {
+  /** The film on screen (its id), or null with none. */
+  film: string | null;
+  /** When the film's Live page was last edited, or null with none. */
+  at: string | null;
+  /** The film's newest cut, which Live shows over. */
+  newest: { id: string; addedAt: string } | null;
+  shown: string | null | undefined;
+  busy: boolean;
+  select(id: string): void;
+  toast: NewCut["toast"];
+}
+
+/**
+ * §43.1: a Live edit newer than the newest cut, made while the desk is open, is told as a new cut is: Live shows on the
+ * newest cut, so the desk goes there, or offers it with Show and a dot while the picture is held. Never on first load or on
+ * a switch to another film. Gives the cut for the Cut menu's dot, or null.
+ */
+export function useNewLive({ film, at, newest, shown, busy, select, toast }: NewLive): string | null {
+  const seen = useRef<{ film: string | null; at: string | null } | null>(null);
+  const [unseen, setUnseen] = useState<{ film: string | null; id: string } | null>(null);
+  const latest = useRef({ newest, shown, busy, select, toast });
+  latest.current = { newest, shown, busy, select, toast };
+  useEffect(() => {
+    const prev = seen.current;
+    seen.current = { film, at };
+    const now = latest.current;
+    if (!prev || prev.film !== film || !now.newest || !liveArrival(prev.at, at, now.newest.addedAt)) return;
+    const id = now.newest.id;
+    const act = cutAction(id, now.shown, now.busy, LIVE_WORDS)!;
+    if (act.show) now.select(id);
+    if (act.dot) setUnseen({ film, id });
+    now.toast(act.text, act.offer ? OFFER_MS : undefined, act.offer ? { label: "Show", run: () => latest.current.select(id) } : null);
+  }, [film, at]);
+  return unseen && unseen.film === film && unseen.id !== shown && unseen.id === newest?.id ? unseen.id : null;
 }
 
 /**

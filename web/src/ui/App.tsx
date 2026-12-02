@@ -43,7 +43,8 @@ import { StatusBar } from "./desk/StatusBar.js";
 import { TopBar } from "./desk/TopBar.js";
 import { AgentChip } from "./agent/AgentChip.js";
 import { RenderChip } from "./agent/RenderChip.js";
-import { useNewCut, usePlaying } from "./agent/useNewCut.js";
+import { useNewCut, useNewLive, usePlaying } from "./agent/useNewCut.js";
+import { rendersForFilm } from "../renders.js";
 import { actOnSend, askNotificationsOnce, planLead, useFirstSend, WhyLine } from "./agent/FirstSend.js";
 import { useAskNotify } from "../notify.js";
 import { Workspaces } from "./desk/Workspaces.js";
@@ -387,6 +388,8 @@ export function App() {
   const pickCut = (id: string) => (marksPending ? toast("Add or clear your note first") : (setVersionId(id === target?.id ? null : id), setHeld(false)));
   // §28: a new cut from the agent switches, or waits behind a Show and a dot while the picture is held.
   const unseenCut = useNewCut({ film: video?.id ?? null, versions: video?.versions.map((v) => v.id) ?? [], shown: version?.id, busy: playing || pending || marksPending || locked, select: pickCut, toast });
+  // §43.1: a newer edit of the film's Live page is told as a new cut is: Live shows on the newest cut.
+  const unseenLive = useNewLive({ film: video?.id ?? null, at: video?.live?.at ?? null, newest: newest ?? null, shown: version?.id, busy: playing || pending || marksPending || locked, select: pickCut, toast });
 
   /** Switches to another film, remembering this one's place and restoring the other's. Refused while marks are pending. */
   const switchFilm = (newId: string) => {
@@ -939,7 +942,7 @@ export function App() {
             <CutMenu
               video={video}
               shown={version}
-              newer={readyVersionId ?? unseenCut}
+              newer={readyVersionId ?? unseenCut ?? unseenLive}
               onPick={pickCut}
               onToggleLock={() => void toggleLock()}
               notes={pictureNotes}
@@ -1174,6 +1177,7 @@ export function App() {
               ) : null}
               state={fstate}
               assets={assets}
+              rendering={rendersForFilm(renders, video)}
             />
           ) : stage === "brief" ? (
             withPanel(<Brief key={video?.id ?? ""} brief={fstate.brief} projectBrief={fstate.projectBrief ?? null} projectName={state.project.name} filmName={video?.name ?? null} briefPath={paths.brief} video={video?.id ?? null} toast={toast} onChanged={() => void refresh()} settle={planSettle} />, planPanel)

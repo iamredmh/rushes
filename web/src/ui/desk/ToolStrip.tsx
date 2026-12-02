@@ -17,8 +17,6 @@ export interface ToolStripProps {
   tools?: Tool[];
   /** §36.7: the Proxies on/off, below the tools. Left out where proxies don't apply (no ffmpeg, a sound's tab). */
   proxies?: { on: boolean; tip: string; onToggle(): void };
-  /** §42.3: Live preview on or off, under Proxies. Only for a film with a live page. */
-  live?: { on: boolean; tip: string; onToggle(): void };
 }
 
 const TOOLS: { tool: Tool; icon: string; tip: string; marks: boolean }[] = [
@@ -30,7 +28,7 @@ const TOOLS: { tool: Tool; icon: string; tip: string; marks: boolean }[] = [
 ];
 
 /** §27, 5.4: the monitor's tools, down its left edge. Each runs the player's own handler for its key. */
-export function ToolStrip({ active, readOnly, grabbing, onSelect, onNote, onRange, onBox, onGrab, tools, proxies, live }: ToolStripProps) {
+export function ToolStrip({ active, readOnly, grabbing, onSelect, onNote, onRange, onBox, onGrab, tools, proxies }: ToolStripProps) {
   const run: Record<Tool, () => void> = { select: onSelect, note: onNote, range: onRange, box: onBox, grab: onGrab };
   return (
     <div class="tools" role="toolbar" aria-label="Tools" aria-orientation="vertical">
@@ -69,25 +67,6 @@ export function ToolStrip({ active, readOnly, grabbing, onSelect, onNote, onRang
             }}
           >
             <Icon name="zap" />
-          </button>
-        </>
-      )}
-      {live && (
-        <>
-          {!proxies && <span class="toolgap" aria-hidden="true" />}
-          {/* §42.3: the film's HTML page instead of its render. Same two looks as Proxies. */}
-          <button
-            type="button"
-            class={`tool proxytoggle livetoggle${live.on ? " on" : ""}`}
-            data-tip={live.tip}
-            aria-label="Live preview"
-            aria-pressed={live.on}
-            onClick={(e) => {
-              if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
-              live.onToggle();
-            }}
-          >
-            <Icon name="live" />
           </button>
         </>
       )}

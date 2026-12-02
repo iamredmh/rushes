@@ -512,14 +512,38 @@ export interface CutAction { text: string; show: boolean; offer: boolean; dot: b
 
 /**
  * `busy`: something holds the picture where it is (playing, a note or mark being made, a locked picture). `shown` is the
- * cut on screen: one already on screen needs no Show and no dot.
+ * cut on screen: one already on screen needs no Show and no dot. `text` replaces the toast's "<v> is in" (§43.1: Live).
  */
-export function cutAction(arrived: string | null, shown: string | null | undefined, busy: boolean): CutAction | null {
+export function cutAction(arrived: string | null, shown: string | null | undefined, busy: boolean, text?: string): CutAction | null {
   if (arrived === null) return null;
-  const text = `${revealText(arrived)} is in`;
-  if (!busy) return { text, show: shown !== arrived, offer: false, dot: false };
-  if (shown === arrived) return { text, show: false, offer: false, dot: false };
-  return { text, show: false, offer: true, dot: true };
+  const said = text ?? `${revealText(arrived)} is in`;
+  if (!busy) return { text: said, show: shown !== arrived, offer: false, dot: false };
+  if (shown === arrived) return { text: said, show: false, offer: false, dot: false };
+  return { text: said, show: false, offer: true, dot: true };
+}
+
+// ---- Live without a button (§43.1): the film's page shows by itself while its edit is newer than the newest cut ----
+
+/** A Live edit has arrived: the page's edit time changed, and it is newer than the newest cut (null: the film has none). */
+export function liveArrival(prevAt: string | null, at: string | null, newestAddedAt: string | null): boolean {
+  return at !== null && at !== prevAt && (newestAddedAt === null || at > newestAddedAt);
+}
+
+/** Why the Live page can't be shown: it threw, it can't be moved to a time, or files it needs failed to load. */
+export type LiveFallback = { kind: "error" } | { kind: "unseekable" } | { kind: "missing"; count: number };
+
+/** The one line over the last render when Live falls back to it. */
+export function liveFallbackText(why: LiveFallback): string {
+  const what =
+    why.kind === "missing" ? `Live couldn't load ${why.count} ${why.count === 1 ? "file" : "files"}`
+    : why.kind === "unseekable" ? "Live can't follow the playhead on this page"
+    : "Live hit an error";
+  return `${what}, showing the last render`;
+}
+
+/** Grab on the Live page: a grab is of a render, so it says which one is coming (`rendering`, e.g. "v13"), if any. */
+export function grabRefusal(rendering: string | null): string {
+  return rendering ? `Grab works on renders: ${revealText(rendering)} is rendering` : "Grab works on renders once the next cut lands";
 }
 
 /** The cut the Cut menu's dot is for: the unseen one, until it is on screen, or the film changes, or it goes. */

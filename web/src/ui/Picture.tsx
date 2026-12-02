@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { typing } from "../lib.js";
-import { liveTip } from "../liveTip.js";
+import { grabRefusal, liveFallbackText, type LiveFallback } from "../agent.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame } from "../api.js";
 import { noteTarget, rulerMarks, type Selection, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
@@ -19,6 +19,7 @@ import { tabLabel, timelineNotes } from "../tabNotes.js";
 import { OtherFormats } from "./OtherFormats.js";
 import { ProxyBar } from "./ProxyBar.js";
 import { DEFAULT_PROXY_PRESETS, PRESETS, readyRungs, type ProxyPreset } from "../../../src/core/proxyPresets.js";
+import type { RenderRecord } from "../../../src/core/renders.js";
 import { PictureTrack } from "./desk/PictureTrack.js";
 import { Ruler, type RulerMarker } from "./desk/Ruler.js";
 import { LoudnessReadout, SoundTracks } from "./desk/SoundTracks.js";
@@ -131,6 +132,8 @@ export interface PictureProps {
   /** §27, 5.6: the project and its files, for the sound rows under the Picture track. */
   state: State;
   assets: Asset[];
+  /** §43.1: the film's newest running render (rendersForFilm), named in the Live corner label and when Grab is refused. */
+  rendering?: RenderRecord | null;
 }
 
 /** §27, 5.7: with nothing selected, the note is on this frame or on the whole mix. */
@@ -145,21 +148,18 @@ export function Picture({
   video, version, fps, notes, toast, onChanged, onPendingChange, onMarksPendingChange, clock, mixView, grab, onGrabChange, playerRef,
   ffmpeg = false, proxyJobs = NO_JOBS, noteProxyJob, proxiesOn = false, onProxiesChange, proxyPresets = DEFAULT_PROXY_PRESETS,
   formats = [], format = null, formatMissing = false, onPrimarySize, onBoxPendingChange, onFormatChange, readOnly = false, formatSwitch,
-  state, assets,
+  state, assets, rendering = null,
 }: PictureProps) {
   const ref = useRef<HTMLVideoElement>(null);
-  // §42.3: the film's Live preview, on the newest cut only. On by itself when the page is newer than that cut (its render
-  // is on the way); off again once a newer cut lands. The toggle in the tool strip switches it either way.
+  // §42.3, §43.1: the film's Live preview, on the newest cut only, with no button: it shows while the page's edit is newer
+  // than that cut (its render is on the way) and goes once a newer cut lands. A page that can't be shown falls back to the
+  // last render with one line, until the page or the newest cut changes.
   const liveDraft = video.live ?? null;
   const newest = video.versions[video.versions.length - 1] ?? null;
   const liveAhead = !!liveDraft && (!newest || liveDraft.at > newest.addedAt);
   const liveOffered = !!liveDraft && !!newest && version.id === newest.id;
-  const [liveOn, setLiveOn] = useState(false);
-  const [liveProblem, setLiveProblem] = useState<string | null>(null);
-  useEffect(() => {
-    setLiveOn(liveAhead && liveOffered);
-    setLiveProblem(null);
-  }, [video.id, liveDraft?.at, newest?.id, version.id]);
+  const [fallback, setFallback] = useState<LiveFallback | null>(null);
+  useEffect(() => setFallback(null), [liveDraft?.at, newest?.id]);
   // The film's playhead, read once as the tab mounts (after the tab it replaces has left its time), for applyMetadata.
   const startAt = useRef(0);
   useLayoutEffect(() => {
@@ -571,7 +571,7 @@ export function Picture({
 
   const grabFrame = async () => {
     // §42.3: a grab is of the render; the Live page is still to be rendered.
-    if (showLive) return toast("Turn Live off to grab a frame of the render");
+    if (showLive) return toast(grabRefusal(rendering?.expected ?? null));
     const v = ref.current;
     const at = now();
     const forVideo = video.id;
@@ -814,7 +814,10 @@ export function Picture({
   // Before / After: the selected note's two cuts, when it was fixed in another one.
   const pair = selected ? fixPair(selected, video.versions) : null;
   const comparing = compare && selected && compare.id === selected.id && pair ? { side: compare.side, ...pair[compare.side] } : null;
-  const showLive = liveOn && liveOffered && !comparing;
+  const liveHere = liveAhead && liveOffered && !comparing;
+  const showLive = liveHere && fallback === null;
+  // §43.1: the corner label says Live is on screen, and how far its render has got.
+  const liveLabel = !showLive ? "" : rendering ? ` · Live preview · ${rendering.expected} rendering${rendering.progress === null ? "" : ` ${Math.round(rendering.progress * 100)}%`}` : " · Live preview";
   /** Shows one side, paused at the note's time on that cut (the note's own place for a whole-cut note: the playhead). */
   const showSide = (n: Note, side: FixSide) => {
     const p = fixPair(n, video.versions);
@@ -939,7 +942,6 @@ export function Picture({
             onBox={() => setBoxMode((m) => !m)}
             onGrab={() => void grabFrame()}
             proxies={ffmpeg && onProxiesChange ? { on: proxiesOn, tip: proxiesTip(proxiesOn, onPrimary ? quality : null), onToggle: () => onProxiesChange(!proxiesOn) } : undefined}
-            live={liveOffered ? { on: liveOn, tip: liveTip(liveOn, liveAhead, newest?.id ?? "", liveProblem), onToggle: () => { const next = !liveOn; setLiveOn(next); toast(`Live preview ${next ? "on" : "off"}`); } } : undefined}
           />
           {/* The picture, centred on black, as large as the monitor allows in the cut's own shape. Its width is worked out
               from the box's size (container units): Safari doesn't narrow a width from a height through aspect-ratio. */}
@@ -982,9 +984,9 @@ export function Picture({
                   onEnded={() => setPlaying(false)}
                 />
                 {showLive && liveDraft && (
-                  <LiveFrame video={video.id} at={liveDraft.at} player={ref} pic={pic} width={version.width ?? 1920} height={version.height ?? 1080} onProblem={setLiveProblem} />
+                  <LiveFrame video={video.id} at={liveDraft.at} player={ref} pic={pic} width={version.width ?? 1920} height={version.height ?? 1080} onFallback={setFallback} />
                 )}
-                {showLive && liveProblem && <div class="msg">{liveProblem}</div>}
+                {liveHere && fallback && <div class="msg liveback">{liveFallbackText(fallback)}</div>}
                 {comparing && pair && (["before", "after"] as const).map((side) => {
                   // The cut on screen is shown by the player itself; the other cut(s) by a still frame over it.
                   const at = pair[side];
@@ -1008,7 +1010,7 @@ export function Picture({
                     {live && <div class="bx" style={style(live)} />}
                   </div>
                 </div>
-                <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}{showLive && " · Live preview"}</div>
+                <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}{liveLabel}</div>
                 {comparing && selected && pair && (
                   // Before / After, over the picture: which cut is on screen, and the switch. Its clicks stay its own.
                   <div class="cmpbar" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>

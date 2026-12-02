@@ -2,7 +2,7 @@
 // the live strip and what the desk does after Send. Every string is the plan's own.
 import { describe, expect, it } from "vitest";
 import {
-  ASK_ARM_MS, ASK_WORDS, BYPASS_WARNING, askArmKey, askChoices, askHeading, askLead, revealParts, revealText, MENU_WORDS, PERMISSION_CHOICES, setDeskPlatform, signInWord, SHEET_WORDS, afterSend, focusAfterRemove, followSend, planLead, mayQuestion, notSignedInWhy, sendToLabel, sheetDefault, sheetPrimary, sheetRows, whoNext, agentName, canStop, conversationSize, chipShows, chipText, chipTone, footLine, liveLines, stripMode, stripLine, runLabel, menuAgents, menuRowCount, noteAgentBadge, rowText, ruleRows, whoLine, badgeText, fixGo, noteLite, noteThread, threadParts, newCutFor, stepCuts, cutAction, unseenCut,
+  ASK_ARM_MS, ASK_WORDS, BYPASS_WARNING, askArmKey, askChoices, askHeading, askLead, revealParts, revealText, MENU_WORDS, PERMISSION_CHOICES, setDeskPlatform, signInWord, SHEET_WORDS, afterSend, focusAfterRemove, followSend, planLead, mayQuestion, notSignedInWhy, sendToLabel, sheetDefault, sheetPrimary, sheetRows, whoNext, agentName, canStop, conversationSize, chipShows, chipText, chipTone, footLine, liveLines, stripMode, stripLine, runLabel, menuAgents, menuRowCount, noteAgentBadge, rowText, ruleRows, whoLine, badgeText, fixGo, noteLite, noteThread, threadParts, newCutFor, stepCuts, cutAction, unseenCut, liveArrival, liveFallbackText, grabRefusal,
   type NoteLite,
 } from "../../web/src/agent.js";
 import type { AgentInfo, AgentStatus, Note, PendingAsk } from "../../web/src/types.js";
@@ -786,5 +786,29 @@ describe("§42.1 conversationSize", () => {
     expect(conversationSize(status({ conversation: { startedAt: "2026-12-01T09:00:00Z", sends: 9, fill: 0.384 } }))).toBe("38% full");
     expect(conversationSize(status({ conversation: { startedAt: "2026-12-01T09:00:00Z", sends: 1, fill: null } }))).toBe("1 send");
     expect(conversationSize(status({ conversation: { startedAt: "2026-12-01T09:00:00Z", sends: 0, fill: null } }))).toBe("");
+  });
+});
+
+// §43.1: Live without a button. It comes on when the page's edit is newer than the newest cut, and falls back with a line.
+describe("Live without a button", () => {
+  it("liveArrival: a new at newer than the newest cut arrives; the same at, or an older one, doesn't", () => {
+    expect(liveArrival("2026-12-02T10:00:00Z", "2026-12-02T10:05:00Z", "2026-12-02T09:00:00Z")).toBe(true);
+    expect(liveArrival("2026-12-02T10:05:00Z", "2026-12-02T10:05:00Z", "2026-12-02T09:00:00Z")).toBe(false);
+    expect(liveArrival(null, "2026-12-02T10:05:00Z", "2026-12-02T11:00:00Z")).toBe(false);
+    expect(liveArrival(null, "2026-12-02T10:05:00Z", null)).toBe(true);
+    expect(liveArrival("2026-12-02T10:05:00Z", null, null)).toBe(false);
+  });
+  it("fallback and grab words", () => {
+    expect(liveFallbackText({ kind: "missing", count: 3 })).toBe("Live couldn't load 3 files, showing the last render");
+    expect(liveFallbackText({ kind: "missing", count: 1 })).toBe("Live couldn't load 1 file, showing the last render");
+    expect(liveFallbackText({ kind: "error" })).toBe("Live hit an error, showing the last render");
+    expect(liveFallbackText({ kind: "unseekable" })).toBe("Live can't follow the playhead on this page, showing the last render");
+    expect(grabRefusal("v13")).toBe("Grab works on renders: v13 is rendering");
+    expect(grabRefusal(null)).toBe("Grab works on renders once the next cut lands");
+  });
+  it("cutAction takes the toast's words, and keeps its own by default", () => {
+    expect(cutAction("v2", "v1", false, "Live: the page's newest edit")).toEqual({ text: "Live: the page's newest edit", show: true, offer: false, dot: false });
+    expect(cutAction("v2", "v1", true, "Live: the page's newest edit")).toEqual({ text: "Live: the page's newest edit", show: false, offer: true, dot: true });
+    expect(cutAction("v2", "v1", false)).toEqual({ text: "v2 is in", show: true, offer: false, dot: false });
   });
 });

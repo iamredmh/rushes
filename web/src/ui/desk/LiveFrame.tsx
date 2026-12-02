@@ -2,6 +2,7 @@
 // moved to the player's time on every frame. The <video> underneath stays the clock (play, scrub, frame steps, notes and
 // the sound all follow it as before); this only replaces what you see.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { LiveFallback } from "../../agent.js";
 
 export interface LiveFrameProps {
   video: string;
@@ -13,10 +14,12 @@ export interface LiveFrameProps {
   /** The page's own size, the cut's: it is laid out at this size and scaled to fit. */
   width: number;
   height: number;
-  onProblem(message: string | null): void;
+  /** §43.1: the page can't be shown (it threw, can't be moved to a time, or files it needs failed to load): the desk
+   * falls back to the last render. */
+  onFallback(why: LiveFallback): void;
 }
 
-export function LiveFrame({ video, at, player, pic, width, height, onProblem }: LiveFrameProps) {
+export function LiveFrame({ video, at, player, pic, width, height, onFallback }: LiveFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -25,11 +28,12 @@ export function LiveFrame({ video, at, player, pic, width, height, onProblem }: 
     setReady(false);
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frame.current?.contentWindow) return;
-      const d = e.data as { rushes?: string; seekable?: boolean; message?: string } | null;
+      const d = e.data as { rushes?: string; seekable?: boolean; count?: number } | null;
       if (d?.rushes === "live-ready") {
-        setReady(true);
-        onProblem(d.seekable ? null : "This page can't be moved to a time. Ask your agent to add window.rushesSeek.");
-      } else if (d?.rushes === "live-error") onProblem(`The page hit an error: ${String(d.message ?? "")}`.slice(0, 200));
+        if (d.seekable) setReady(true);
+        else onFallback({ kind: "unseekable" });
+      } else if (d?.rushes === "live-error") onFallback({ kind: "error" });
+      else if (d?.rushes === "live-missing" && typeof d.count === "number" && d.count > 0) onFallback({ kind: "missing", count: d.count });
     };
     addEventListener("message", onMessage);
     return () => removeEventListener("message", onMessage);
