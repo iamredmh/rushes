@@ -33,6 +33,10 @@ const BRIDGE = `<script data-rushes-live>(function () {
   function quiet(e) { var t = e.target; if (t && (t.tagName === "AUDIO" || t.tagName === "VIDEO")) mute(t); }
   addEventListener("play", quiet, true);
   addEventListener("loadstart", quiet, true);
+  try {
+    var play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { mute(this); return play.apply(this, arguments); };
+  } catch (e) {}
   function silence(name) {
     try {
       var Base = window[name];
