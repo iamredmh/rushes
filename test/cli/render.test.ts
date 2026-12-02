@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tmpProject } from "../helpers/tmp.js";
 import { main, type Io } from "../../src/cli/main.js";
@@ -50,6 +51,21 @@ async function desk() {
 
 /** Prefixed to a command's script: it writes the cut to --out (relative to the project, its cwd). */
 const W = "require('fs').writeFileSync('out.mp4', 'not really a video'); ";
+
+/** A report address on this computer that keeps every body it gets. */
+const hook = async (o: { silent?: boolean } = {}) => {
+  const bodies: Record<string, unknown>[] = [];
+  const times: number[] = [];
+  const server = createServer((req, res) => {
+    let t = "";
+    req.on("data", (c) => (t += c));
+    req.on("end", () => { bodies.push(JSON.parse(t)); times.push(Date.now()); if (!o.silent) res.end("{}"); });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/x`;
+  const client = async () => ({ post: async (path: string) => (path === "/api/renders" ? { id: "r1", expected: "v1", reportUrl: url, header: {} } : { video: { name: "Hero" }, version: { id: "v1" } }) }) as never;
+  return { bodies, times, client, close: () => new Promise<void>((r) => { server.closeAllConnections(); server.close(() => r()); }) };
+};
 
 const wait = async (f: () => Promise<boolean>) => {
   for (let i = 0; i < 100 && !(await f()); i++) await new Promise((r) => setTimeout(r, 50));
@@ -328,17 +344,55 @@ describe("rushes render: signals", () => {
     expect(signals.listenerCount("SIGINT")).toBe(0);
   });
 
-  it("a second signal exits at once", async () => {
+  it("a second signal sends the failed report first, then exits", async () => {
     const d = await desk();
+    const h = await hook();
     const signals = new EventEmitter() as unknown as Pick<NodeJS.Process, "on" | "off"> & EventEmitter;
-    const exits: number[] = [];
-    const exit = ((c: number) => { exits.push(c); }) as unknown as RenderDeps["exit"];
-    const p = runRender([...d.base, "--", process.execPath, "-e", "console.log(process.pid); setTimeout(() => {}, 60000)"], d.io, { signals, exit });
+    const exits: { code: number; bodies: unknown[] }[] = [];
+    const exit = ((c: number) => { exits.push({ code: c, bodies: [...h.bodies] }); }) as unknown as RenderDeps["exit"];
+    const p = runRender([...d.base, "--", process.execPath, "-e", "console.log(process.pid); setTimeout(() => {}, 60000)"], d.io, { signals, exit, client: h.client });
     await wait(async () => d.out.some((l) => /^\d+$/.test(l)));
     signals.emit("SIGINT");
     signals.emit("SIGINT");
-    expect(exits).toEqual([130]);
+    await wait(async () => exits.length > 0);
+    expect(exits.map((e) => e.code)).toEqual([130]);
+    expect(exits[0]!.bodies).toContainEqual({ state: "failed", error: "The render was stopped" });
     await p;
+    await h.close();
+  });
+
+  it("the second signal's report waits 1 s at most", async () => {
+    const d = await desk();
+    const h = await hook({ silent: true }); // a desk that never answers
+    const signals = new EventEmitter() as unknown as Pick<NodeJS.Process, "on" | "off"> & EventEmitter;
+    const exits: number[] = [];
+    const exit = ((c: number) => { exits.push(c); }) as unknown as RenderDeps["exit"];
+    const p = runRender([...d.base, "--", process.execPath, "-e", "console.log(process.pid); process.on('SIGTERM', () => {}); setTimeout(() => {}, 60000)"], d.io, { signals, exit, client: h.client });
+    await wait(async () => d.out.some((l) => /^\d+$/.test(l)));
+    await new Promise((r) => setTimeout(r, 300)); // the child has installed its handler
+    signals.emit("SIGTERM");
+    const at = Date.now();
+    signals.emit("SIGTERM");
+    await wait(async () => exits.length > 0);
+    expect(exits).toEqual([143]);
+    expect(Date.now() - at).toBeLessThan(1500);
+    await h.close();
+    await p;
+  }, 20000);
+
+  it("SIGHUP (the terminal closed) stops the command like SIGTERM, ends the record as stopped, and exits 129", async () => {
+    const d = await desk();
+    const signals = new EventEmitter() as unknown as Pick<NodeJS.Process, "on" | "off"> & EventEmitter;
+    const p = runRender([...d.base, "--", process.execPath, "-e", "console.log(process.pid); setTimeout(() => {}, 60000)"], d.io, { signals });
+    await wait(async () => pidOf(d.out) !== null);
+    const pid = pidOf(d.out)!;
+    expect(signals.listenerCount("SIGHUP")).toBe(1);
+    signals.emit("SIGHUP");
+    expect(await p).toBe(129);
+    expect(alive(pid)).toBe(false);
+    await wait(async () => (await d.get("/api/renders")).renders[0]?.state === "failed");
+    expect((await d.get("/api/renders")).renders[0]).toMatchObject({ state: "failed", error: "The render was stopped" });
+    expect(signals.listenerCount("SIGHUP")).toBe(0);
   });
 });
 
@@ -371,6 +425,7 @@ describe("rushes render: stubborn commands and early signals", () => {
     await new Promise((r) => setTimeout(r, 300));
     signals.emit("SIGTERM");
     signals.emit("SIGINT");
+    await wait(async () => exits.length > 0);
     expect(exits).toEqual([130]);
     await wait(async () => !alive(pid));
     expect(alive(pid)).toBe(false);
@@ -429,21 +484,6 @@ describe("rushes render: page mode", () => {
     await wait(async () => (await d.get("/api/renders")).renders[0]?.state === "done");
     expect((await d.get("/api/renders")).renders[0]).toMatchObject({ state: "done", version: "v1", progress: 0.5 });
   });
-
-  /** A report address on this computer that keeps every body it gets. */
-  const hook = async () => {
-    const bodies: Record<string, unknown>[] = [];
-    const times: number[] = [];
-    const server = createServer((req, res) => {
-      let t = "";
-      req.on("data", (c) => (t += c));
-      req.on("end", () => { bodies.push(JSON.parse(t)); times.push(Date.now()); res.end("{}"); });
-    });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/x`;
-    const client = async () => ({ post: async (path: string) => (path === "/api/renders" ? { id: "r1", expected: "v1", reportUrl: url, header: {} } : { video: { name: "Hero" }, version: { id: "v1" } }) }) as never;
-    return { bodies, times, client, close: () => new Promise<void>((r) => server.close(() => r())) };
-  };
 
   it("while Rushes' own ffmpeg stitches, a heartbeat goes out though progress holds at 0.95, and stops with the render", async () => {
     const d = await desk();
@@ -518,6 +558,39 @@ describe("rushes render: page mode", () => {
     expect(code).toBe(1);
     expect(d.err).toEqual(["Couldn't download ffmpeg: offline"]);
     expect((await d.get("/api/renders")).renders).toEqual([]);
+  });
+
+  it("a second signal removes the frames' folder at once, sends the failed report, then exits", async () => {
+    const d = await desk();
+    const h = await hook();
+    const signals = new EventEmitter() as unknown as Pick<NodeJS.Process, "on" | "off"> & EventEmitter;
+    const exits: { code: number; bodies: unknown[] }[] = [];
+    const exit = ((c: number) => { exits.push({ code: c, bodies: [...h.bodies] }); }) as unknown as RenderDeps["exit"];
+    const frames = await mkdtemp(join(tmpdir(), "rushes-render-"));
+    await writeFile(join(frames, "00000.png"), "x");
+    let release!: () => void;
+    let started!: () => void;
+    const up = new Promise<void>((r) => (started = r));
+    const p = runRender(["--film", "Hero", "--label", "x", "--page", "scene.html", "--duration", "2"], d.io, {
+      ...fakes(d, [], (_o, deps) => new Promise((_res, rej) => {
+        deps.onScratch?.([frames]);
+        release = () => rej(new Error("The render was stopped")); // a browser that won't close: the first signal isn't enough
+        started();
+      })),
+      signals, exit, client: h.client,
+    });
+    await up;
+    signals.emit("SIGINT");
+    expect(existsSync(frames)).toBe(true);
+    signals.emit("SIGINT");
+    expect(existsSync(frames)).toBe(false); // synchronously, before anything else
+    await wait(async () => exits.length > 0);
+    expect(exits.map((e) => e.code)).toEqual([130]);
+    expect(exits[0]!.bodies).toContainEqual({ state: "failed", error: "The render was stopped" });
+    release();
+    expect(await p).toBe(130);
+    expect(signals.listenerCount("SIGINT")).toBe(0);
+    await h.close();
   });
 
   it("SIGINT aborts the page render and exits 130 with the record stopped", async () => {

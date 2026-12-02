@@ -91,7 +91,12 @@ describe.skipIf(real)("real browser and ffmpeg", () => {
 
   it("renders a page that draws any moment to an H.264 file, progress rising to 0.95", async () => {
     const seen: number[] = [];
-    const r = await renderPage(opts(), deps({ onProgress: (p) => seen.push(p) }));
+    const scratch: string[][] = [];
+    const r = await renderPage(opts(), deps({ onProgress: (p) => seen.push(p), onScratch: (paths) => scratch.push(paths) }));
+    // What a second Ctrl-C must remove at once: the frames' folder, then the stitch's own file too; nothing once it's over.
+    expect(scratch[0]).toEqual([expect.stringContaining(join(tmpdir(), "rushes-render-"))]);
+    expect(scratch[1]).toEqual([scratch[0]![0], expect.stringMatching(/out\.tmp-\d+-\d+\.mp4$/)]);
+    expect(scratch.at(-1)).toEqual([]);
     expect(r.frames).toBe(5);
     expect(r.out).toBe(join(dir, "sub folder", "out.mp4"));
     const p = spawnSync(ffprobe, ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,nb_read_frames,color_space,color_primaries,color_transfer", "-of", "json", r.out], { encoding: "utf8" });

@@ -24,6 +24,8 @@ export interface PageRenderDeps {
   onProgress(p: number): void;
   log(line: string): void;
   signal?: AbortSignal;
+  /** The temporary files and folders this render has on disk now (the frames, then the stitch's own file); [] once gone. */
+  onScratch?(paths: string[]): void;
 }
 
 /** A URL as given; a path is taken from `cwd` and becomes a file URL (spaces and all). */
@@ -109,6 +111,8 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
   mkdirSync(dirname(out), { recursive: true });
   const temp = stitchTemp(out);
   const frameDir = mkdtempSync(join(tmpdir(), "rushes-render-"));
+  const scratch = (paths: string[]) => { try { deps.onScratch?.(paths); } catch {} };
+  scratch([frameDir]);
 
   let browser: Browser | undefined;
   let ticker: NodeJS.Timeout | undefined;
@@ -170,6 +174,7 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
     progress(0.95);
     let last = "";
     stitching = true;
+    scratch([frameDir, temp]);
     const code = await new Promise<number | null>((res, rej) => {
       ffmpegChild = spawn(deps.ffmpeg, stitchArgs({ fps: o.fps, frameDir, scale: o.scale, width: o.width, height: o.height, out: temp }), { stdio: ["ignore", "ignore", "pipe"] });
       ffmpegChild.stderr!.on("data", (d: Buffer) => { last = String(d).trim().split(/\r?\n/).filter(Boolean).at(-1) ?? last; });
@@ -191,5 +196,6 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
     deps.signal?.removeEventListener("abort", stop);
     await browser?.close().catch(() => {});
     rmSync(frameDir, { recursive: true, force: true });
+    scratch([]);
   }
 }

@@ -2,7 +2,7 @@
 // progress on the desk and adds the finished cut as a new version.
 import { parseArgs } from "node:util";
 import type { BrowserInfo } from "../tools/browser.js";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { join, resolve } from "node:path";
 import type { ChildProcess } from "node:child_process";
@@ -36,6 +36,8 @@ export interface RenderArgs {
 const USAGE = "rushes render --film NAME --label TEXT (--page FILE --duration S | -- COMMAND ...)";
 const STOPPED = "The render was stopped";
 const REPORT_MS = 2000;
+/** How long a second signal waits for the failed report before it ends the process. */
+const LAST_WORD_MS = 1000;
 const ERROR_MAX = 200; // UTF-16 code units, as the desk counts
 const GRACE_MS = 5000;
 /** How often a page render tells the desk it's alive while Rushes' own ffmpeg stitches and progress holds at 0.95. */
@@ -201,8 +203,12 @@ export async function runRender(argv: string[], io: Io, deps: Partial<RenderDeps
   };
 
   // Signals: while preparing there is no record, so a signal ends us at once. After that the first stops the work
-  // (and SIGKILLs the command's tree after a grace period), a second kills it outright and ends us.
+  // (and SIGKILLs the command's tree after a grace period), a second kills it outright, removes the page render's frames
+  // at once, sends the failed report (1 s at most) and ends us. SIGHUP (the terminal closed) is taken as SIGTERM.
   const abort = new AbortController();
+  let scratch: string[] = [];
+  let lastWord: (() => Promise<void>) | null = null;
+  let leaving = false;
   let stopSignal: NodeJS.Signals | null = null;
   let preparing = a.page !== undefined;
   let child: ChildProcess | undefined;
@@ -219,42 +225,68 @@ export async function runRender(argv: string[], io: Io, deps: Partial<RenderDeps
       return void d.exit(signalCode(s));
     }
     if (stopSignal) {
+      if (leaving) return;
+      leaving = true;
       clearGrace();
       if (child) killTree(child, "SIGKILL");
-      return void d.exit(signalCode(s));
+      for (const p of scratch) {
+        try { rmSync(p, { recursive: true, force: true }); } catch { /* gone, or busy: tmpdir is swept by the system */ }
+      }
+      const code = signalCode(s);
+      let cap: NodeJS.Timeout | undefined;
+      const capped = new Promise<void>((r) => (cap = setTimeout(r, LAST_WORD_MS)));
+      void Promise.race([(lastWord?.() ?? Promise.resolve()).catch(() => undefined), capped]).then(() => {
+        clearTimeout(cap);
+        d.exit(code);
+      });
+      return;
     }
     stopSignal = s;
     abort.abort();
     if (child) {
       const c = child;
-      killTree(c, s);
+      killTree(c, s === "SIGHUP" ? "SIGTERM" : s);
       grace = setTimeout(() => killTree(c, "SIGKILL"), GRACE_MS);
       c.once("close", clearGrace);
     }
   };
   const onInt = (): void => onSignal("SIGINT");
   const onTerm = (): void => onSignal("SIGTERM");
+  const onHup = (): void => onSignal("SIGHUP");
   d.signals.on("SIGINT", onInt);
   d.signals.on("SIGTERM", onTerm);
+  d.signals.on("SIGHUP", onHup);
+  const hooks: RunHooks = {
+    stopped: () => stopSignal,
+    setChild: (c) => (child = c),
+    signalCode,
+    donePreparing: () => (preparing = false),
+    setScratch: (paths) => (scratch = paths),
+    setLastWord: (f) => (lastWord = f),
+  };
   try {
-    return await run(a, io, d, abort, () => stopSignal, (c) => (child = c), signalCode, () => (preparing = false));
+    return await run(a, io, d, abort, hooks);
   } finally {
     clearGrace();
     d.signals.off("SIGINT", onInt);
     d.signals.off("SIGTERM", onTerm);
+    d.signals.off("SIGHUP", onHup);
   }
 }
 
-async function run(
-  a: RenderArgs,
-  io: Io,
-  d: RenderDeps,
-  abort: AbortController,
-  stopped: () => NodeJS.Signals | null,
-  setChild: (c: ChildProcess) => void,
-  signalCode: (s: NodeJS.Signals) => number,
-  donePreparing: () => void,
-): Promise<number> {
+interface RunHooks {
+  stopped(): NodeJS.Signals | null;
+  setChild(c: ChildProcess): void;
+  signalCode(s: NodeJS.Signals): number;
+  donePreparing(): void;
+  /** What a page render has on disk now, for a second signal to remove at once. */
+  setScratch(paths: string[]): void;
+  /** The failed report a second signal sends before it ends the process. */
+  setLastWord(f: () => Promise<void>): void;
+}
+
+async function run(a: RenderArgs, io: Io, d: RenderDeps, abort: AbortController, h: RunHooks): Promise<number> {
+  const { stopped, setChild, signalCode, donePreparing } = h;
   let ffmpeg = "";
   if (a.page !== undefined) {
     try {
@@ -315,6 +347,7 @@ async function run(
     inFlight.add(p);
     return p;
   };
+  h.setLastWord(() => send({ state: "failed", error: STOPPED }));
   const clearTrailing = (): void => {
     if (trailing) clearTimeout(trailing);
     trailing = undefined;
@@ -398,7 +431,7 @@ async function run(
       try {
         const r = await d.renderPage(
           { page: a.page, cwd: io.cwd, duration: a.duration!, fps: a.fps, width: a.size[0], height: a.size[1], scale: a.scale, workers: a.workers, ready: a.ready, out },
-          { launch: () => launchBrowser(), ffmpeg, onProgress: pageProgress, log: (l) => io.err(l), signal: abort.signal },
+          { launch: () => launchBrowser(), ffmpeg, onProgress: pageProgress, log: (l) => io.err(l), signal: abort.signal, onScratch: h.setScratch },
         );
         stopBeat();
         return await land(r.out);
