@@ -1,5 +1,6 @@
 // §43.4: the Rendering chip, beside the agent's. It says what the agent is rendering (blue, with a spinner), that a cut
-// landed (green) or that a render failed (red), and goes grey with no spinner when every running render has gone quiet.
+// landed (green) or that a render failed (red). When every running render has gone quiet it is an amber alert icon
+// alone (the top bar is tight), its words "No word from the render" the tooltip and accessible name.
 // It opens a list of the renders with a bar for each running one. It shows while anything renders and for ten minutes
 // after the newest ends; a minute's tick lets it go on its own. Proxy jobs never come through here: the list is the
 // agent's own reports.
@@ -78,9 +79,15 @@ export function RenderChip({ renders, films, onOpen }: RenderChipProps) {
 
   return (
     <div class={`agentchip renderchip ${look.tone}`} ref={wrap}>
-      <button ref={button} type="button" class="achip" aria-label={look.text} aria-haspopup="true" aria-expanded={open} onClick={toggle}>
-        {look.tone === "busy" ? <Icon name="spin" class="aspin" /> : <span class="adot" aria-hidden="true" />}
-        <span class="atext">{look.text}</span>
+      <button ref={button} type="button" class="achip" aria-label={look.text} data-tip={look.tone === "warn" && !open ? look.text : undefined} aria-haspopup="true" aria-expanded={open} onClick={toggle}>
+        {look.tone === "warn" ? (
+          <Icon name="alert" class="awarn" />
+        ) : (
+          <>
+            {look.tone === "busy" ? <Icon name="spin" class="aspin" /> : <span class="adot" aria-hidden="true" />}
+            <span class="atext">{look.text}</span>
+          </>
+        )}
       </button>
       {open && (
         <div class="rchipmenu" ref={menu} style={shift ? { transform: `translateX(-${shift}px)` } : undefined}>

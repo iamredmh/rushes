@@ -78,7 +78,7 @@ test("two renders show Rendering 2", async ({ page, rushes }) => {
   await expect(page.locator(".rchipmenu")).toHaveCount(0);
 });
 
-test("a render that stops reporting turns the chip grey, with no spinner", async ({ page, rushes }) => {
+test("a render that stops reporting turns the chip into an amber alert icon, its words on hover", async ({ page, rushes }) => {
   await page.clock.install();
   await page.goto(rushes.url);
   const { id } = await rushes.api("POST", "/api/renders", { film: "Hero", label: "went quiet" });
@@ -87,11 +87,20 @@ test("a render that stops reporting turns the chip grey, with no spinner", async
   await expect(chip).toContainText("Rendering");
   await expect(chip.locator(".aspin")).toHaveCount(1);
   await page.clock.fastForward("11:00"); // past the 10-minute stall time; the chip's minute tick redraws it
-  await expect(chip).toContainText("No word from the render");
-  await expect(chip).toHaveClass(/quiet/);
-  await expect(chip.locator(".aspin")).toHaveCount(0);
-  await chip.locator("button").first().click();
+  const button = page.getByRole("button", { name: "No word from the render", exact: true });
+  await expect(button).toBeVisible();
+  await expect(chip).toHaveClass(/warn/);
+  await expect(button).toHaveAttribute("data-tip", "No word from the render");
+  await expect(button.locator("svg.awarn")).toBeVisible();
+  await expect(button).toHaveText(""); // icon only: no words in the bar
+  await expect(chip.locator(".aspin, .atext")).toHaveCount(0);
+  expect((await button.boundingBox())!.width).toBeLessThanOrEqual(30);
+  await button.hover();
+  await expect(page.locator(".tiplayer")).toHaveText("No word from the render");
+  await expect(page.locator(".tiplayer")).toHaveClass(/\bshow\b/);
+  await button.click();
   await expect(page.locator(".rchipmenu")).toContainText("no word for 11 min");
+  await expect(page.locator(".tiplayer")).not.toHaveClass(/\bshow\b/); // the tip gives way to the list
   await page.keyboard.press("Escape");
 });
 
