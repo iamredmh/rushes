@@ -1,5 +1,6 @@
 // §43.8: the browser HTML renders use: an installed Chrome or Edge, else a headless Chromium fetched once into the cache.
 // Nothing here downloads or launches a real browser: the installer and the launch are injected fakes.
+import { readdirSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +18,14 @@ const layout = async (dir: string) => {
   await mkdir(d, { recursive: true });
   await writeFile(join(d, "chrome-headless-shell"), "#!/bin/sh\n");
 };
-const noChrome = { platform: "linux" as const, exists: () => false };
+/** What playwright-core 1.63's `install` prints on failure (coreBundle.js: "Failed to install browsers\n${e}", e = "Failed to download X, caused by\n${stack}"). */
+const REAL_FAILURE = [
+  "Failed to install browsers",
+  "Error: Failed to download Chromium Headless Shell 148.0.7778.96 (playwright chromium-headless-shell v1234), caused by",
+  "Error: getaddrinfo ENOTFOUND cdn.playwright.dev",
+  "    at GetAddrInfoReqWrap.onlookupall [as oncomplete] (node:dns:122:26)",
+  "    at ChildProcess.<anonymous> (/x/node_modules/playwright-core/lib/coreBundle.js:33695:17)",
+].join("\n");
 
 describe("installedBrowser", () => {
   it("Chrome first, then Edge, at Playwright's own paths", () => {
@@ -47,12 +55,13 @@ describe("ensureBrowser", () => {
 
   it("no browser: an installer that fails leaves no ready copy, and says why", async () => {
     const onStart = vi.fn();
-    const failing: BrowserInstaller = async () => ({ code: 1, out: "downloading\nError: getaddrinfo ENOTFOUND cdn.playwright.dev\n" });
-    await expect(ensureBrowser({ base, install: failing, onStart, installed: () => null })).rejects.toThrow("Couldn't download a headless Chromium: Error: getaddrinfo ENOTFOUND cdn.playwright.dev");
+    const failing: BrowserInstaller = async (dir) => { await layout(dir); return { code: 1, out: REAL_FAILURE }; };
+    await expect(ensureBrowser({ base, install: failing, onStart, installed: () => null })).rejects.toThrow("Couldn't download a headless Chromium: getaddrinfo ENOTFOUND cdn.playwright.dev");
     expect(onStart).toHaveBeenCalledWith(BROWSER_MB[process.platform as "darwin"] ?? 120);
     expect(isReady(browsersDir(base))).toBe(false);
-    expect(ownBrowserPath(base)).toBeNull();
-    expect(browserInfo({ base, installed: () => null }).own).toMatchObject({ state: "failed", error: expect.stringContaining("ENOTFOUND") });
+    expect(ownBrowserPath(base, "linux")).toBeNull();
+    expect(readdirSync(join(base, "tools")).filter((n) => n.startsWith("browsers.tmp-"))).toEqual([]);
+    expect(browserInfo({ base, installed: () => null }).own).toEqual({ state: "failed", error: "getaddrinfo ENOTFOUND cdn.playwright.dev" });
   });
 
   it("no browser: the headless shell is fetched once into the cache, then used without another fetch", async () => {

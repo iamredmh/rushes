@@ -6,7 +6,7 @@ import { harnesses, LEGACY_DETAIL, legacyMcpLaunches, mcpLaunch, mentionsLegacyS
 import { realSetupEnv } from "../setup/env.js";
 import type { SetupEnv } from "../setup/setup.js";
 import { canonicalRoot } from "../server/lock.js";
-import { browserInfo, type BrowserInfo } from "../tools/browser.js";
+import { bareReason, browserInfo, type BrowserInfo } from "../tools/browser.js";
 import { resolveTool, type ToolInfo } from "../tools/ffmpeg.js";
 import { detectAgents, type AgentInfo } from "../server/agent/detect.js";
 import { connectorStatus, type ConnectorStatus } from "../server/agent/connectors.js";
@@ -124,9 +124,9 @@ export function browserCheck(info: BrowserInfo): Check {
   const fix = "Run rushes setup, or install Google Chrome.";
   if (info.own.state === "fetching") return { ...base, ok: false, detail: "Rushes is fetching a headless Chromium." };
   if (info.own.state === "failed") {
-    return { ...base, ok: false, detail: `Rushes couldn't fetch a headless Chromium: ${(info.own.error ?? "it didn't finish").replace(/\.+$/, "")}.`, fix };
+    return { ...base, ok: false, detail: `Rushes couldn't fetch a headless Chromium: ${bareReason(info.own.error ?? "it didn't finish").replace(/\.+$/, "")}.`, fix };
   }
-  return { ...base, ok: false, detail: "None: Rushes fetches a headless Chromium on the first HTML render.", fix };
+  return { ...base, ok: false, detail: "None yet: Rushes fetches a headless Chromium when a desk starts or on the first HTML render.", fix };
 }
 
 /**

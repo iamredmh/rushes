@@ -44,7 +44,7 @@ describe("setupTools: the browser line", () => {
   it("a failed fetch says why and is not ok, and does not touch the ffmpeg lines", async () => {
     ready();
     const lines = await setupTools({ browser: fakeBrowser("fails") });
-    expect(lines.at(-1)).toEqual({ tool: "browser", ok: false, text: "browser: couldn't fetch a headless Chromium: Couldn't download a headless Chromium: getaddrinfo ENOTFOUND" });
+    expect(lines.at(-1)).toEqual({ tool: "browser", ok: false, text: "browser: couldn't fetch a headless Chromium: getaddrinfo ENOTFOUND" });
     expect(lines.slice(0, 2).every((l) => l.ok)).toBe(true);
   });
   it("a failed ffmpeg fetch does not stop the browser's", async () => {

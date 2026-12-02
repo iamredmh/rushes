@@ -119,7 +119,7 @@ describe("runDoctor", () => {
     expect((await line({ source: "msedge", name: "Microsoft Edge", path: "/e" })).detail).toBe("Microsoft Edge (installed).");
     expect((await line({ source: "rushes", path: "/cache/shell", own: { state: "ready" } })).detail).toBe("Rushes' own headless Chromium (/cache/shell).");
     expect(await line({ own: { state: "fetching" } })).toMatchObject({ ok: false, required: false, detail: "Rushes is fetching a headless Chromium." });
-    expect(await line({})).toMatchObject({ ok: false, detail: "None: Rushes fetches a headless Chromium on the first HTML render.", fix: "Run rushes setup, or install Google Chrome." });
+    expect(await line({})).toMatchObject({ ok: false, detail: "None yet: Rushes fetches a headless Chromium when a desk starts or on the first HTML render.", fix: "Run rushes setup, or install Google Chrome." });
     expect((await line({ own: { state: "failed", error: "getaddrinfo ENOTFOUND" } })).detail).toBe("Rushes couldn't fetch a headless Chromium: getaddrinfo ENOTFOUND.");
     expect((await line({ own: { state: "failed", error: "GitHub answered 503." } })).detail).toBe("Rushes couldn't fetch a headless Chromium: GitHub answered 503.");
   });

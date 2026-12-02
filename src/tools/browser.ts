@@ -134,6 +134,7 @@ export const defaultInstaller: BrowserInstaller = (dir, signal) =>
       child = spawnProgram(process.execPath, [cli, "install", "--only-shell", "chromium"], {
         env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: dir },
         stdio: ["ignore", "pipe", "pipe"],
+        detached: process.platform !== "win32",
         windowsHide: true,
       });
     } catch (e) {
@@ -149,7 +150,13 @@ export const defaultInstaller: BrowserInstaller = (dir, signal) =>
     child.on("close", (code) => { signal.removeEventListener("abort", stop); resolve({ code, out }); });
   });
 
-const lastLine = (s: string) => s.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).at(-1) ?? "the download stopped";
+/** What a failed install said last, skipping the stack frames Playwright prints after the error. */
+const lastLine = (s: string) =>
+  (s.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^at\s/.test(l)).at(-1) ?? "the download stopped").replace(/^Error:\s*/, "");
+
+/** The lead a fetch's error carries when it stands alone; lines with their own lead ("browser: couldn't fetch…") drop it. */
+export const DOWNLOAD_LEAD = "Couldn't download a headless Chromium: ";
+export const bareReason = (message: string): string => message.replace(DOWNLOAD_LEAD, "");
 
 /**
  * Chrome or Edge when installed (no fetch). Otherwise Rushes' own headless Chromium, fetched once; a second caller waits
@@ -168,7 +175,7 @@ export async function ensureBrowser(
     failure = null;
     const job = fetchOwn(base, platform, o.install ?? defaultInstaller).finally(() => { if (fetching === job) fetching = null; });
     fetching = job;
-    job.catch((e: Error) => { failure = e.message; });
+    job.catch((e: Error) => { failure = bareReason(e.message); });
   }
   await fetching;
   return look();
@@ -184,8 +191,8 @@ async function fetchOwn(base: string, platform: NodeJS.Platform, install: Browse
     try {
       await mkdir(tmp, { recursive: true });
       const run = await install(tmp, deadline);
-      if (run.code !== 0) throw new Error(`Couldn't download a headless Chromium: ${lastLine(run.out)}`);
-      if (!findShell(tmp, platform)) throw new Error("Couldn't download a headless Chromium: the install finished without a browser in it");
+      if (run.code !== 0) throw new Error(`${DOWNLOAD_LEAD}${lastLine(run.out)}`);
+      if (!findShell(tmp, platform)) throw new Error(`${DOWNLOAD_LEAD}the install finished without a browser in it`);
       await writeFile(join(tmp, READY), `${marker}\n`);
       if (readyHere(dir) && findShell(dir, platform)) {
         // Another process finished the same fetch meanwhile (its lock taken over as stale): keep its folder.

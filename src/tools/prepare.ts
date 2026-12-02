@@ -1,4 +1,4 @@
-import { ensureBrowser } from "./browser.js";
+import { bareReason, ensureBrowser } from "./browser.js";
 import { ensureFfmpeg, needsFfmpegFetch, resolveTool, type ToolInfo, type ToolName } from "./ffmpeg.js";
 
 /** One line of what `rushes setup` prints about a tool it makes ready. */
@@ -65,7 +65,7 @@ async function setupBrowser(ensure: typeof ensureBrowser, say?: (line: string) =
     if (now.source === "rushes") return { tool: "browser", ok: true, text: fetched ? "browser: fetched a headless Chromium" : "browser: Rushes' own headless Chromium, ready" };
     return { tool: "browser", ok: false, text: "browser: couldn't fetch a headless Chromium: it is still missing" };
   } catch (e) {
-    return { tool: "browser", ok: false, text: `browser: couldn't fetch a headless Chromium: ${(e as Error).message}` };
+    return { tool: "browser", ok: false, text: `browser: couldn't fetch a headless Chromium: ${bareReason((e as Error).message)}` };
   }
 }
 
