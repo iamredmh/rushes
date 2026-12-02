@@ -50,6 +50,15 @@ describe("chipLook", () => {
     expect(chipLook([failed("f", now - 5 * 60_000), done("d", now - 2 * 60_000)], now, seen)?.tone).toBe("done");
     expect(chipLook([done("d", now - 5 * 60_000), failed("f", now - 2 * 60_000)], now, now - 2 * 60_000)?.text).toBe("Render failed");
   });
+  test("a render that has gone quiet stops the spinner: a muted chip, no blue", () => {
+    expect(chipLook([stalledFor(12)], now, null)).toEqual({ tone: "quiet", text: "No word from the render", count: 1 });
+    const two = [stalledFor(12), running("u", { updatedAt: iso(now - 30 * 60_000) })];
+    expect(chipLook(two, now, null)).toEqual({ tone: "quiet", text: "No word from 2 renders", count: 2 });
+  });
+  test("one live render among quiet ones keeps the chip blue, counting them all", () => {
+    expect(chipLook([stalledFor(12), running("a")], now, null)).toEqual({ tone: "busy", text: "Rendering 2", count: 2 });
+    expect(chipLook([stalledFor(12), silentFor(40)], now, null)?.tone).toBe("busy");
+  });
   test("nothing at all is no chip", () => {
     expect(chipLook([], now, null)).toBeNull();
   });

@@ -1,7 +1,8 @@
 // §43.4: the Rendering chip, beside the agent's. It says what the agent is rendering (blue, with a spinner), that a cut
-// landed (green) or that a render failed (red), and opens a list of the renders with a bar for each running one. It shows
-// while anything renders and for ten minutes after the newest ends; a minute's tick lets it go on its own. Proxy jobs
-// never come through here: the list is the agent's own reports.
+// landed (green) or that a render failed (red), and goes grey with no spinner when every running render has gone quiet.
+// It opens a list of the renders with a bar for each running one. It shows while anything renders and for ten minutes
+// after the newest ends; a minute's tick lets it go on its own. Proxy jobs never come through here: the list is the
+// agent's own reports.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { matchesFilm, type RenderRecord } from "../../../../src/core/renders.js";
 import { projectId } from "../../api.js";

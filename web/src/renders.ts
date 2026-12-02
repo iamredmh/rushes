@@ -8,7 +8,8 @@ const MINUTE_MS = 60_000;
 const endedAt = (r: RenderRecord): number => new Date(r.endedAt ?? r.updatedAt).getTime();
 
 /**
- * The chip beside the film (§43.4): blue while anything renders, red for a failure not yet seen (the
+ * The chip beside the film (§43.4): blue while anything renders (muted, with no spinner, when every running render
+ * has gone quiet past the stall time, so a render that died unreported doesn't look busy for hours), red for a failure not yet seen (the
  * drop-down was last opened at `failedSeenAt`, null = never), green or red for 10 minutes after the newest
  * render ends, else nothing.
  */
@@ -16,9 +17,13 @@ export function chipLook(
   renders: readonly RenderRecord[],
   now: number,
   failedSeenAt: number | null,
-): { tone: "busy" | "done" | "over"; text: string; count: number } | null {
-  const running = renders.filter((r) => r.state === "running").length;
-  if (running > 0) return { tone: "busy", text: running > 1 ? `Rendering ${running}` : "Rendering", count: running };
+): { tone: "busy" | "quiet" | "done" | "over"; text: string; count: number } | null {
+  const running = renders.filter((r) => r.state === "running");
+  const n = running.length;
+  if (n > 0 && running.every((r) => renderLook(r, now).kind === "stalled")) {
+    return { tone: "quiet", text: n > 1 ? `No word from ${n} renders` : "No word from the render", count: n };
+  }
+  if (n > 0) return { tone: "busy", text: n > 1 ? `Rendering ${n}` : "Rendering", count: n };
 
   const unseen = renders.filter((r) => r.state === "failed" && (failedSeenAt === null || endedAt(r) > failedSeenAt));
   if (unseen.length > 0) return { tone: "over", text: "Render failed", count: unseen.length };
