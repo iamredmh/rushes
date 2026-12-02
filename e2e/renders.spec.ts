@@ -1,6 +1,6 @@
 // §43.4: the Rendering chip beside the film. It shows what the agent reports through /api/renders, never a proxy job.
 import { spawn } from "node:child_process";
-import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -119,18 +119,17 @@ test("rushes render shows in the chip and one Activity line, and lands the cut",
   await openActivity(page);
   const rows = activity(page).locator(".lrow");
   await expect(rows).toHaveText([/v1 added: first pass/]);
-  // The render's output, ready before the command runs: the command only reports progress.
+  // The render's output is a new file (rushes render refuses one that is already there): the command writes it last.
   const out = join(rushes.root, "renders", "hero_v2.mp4");
-  await copyFile(CLIP, out);
   // 20%, then 80%, then it waits for the test to create `go` (or 25 s), so the running state is checked while it runs.
   const go = join(await mkdtemp(join(tmpdir(), "rushes render go ")), "go");
   const script = [
-    'const fs = require("fs"); const go = process.argv[1]; console.log("20%");',
+    'const fs = require("fs"); const [go, clip, out] = process.argv.slice(1); console.log("20%");',
     'setTimeout(() => { console.log("80%"); const end = Date.now() + 25000;',
-    "const t = setInterval(() => { if (fs.existsSync(go) || Date.now() > end) clearInterval(t); }, 100); }, 300);",
+    "const t = setInterval(() => { if (fs.existsSync(go) || Date.now() > end) { clearInterval(t); fs.copyFileSync(clip, out); } }, 100); }, 300);",
   ].join(" ");
   // Command mode never fetches tools; the desk's own config folder, as the server's (e2e/fixture.ts).
-  const child = spawn(process.execPath, [CLI, "render", "--dir", rushes.root, "--film", "Hero", "--label", "title up", "--out", out, "--", process.execPath, "-e", script, go], {
+  const child = spawn(process.execPath, [CLI, "render", "--dir", rushes.root, "--film", "Hero", "--label", "title up", "--out", out, "--", process.execPath, "-e", script, go, CLIP, out], {
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, RUSHES_FETCH_TOOLS: "0", XDG_CONFIG_HOME: join(dirname(rushes.root), "config") },
   });
