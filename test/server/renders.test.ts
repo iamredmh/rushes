@@ -44,7 +44,7 @@ describe("§43.2 render board", () => {
   });
 
   it("a report needs the project header, an unknown id is 404, nonsense progress is 400", async () => {
-    const { post, projectId } = await setup();
+    const { post, app, projectId } = await setup();
     const { json } = await post("/api/renders", { film: "f1", label: "x" });
     const h = { "x-rushes-project": projectId };
     const noHeader = await post(`/api/renders/${json.id}`, { progress: 0.5 });
@@ -52,7 +52,10 @@ describe("§43.2 render board", () => {
     expect(noHeader.json.message).toBe("This report needs the x-rushes-project header");
     expect((await post("/api/renders/r_nope00", { progress: 0.5 }, h)).status).toBe(404);
     expect((await post(`/api/renders/${json.id}`, { progress: "NaN" }, h)).status).toBe(400);
-    expect((await post(`/api/renders/${json.id}`, { progress: 1e999 }, h)).status).toBe(400);
+    // Raw bodies: JSON.stringify would turn Infinity into null, which z.number() refuses anyway.
+    const raw = (text: string) => app.request(`http://127.0.0.1:4321/api/renders/${json.id}`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: text });
+    expect((await raw('{"progress":1e999}')).status).toBe(400);
+    expect((await raw('{"etaSec":1e999}')).status).toBe(400);
     expect((await post(`/api/renders/${json.id}`, { etaSec: -1 }, h)).status).toBe(400);
     expect((await post(`/api/renders/${json.id}`, { state: "done" }, h)).status).toBe(400);
     expect((await post(`/api/renders/${json.id}`, { error: "x".repeat(201) }, h)).status).toBe(400);
@@ -68,14 +71,13 @@ describe("§43.2 render board", () => {
   });
 
   it("registering a cut with the render id ends that render as done with the cut's version", async () => {
-    const { post, call, projectId } = await setup();
+    const { post, call } = await setup();
     const { json } = await post("/api/renders", { film: "f1", label: "x" });
     const cut = await post("/api/versions", { video: "f1", file: "renders/v2.mp4", render: json.id });
     expect(cut.status).toBe(201);
     const list = (await call("GET", "/api/renders")).json.renders;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id: json.id, state: "done", version: "v2", filmId: "f1" });
-    void projectId;
   });
 
   it("a late report after the cut landed answers 200 and changes nothing", async () => {
