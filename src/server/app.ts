@@ -1577,7 +1577,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     state: z.enum(["running", "failed"]).optional(),
     error: z.string().max(200).optional(),
   });
-  app.get("/api/renders", (c) => c.json({ renders: renders.list() }));
+  app.get("/api/renders", async (c) => c.json({ renders: await renders.listReady() }));
   app.post("/api/renders", async (c) => {
     const b = await body(c, RenderStartBody);
     const r = await renders.start(b);

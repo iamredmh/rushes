@@ -81,6 +81,16 @@ describe("renders", () => {
     expect(reportRender(f, "zz", { progress: 0.5 }, at(2))).toBeNull();
   });
 
+  it("a progress report after a failure changes nothing: the render stays failed with its last progress", () => {
+    const f = twoRunning();
+    reportRender(f, "b", { progress: 0.4 }, at(0));
+    reportRender(f, "b", { state: "failed", error: "The render was stopped" }, at(1));
+    const before = { ...f.renders.find((r) => r.id === "b")! };
+    expect(reportRender(f, "b", { progress: 0.9 }, at(2))).toMatchObject({ changed: false });
+    expect(f.renders.find((r) => r.id === "b")).toEqual(before);
+    expect(before).toMatchObject({ state: "failed", progress: 0.4, error: "The render was stopped" });
+  });
+
   it("ETA comes from progress only after 20 s of movement, and restarts when progress drops", () => {
     const f = twoRunning();
     reportRender(f, "b", { progress: 0.1 }, at(0));

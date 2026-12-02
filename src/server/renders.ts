@@ -71,7 +71,25 @@ export class RenderBoard {
         await writeFile(tmp, text, "utf8");
         await renameRetry(tmp, this.path);
       });
-    await this.writing;
+    try {
+      await this.writing;
+    } catch (e) {
+      // Still to be written: the next tick tries again.
+      this.dirty = true;
+      throw e;
+    }
+  }
+
+  /**
+   * Saves after a change that is already in memory and announced: a failed write is logged, never answered as a
+   * failure (the record exists; a retried start would make a second one nobody ends), and the next tick retries it.
+   */
+  private async persist(): Promise<void> {
+    try {
+      await this.save();
+    } catch (e) {
+      console.error(`Rushes: couldn't save renders.json, retrying on the next tick: ${(e as Error).message}`);
+    }
   }
 
   private async tick(): Promise<void> {
@@ -85,6 +103,12 @@ export class RenderBoard {
 
   list(): RenderRecord[] {
     return this.file.renders.map((r) => ({ ...r }));
+  }
+
+  /** The list once renders.json has loaded, so a request right after a restart doesn't answer an empty list. */
+  async listReady(): Promise<RenderRecord[]> {
+    await this.ready;
+    return this.list();
   }
 
   async start(input: { film: string; label: string }): Promise<RenderRecord> {
@@ -104,7 +128,7 @@ export class RenderBoard {
     );
     sweep(this.file, this.date());
     this.emit();
-    await this.save();
+    await this.persist();
     return { ...record };
   }
 
@@ -118,13 +142,13 @@ export class RenderBoard {
       if (changed) {
         this.clearSent(id);
         this.emit();
-        await this.save();
+        await this.persist();
       }
       return { ...record };
     }
     this.dirty = true;
     if (changed) this.progressed(id);
-    if (this.dirty && this.now() - this.lastSave >= SAVE_MS) await this.save();
+    if (this.dirty && this.now() - this.lastSave >= SAVE_MS) await this.persist();
     return { ...record };
   }
 
@@ -158,7 +182,7 @@ export class RenderBoard {
     if (!record) return;
     this.clearSent(record.id);
     this.emit();
-    await this.save();
+    await this.persist();
   }
 
   close(): void {

@@ -135,6 +135,39 @@ describe("§43.2 render board", () => {
     warn.mockRestore();
   });
 
+  it("the list waits for renders.json to load: a restart's first GET has the saved records", async () => {
+    const { store, post } = await setup();
+    const { json } = await post("/api/renders", { film: "f1", label: "x" });
+    boards.pop()!.close();
+    const board2 = new RenderBoard(store);
+    boards.push(board2);
+    const app2 = createApp(store, { renders: board2 });
+    const res = await app2.request("/api/renders");
+    expect(((await res.json()) as any).renders.map((r: { id: string }) => r.id)).toEqual([json.id]);
+  });
+
+  it("a start whose save fails still answers 201, and the next tick writes it", async () => {
+    const { store, board, post, projectId } = await setup();
+    const { mkdir, rm, readFile } = await import("node:fs/promises");
+    const path = `${store.dir}/renders.json`;
+    await rm(path, { force: true });
+    await mkdir(`${path}/blocker`, { recursive: true }); // a directory where the file goes: every save fails
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const started = await post("/api/renders", { film: "f1", label: "x" });
+    expect(started.status).toBe(201);
+    expect(board.list().map((r) => r.id)).toEqual([started.json.id]);
+    // A failing report's save is answered the same way.
+    const failed = await post(`/api/renders/${started.json.id}`, { state: "failed", error: "boom" }, { "x-rushes-project": projectId });
+    expect(failed.status).toBe(200);
+    expect(failed.json.render).toMatchObject({ state: "failed" });
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+    await rm(path, { recursive: true });
+    await (board as any).tick();
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    expect(saved.renders).toMatchObject([{ id: started.json.id, state: "failed" }]);
+  });
+
   it("a board failure never fails the cut", async () => {
     const { board, post } = await setup();
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
