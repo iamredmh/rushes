@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { RushesError, NotFoundError } from "../core/errors.js";
 import { VIDEO_FORMATS, hasFfprobe, probe as ffprobe, proxyNeed, type Probe } from "../core/media.js";
 import { fromManifestPath } from "../core/paths.js";
+import { toolPath } from "../tools/ffmpeg.js";
 import { DEFAULT_PROXY_PRESET, PRESETS, PROXY_AUDIO_KBPS, PROXY_PRESETS, type ProxyPreset } from "../core/proxyPresets.js";
 import type { Project, Version } from "../core/schema.js";
 import type { ChangeEvent, Store } from "../core/store.js";
@@ -35,15 +36,17 @@ export type Spawner = (cmd: string, args: string[], opts: { stdio: ["ignore", "p
 
 /** A runner over `spawn`. `defaultFfmpeg` is this over Node's own; tests drive the kill logic with a fake child. */
 export function makeFfmpegRunner(spawn: Spawner = nodeSpawn as unknown as Spawner): FfmpegRunner {
-  return (args, opts = {}) =>
-    new Promise((resolve) => {
+  return async (args, opts = {}) => {
+    // The resolved ffmpeg; when there is none the bare name still fails the way it always has (ENOENT: not available).
+    const cmd = (await toolPath("ffmpeg").catch(() => null)) ?? "ffmpeg";
+    return new Promise((resolve) => {
       const { signal, onStdout } = opts;
       if (signal?.aborted) {
         resolve({ code: 1, stderr: "" });
         return;
       }
       let stderr = "";
-      const child = spawn("ffmpeg", args, {
+      const child = spawn(cmd, args, {
         stdio: ["ignore", onStdout ? "pipe" : "ignore", "pipe"],
         env: { ...process.env, LC_ALL: "C" },
       });
@@ -80,6 +83,7 @@ export function makeFfmpegRunner(spawn: Spawner = nodeSpawn as unknown as Spawne
         resolve({ code: code ?? 1, stderr: stderr.slice(-STDERR_TAIL) });
       });
     });
+  };
 }
 
 export const defaultFfmpeg: FfmpegRunner = makeFfmpegRunner();
@@ -324,7 +328,8 @@ export class ProxyJobs {
 
   /** `ffmpeg -version`, run once: whether it ran, and its version (null when unparseable). */
   private ffmpegInfo(): Promise<{ ok: boolean; version: FfmpegVersion | null }> {
-    this.versionOnce ??= (async () => {
+    // Kept only once ffmpeg ran: a desk that started before Rushes' own copy landed finds it afterwards.
+    const memo = (this.versionOnce ??= (async () => {
       let text = "";
       try {
         const r = await this.run(["-version"], { onStdout: (c) => (text += c.toString()) });
@@ -332,8 +337,9 @@ export class ProxyJobs {
       } catch {
         return { ok: false, version: null };
       }
-    })();
-    return this.versionOnce;
+    })());
+    void memo.then((r) => { if (!r.ok && this.versionOnce === memo) this.versionOnce = null; });
+    return memo;
   }
 
   /**
@@ -362,10 +368,12 @@ export class ProxyJobs {
 
   /** Whether ffmpeg and ffprobe are both there. Checked once per server. */
   available(): Promise<boolean> {
-    this.availableOnce ??= Promise.resolve()
+    // Kept only once true: a desk that found no ffmpeg looks again after Rushes' own copy lands.
+    const memo = (this.availableOnce ??= Promise.resolve()
       .then(() => this.isAvailable())
-      .catch(() => false);
-    return this.availableOnce;
+      .catch(() => false));
+    void memo.then((ok) => { if (!ok && this.availableOnce === memo) this.availableOnce = null; });
+    return memo;
   }
 
   /** Throws 501 `no_ffmpeg` when ffmpeg or ffprobe is missing. */

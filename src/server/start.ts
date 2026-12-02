@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
 import { z } from "zod";
 import { AGENTS } from "../core/schema.js";
-import { Store } from "../core/store.js";
+import { Store, type ChangeEvent } from "../core/store.js";
+import { prepareTools } from "../tools/prepare.js";
 import { ensureProjectIdOnce } from "../core/project.js";
 import { createApp, type AppOptions } from "./app.js";
 import { RenderBoard } from "./renders.js";
@@ -264,6 +265,13 @@ export async function startServer(rootDir: string, opts: StartOptions = {}): Pro
     .catch(() => undefined);
   // §34: each installed agent's connector, fetched now in the background, so the first Send doesn't wait on a download.
   if (!agentOpts) void prepareConnectors(() => detectAgents()).catch(() => undefined);
+  // §43.8: Rushes' own ffmpeg and ffprobe, fetched in the background when the search path has no good pair (never under
+  // the test runner). Once they land, every open tab reads the project again, so proxies and waveforms switch on.
+  void prepareTools({
+    onFetched: () => {
+      void store.read("project").then(({ rev }) => store.emit("change", { file: "project", rev } satisfies ChangeEvent)).catch(() => undefined);
+    },
+  });
   let idleTimer: NodeJS.Timeout | undefined;
   let done: () => void = () => undefined;
   const closed = new Promise<void>((ok) => { done = ok; });

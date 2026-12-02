@@ -24,6 +24,7 @@ import { detectAgents } from "../server/agent/detect.js";
 import { connectorStatus, ensureConnector } from "../server/agent/connectors.js";
 import { HARNESS_IDS, type HarnessId } from "../setup/harnesses.js";
 import { runDoctor, realDoctorEnv, type DoctorEnv } from "./doctor.js";
+import { readyFfmpeg, setupTools } from "../tools/prepare.js";
 import { balanceFiles } from "../server/balance.js";
 import { ffmpegAvailable } from "../server/loudness.js";
 import { balanceSummary } from "../core/balance.js";
@@ -345,6 +346,11 @@ export async function main(argv: string[], io: Io): Promise<number> {
       case "demo": {
         const target = resolve(io.cwd, rest[0] ?? "rushes-demo");
         const say = (await sayAvailable(sayRunner)) ? sayRunner : null;
+        const notReady = await readyFfmpeg(io.err);
+        if (notReady) {
+          io.err(notReady);
+          return 1;
+        }
         const { dir } = await makeDemo(target, { ffmpeg: ffmpegRunner, say, now: new Date() });
         io.out(`Created ${dir}`);
         // §19.2: opens it, same as `rushes open`, unless told not to -- "demo" is in LONG_RUNNING
@@ -368,7 +374,13 @@ export async function main(argv: string[], io: Io): Promise<number> {
         if (!results.some((r) => r.status !== "not-found")) io.out("No supported agent harness found. See https://github.com/iamredmh/rushes#other-harnesses");
         // §34: Send to AI's connectors, downloaded now so the first Send doesn't wait. Only on the real machine (tests
         // pass a fake setupEnv) and never on a dry run. A failure here isn't setup's: opening a project tries again.
-        if (!io.setupEnv && !o["dry-run"]) await fetchConnectors(io);
+        if (!io.setupEnv && !o["dry-run"]) {
+          // §43.8: ffmpeg and ffprobe, before the connectors: Rushes' own copy when the search path has no good one.
+          const lines = await setupTools();
+          io.out("");
+          for (const l of lines) io.out(`${l.ok ? "=" : "!"} ${l.text}`);
+          await fetchConnectors(io);
+        }
         return results.some((r) => r.status === "failed") ? 1 : 0;
       }
       case "mcp":
@@ -490,6 +502,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
         // §29: the same rule the desk's Balance runs, on files, with no server: for the agent that makes the sound.
         const files = Object.fromEntries((["voice", "music", "sfx"] as const).filter((k) => o[k]).map((k) => [k, resolve(io.cwd, o[k]!)]));
         if (Object.keys(files).length === 0) return usage(io, "rushes balance [--voice FILE] [--music FILE] [--sfx FILE] [--json]");
+        await readyFfmpeg(io.err);
         if (!(await ffmpegAvailable())) {
           io.err("ffmpeg isn't on PATH: install it to measure loudness.");
           return 1;

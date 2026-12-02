@@ -230,10 +230,12 @@ export class PeakJobs {
 
   /** Whether ffmpeg is there. Checked once per server. */
   available(): Promise<boolean> {
-    this.availableOnce ??= Promise.resolve()
+    // Kept only once true: a desk that found no ffmpeg looks again after Rushes' own copy lands.
+    const memo = (this.availableOnce ??= Promise.resolve()
       .then(() => this.isAvailable())
-      .catch(() => false);
-    return this.availableOnce;
+      .catch(() => false));
+    void memo.then((ok) => { if (!ok && this.availableOnce === memo) this.availableOnce = null; });
+    return memo;
   }
 
   /**

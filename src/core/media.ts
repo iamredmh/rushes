@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { toolPath } from "../tools/ffmpeg.js";
 
 const run = promisify(execFile);
 
@@ -16,15 +17,14 @@ export interface Probe {
 
 const NO_PROBE: Probe = { duration: null, fps: null, codec: null, width: null, height: null, pixFmt: null };
 
-let ffprobeChecked: Promise<boolean> | null = null;
+/** True when a good ffprobe is on the search path or Rushes has fetched its own. The resolver keeps its own memo. */
+export async function hasFfprobe(): Promise<boolean> {
+  return (await toolPath("ffprobe").catch(() => null)) !== null;
+}
 
-/** True when ffprobe is on PATH. Checked once per process. */
-export function hasFfprobe(): Promise<boolean> {
-  ffprobeChecked ??= run("ffprobe", ["-version"]).then(
-    () => true,
-    () => false,
-  );
-  return ffprobeChecked;
+/** ffprobe as the resolver found it; the bare name when there is none, so a missing one fails as it always has. */
+async function ffprobePath(): Promise<string> {
+  return (await toolPath("ffprobe").catch(() => null)) ?? "ffprobe";
 }
 
 /** "30000/1001" -> 29.97. Returns null for "0/0" or junk. */
@@ -82,7 +82,7 @@ export async function probe(file: string, opts: { timeout?: number; signal?: Abo
 async function readProbe(file: string, timeout: number, signal: AbortSignal | undefined, formats: string): Promise<Probe> {
   try {
     const { stdout } = await run(
-      "ffprobe",
+      await ffprobePath(),
       [
         "-v", "error",
         // Local files only: a playlist or container that names a URL is never followed. And only
@@ -218,7 +218,7 @@ export async function probeVideo(file: string, opts: { timeout?: number; signal?
 async function readVideoProbe(file: string, timeout: number, signal: AbortSignal | undefined): Promise<VideoProbe> {
   try {
     const { stdout } = await run(
-      "ffprobe",
+      await ffprobePath(),
       // Local files only: a playlist or container that names a URL is never followed. And only video
       // containers: a playlist named .mp4 is refused, never read through to the files it names.
       ["-v", "error", "-protocol_whitelist", "file", "-format_whitelist", VIDEO_FORMATS, "-show_format", "-show_streams", "-of", "json", file],

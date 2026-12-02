@@ -6,7 +6,7 @@ import { harnesses, LEGACY_DETAIL, legacyMcpLaunches, mcpLaunch, mentionsLegacyS
 import { realSetupEnv } from "../setup/env.js";
 import type { SetupEnv } from "../setup/setup.js";
 import { canonicalRoot } from "../server/lock.js";
-import { hasFpsMode, parseFfmpegVersion } from "../server/proxy.js";
+import { resolveTool, type ToolInfo } from "../tools/ffmpeg.js";
 import { detectAgents, type AgentInfo } from "../server/agent/detect.js";
 import { connectorStatus, type ConnectorStatus } from "../server/agent/connectors.js";
 import { AGENT_HELP } from "../core/agentHelp.js";
@@ -43,6 +43,8 @@ export interface DoctorEnv extends SetupEnv {
   agents?: () => Promise<AgentInfo[]>;
   /** §34: whether each agent's connector is downloaded. */
   connector?: (agent: AgentId) => ConnectorStatus;
+  /** §43.8: where ffmpeg and ffprobe come from. Without it (tests), those two lines are left out. */
+  tools?: () => Promise<ToolInfo[]>;
 }
 
 export function realDoctorEnv(cwd: string): DoctorEnv {
@@ -52,6 +54,7 @@ export function realDoctorEnv(cwd: string): DoctorEnv {
     cwd,
     agents: () => detectAgents(),
     connector: (agent) => connectorStatus(agent),
+    tools: () => Promise.all((["ffmpeg", "ffprobe"] as const).map(resolveTool)),
     statfs: async (path) => {
       try {
         const s = await nodeStatfs(path);
@@ -103,94 +106,38 @@ function installFix(platform: NodeJS.Platform): string {
   return FFMPEG_INSTALL[platform] ?? FFMPEG_INSTALL.linux;
 }
 
-async function ffmpegCheck(env: DoctorEnv): Promise<Check> {
-  if (!(await env.which("ffmpeg"))) {
-    return {
-      id: "ffmpeg",
-      label: "ffmpeg",
-      ok: false,
-      required: false,
-      detail: "ffmpeg isn't on PATH. Proxies and full-quality frame grabs need it.",
-      fix: installFix(env.platform),
-    };
-  }
-  let out = "";
-  try {
-    out = (await env.exec("ffmpeg", ["-version"], env.cwd, { timeout: DOCTOR_EXEC_TIMEOUT_MS })).out;
-  } catch {
-    out = "";
-  }
-  const version = parseFfmpegVersion(out);
-  if ((await hasLibx264(env)) === false) {
-    return {
-      id: "ffmpeg",
-      label: "ffmpeg",
-      ok: false,
-      required: false,
-      detail: `${version ? `ffmpeg ${version.major}.${version.minor}` : "ffmpeg"} is on PATH, but it was built without libx264, which proxies and the demo encode with.`,
-      fix: "Install an ffmpeg build that includes libx264 (on Fedora, RPM Fusion's ffmpeg rather than ffmpeg-free).",
-    };
-  }
-  // Controller ruling: ffmpeg below 5.1 still works (-vsync stands in for -fps_mode), so this is
-  // a warning, not a failure.
-  if (version && !hasFpsMode(version)) {
-    return {
-      id: "ffmpeg",
-      label: "ffmpeg",
-      ok: true,
-      required: false,
-      detail: `ffmpeg ${version.major}.${version.minor} works, but proxies use an older frame-rate option. Updating to 5.1 or newer is recommended.`,
-    };
-  }
-  return {
-    id: "ffmpeg",
-    label: "ffmpeg",
-    ok: true,
-    required: false,
-    detail: version ? `ffmpeg ${version.major}.${version.minor} is on PATH.` : "ffmpeg is on PATH.",
-  };
-}
+const WHY_PASSED_OVER = {
+  "older than 5.1": "is older than 5.1",
+  "built without libx264": "was built without libx264",
+  "didn't run": "didn't run",
+} as const;
 
 /**
- * Whether this ffmpeg can encode with libx264, which proxies and the demo use: some distribution
- * builds (Fedora's ffmpeg-free, say) leave it out. Null when the encoder list couldn't be read --
- * never reported as missing on a guess.
+ * Doctor's ffmpeg and ffprobe lines (§43.8): where each comes from, and when the search path's copy was passed over, why.
+ * Neither is required: the desk works without them, with proxies, waveforms and frame grabs off.
  */
-async function hasLibx264(env: DoctorEnv): Promise<boolean | null> {
-  try {
-    const r = await env.exec("ffmpeg", ["-hide_banner", "-encoders"], env.cwd, { timeout: DOCTOR_EXEC_TIMEOUT_MS });
-    if (r.code !== 0 || !/Encoders:/.test(r.out)) return null;
-    return /\blibx264\b/.test(r.out);
-  } catch {
-    return null;
-  }
-}
-
-/** "ffprobe version 6.1.1 Copyright ..." -> {major: 6, minor: 1}. Generic over the tool name, unlike parseFfmpegVersion. */
-function parseToolVersion(text: string): { major: number; minor: number } | null {
-  const m = /version n?(\d+)\.(\d+)/.exec(text);
-  return m ? { major: Number(m[1]), minor: Number(m[2]) } : null;
-}
-
-async function ffprobeCheck(env: DoctorEnv): Promise<Check> {
-  if (!(await env.which("ffprobe"))) {
-    return {
-      id: "ffprobe",
-      label: "ffprobe",
-      ok: false,
-      required: false,
-      detail: "ffprobe isn't on PATH. It ships with ffmpeg.",
-      fix: installFix(env.platform),
-    };
-  }
-  let out = "";
-  try {
-    out = (await env.exec("ffprobe", ["-version"], env.cwd, { timeout: DOCTOR_EXEC_TIMEOUT_MS })).out;
-  } catch {
-    out = "";
-  }
-  const version = parseToolVersion(out);
-  return { id: "ffprobe", label: "ffprobe", ok: true, required: false, detail: version ? `ffprobe ${version.major}.${version.minor} is on PATH.` : "ffprobe is on PATH." };
+export function toolChecks(infos: ToolInfo[], platform: NodeJS.Platform): Check[] {
+  return infos.map((i): Check => {
+    const base = { id: i.tool, label: i.tool, required: false } as const;
+    const v = i.version ? `${i.tool} ${i.version}` : i.tool;
+    if (i.source === "path") return { ...base, ok: true, detail: `${v} on the search path (${i.path}).` };
+    if (i.source === "rushes") {
+      const passed = i.pathProblem ? ` The ${i.tool} on the search path ${WHY_PASSED_OVER[i.pathProblem]}.` : "";
+      return { ...base, ok: true, detail: `Rushes' own copy, ${v} (${i.path}).${passed}` };
+    }
+    const install = installFix(platform);
+    const fix = `Run rushes setup, or install ffmpeg 5.1 or newer: ${install}`;
+    switch (i.own.state) {
+      case "fetching":
+        return { ...base, ok: false, detail: "Rushes is fetching its own copy." };
+      case "failed":
+        return { ...base, ok: false, detail: `Rushes couldn't fetch its own copy: ${i.own.error ?? "it didn't finish"}.`, fix };
+      case "unsupported":
+        return { ...base, ok: false, detail: `Rushes has no copy of its own for ${platform} ${process.arch}.`, fix: `Install ffmpeg 5.1 or newer: ${install}` };
+      default:
+        return { ...base, ok: false, detail: "Not on the search path, and Rushes hasn't fetched its own copy yet.", fix };
+    }
+  });
 }
 
 /** Is this harness installed at all (its marker folder exists, or its CLI is on PATH)? Mirrors setup.ts's own check, read-only. */
@@ -336,7 +283,7 @@ async function diskSpaceCheck(env: DoctorEnv): Promise<Check | null> {
  * false -- the environment checks above it still run in full.
  */
 export async function runDoctor(env: DoctorEnv): Promise<Check[]> {
-  const checks: Check[] = [nodeCheck(env), await ffmpegCheck(env), await ffprobeCheck(env)];
+  const checks: Check[] = [nodeCheck(env), ...toolChecks(env.tools ? await env.tools() : [], env.platform)];
 
   const all = harnesses(env.home, env.platform, env.appData);
   const present: Harness[] = [];

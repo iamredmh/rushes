@@ -4,6 +4,7 @@ import { stat } from "node:fs/promises";
 import { RushesError } from "../core/errors.js";
 import { AUDIO_FORMATS, probe } from "../core/media.js";
 import { fromManifestPath } from "../core/paths.js";
+import { toolPath } from "../tools/ffmpeg.js";
 import { inUse, inUseVariant } from "../core/picks.js";
 import type { LaneStage, Picks, Project } from "../core/schema.js";
 
@@ -21,10 +22,12 @@ const KILL_GRACE_MS = 2_000;
  * `runWithTimeout` firing), the child is sent SIGTERM, then SIGKILL after a grace period if it's
  * still alive -- a timed-out ffmpeg must never keep running in the background.
  */
-export const defaultRunner: LoudnessRunner = (args, signal) =>
-  new Promise((resolve) => {
+export const defaultRunner: LoudnessRunner = async (args, signal) => {
+  // The resolved ffmpeg; with none, the bare name fails as it always has.
+  const cmd = (await toolPath("ffmpeg").catch(() => null)) ?? "ffmpeg";
+  return new Promise((resolve) => {
     let stderr = "";
-    const child = spawn("ffmpeg", args, {
+    const child = spawn(cmd, args, {
       stdio: ["ignore", "ignore", "pipe"],
       env: { ...process.env, LC_ALL: "C" },
     });
@@ -58,6 +61,7 @@ export const defaultRunner: LoudnessRunner = (args, signal) =>
       resolve({ code: code ?? 1, stderr });
     });
   });
+};
 
 // "Detect it once per server": keyed by the runner's own identity, so the one shared
 // defaultRunner (and whichever single fake a test or a server instance injects) is probed at
@@ -73,6 +77,9 @@ export function ffmpegAvailable(run: LoudnessRunner = defaultRunner): Promise<bo
       () => false,
     );
     availability.set(run, cached);
+    // Kept only once true: ffmpeg that lands after a desk started is found afterwards.
+    const mine = cached;
+    void mine.then((ok) => { if (!ok && availability.get(run) === mine) availability.delete(run); });
   }
   return cached;
 }

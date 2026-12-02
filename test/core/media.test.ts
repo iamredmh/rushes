@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { GIVE_UP_GRACE_MS, PROBE_TIMEOUT_MS, giveUpAfter, parseVideoProbe, probe as mediaProbe, probeVideo, proxyNeed, AUDIO_FORMATS, VIDEO_FORMATS, type Probe } from "../../src/core/media.js";
+import { GIVE_UP_GRACE_MS, hasFfprobe, PROBE_TIMEOUT_MS, giveUpAfter, parseVideoProbe, probe as mediaProbe, probeVideo, proxyNeed, AUDIO_FORMATS, VIDEO_FORMATS, type Probe } from "../../src/core/media.js";
 import { PEAKS_FORMATS } from "../../src/server/peaks.js";
+import { ownPath, ownDir, resetTools } from "../../src/tools/ffmpeg.js";
+import { READY } from "../../src/tools/cache.js";
 
 const probe = (p: Partial<Probe>): Probe => ({ duration: 10, fps: 25, codec: "h264", width: 1920, height: 1080, pixFmt: "yuv420p", ...p });
 
@@ -62,10 +64,12 @@ describe("probe: a hung ffprobe never holds a slot for good (Minor 8)", () => {
     await chmod(bin, 0o755);
     const path = process.env.PATH;
     process.env.PATH = `${dir}${delimiter}${path ?? ""}`;
+    resetTools(); // the resolver remembers the search path's ffprobe: forget the last test's
     try {
       await fn();
     } finally {
       process.env.PATH = path;
+      resetTools();
       await rm(dir, { recursive: true, force: true });
     }
   }
@@ -144,6 +148,7 @@ describe("probe: only local files (the scan runs it on every media file it finds
     await chmod(bin, 0o755);
     const path = process.env.PATH;
     process.env.PATH = `${dir}${delimiter}${path ?? ""}`;
+    resetTools(); // the resolver remembers the search path's ffprobe: forget the last test's
     try {
       await mediaProbe("/some/where/a.wav");
       const args = (await readFile(log, "utf8")).trim().split("\n");
@@ -160,6 +165,7 @@ describe("probe: only local files (the scan runs it on every media file it finds
       expect(video[video.indexOf("-format_whitelist") + 1]).toBe(VIDEO_FORMATS);
     } finally {
       process.env.PATH = path;
+      resetTools();
       await rm(dir, { recursive: true, force: true });
     }
   });
@@ -292,5 +298,24 @@ describe("§34: ffprobe's refusal on every OS", () => {
     expect(refusedContainer("[concat @ 0x7f8b1c004000] Format not on whitelist 'mov,mp4'")).toBe("concat");
     expect(refusedContainer("[png_pipe @ 0000020D3A5B6C80] Format not on whitelist 'mov,mp4'\r\n")).toBe("png_pipe");
     expect(refusedContainer("x.mp4: Invalid data found when processing input")).toBeNull();
+  });
+});
+
+describe("hasFfprobe follows the resolver (§43.8)", () => {
+  afterEach(() => resetTools());
+
+  it("false with no ffprobe anywhere, true once Rushes' own copy is ready", async () => {
+    const base = await mkdtemp(join(tmpdir(), "rushes-hasffprobe-"));
+    try {
+      const run = async () => ({ code: 0, out: "ffprobe version 6.1.1 Copyright" });
+      resetTools({ base, find: () => null, run, platform: "darwin", arch: "arm64" });
+      expect(await hasFfprobe()).toBe(false);
+      await mkdir(ownDir(base), { recursive: true });
+      await writeFile(ownPath("ffprobe", base), "x");
+      await writeFile(join(ownDir(base), READY), "ok\n");
+      expect(await hasFfprobe()).toBe(true);
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
   });
 });

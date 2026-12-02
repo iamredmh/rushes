@@ -13,6 +13,7 @@ import { lockPath } from "../../src/server/lock.js";
 import { RUSHES_DIR } from "../../src/core/store.js";
 import { createMcpServer } from "../../src/mcp/tools.js";
 import { stdioContext } from "../../src/mcp/stdio.js";
+import type { ToolInfo, ToolName } from "../../src/tools/ffmpeg.js";
 
 const dirs: string[] = [];
 afterEach(async () => { while (dirs.length) await rm(dirs.pop()!, { recursive: true, force: true }); });
@@ -38,6 +39,12 @@ async function fakeHealthServer(body: Record<string, unknown>): Promise<{ port: 
   return { port, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
+const tool = (t: ToolName, rest: Partial<ToolInfo>): ToolInfo => ({ tool: t, source: null, path: null, version: null, pathProblem: null, own: { state: "missing" }, ...rest });
+const path = (t: ToolName, version: string) => tool(t, { source: "path", path: `/usr/bin/${t}`, version });
+const own = (t: ToolName, version: string, pathProblem: ToolInfo["pathProblem"]) =>
+  tool(t, { source: "rushes", path: `/cache/rushes/tools/${t}`, version, pathProblem, own: { state: "ready" } });
+const missing = (t: ToolName, state: ToolInfo["own"]) => tool(t, { own: state });
+
 /** A DoctorEnv with nothing installed: no agent harnesses, no ffmpeg, a fresh home, in `cwd`. Overridden per test. */
 function fakeEnv(cwd: string, home: string, overrides: Partial<DoctorEnv> = {}): DoctorEnv {
   return {
@@ -49,6 +56,7 @@ function fakeEnv(cwd: string, home: string, overrides: Partial<DoctorEnv> = {}):
     which: async () => false,
     exec: async () => ({ code: 1, out: "" }),
     statfs: async () => null,
+    tools: async () => [missing("ffmpeg", { state: "missing" }), missing("ffprobe", { state: "missing" })],
     ...overrides,
   };
 }
@@ -80,77 +88,49 @@ describe("runDoctor", () => {
     expect(find(between, "node")).toMatchObject({ ok: false, required: true });
   });
 
-  it("missing ffmpeg is not required, with an install fix per platform", async () => {
+  it("no ffmpeg anywhere: not required, with setup as the fix, per platform", async () => {
     const home = await tmpHome();
     for (const [platform, fix] of [
-      ["darwin", "brew install ffmpeg"],
-      ["win32", "winget install Gyan.FFmpeg"],
-      ["linux", "sudo apt install ffmpeg"],
+      ["darwin", "Run rushes setup, or install ffmpeg 5.1 or newer: brew install ffmpeg"],
+      ["win32", "Run rushes setup, or install ffmpeg 5.1 or newer: winget install Gyan.FFmpeg"],
+      ["linux", "Run rushes setup, or install ffmpeg 5.1 or newer: sudo apt install ffmpeg"],
     ] as const) {
       const checks = await runDoctor(fakeEnv(home, home, { platform }));
       const ffmpeg = find(checks, "ffmpeg")!;
-      expect(ffmpeg.ok).toBe(false);
-      expect(ffmpeg.required).toBe(false);
+      expect(ffmpeg).toMatchObject({ ok: false, required: false, detail: "Not on the search path, and Rushes hasn't fetched its own copy yet." });
       expect(ffmpeg.fix).toContain(fix);
-      const ffprobe = find(checks, "ffprobe")!;
-      expect(ffprobe.ok).toBe(false);
-      expect(ffprobe.required).toBe(false);
+      expect(find(checks, "ffprobe")).toMatchObject({ ok: false, required: false });
     }
   });
 
-  it("ffmpeg below 5.1 passes with a warning about the frame-rate option", async () => {
+  it("on the search path: says so with the version and the path", async () => {
     const home = await tmpHome();
-    const env = fakeEnv(home, home, {
-      which: async (cmd) => cmd === "ffmpeg" || cmd === "ffprobe",
-      exec: async (cmd) => (cmd === "ffmpeg" ? { code: 0, out: "ffmpeg version 4.4.2-0ubuntu0 Copyright (c) 2000-2021\n" } : { code: 1, out: "" }),
-    });
-    const checks = await runDoctor(env);
-    const ffmpeg = find(checks, "ffmpeg")!;
-    expect(ffmpeg.ok).toBe(true);
-    expect(ffmpeg.detail).toBe("ffmpeg 4.4 works, but proxies use an older frame-rate option. Updating to 5.1 or newer is recommended.");
-    expect(find(checks, "ffprobe")).toMatchObject({ ok: true });
+    const env = fakeEnv(home, home, { tools: async () => [path("ffmpeg", "7.1"), path("ffprobe", "7.1")] });
+    expect(find(await runDoctor(env), "ffmpeg")).toMatchObject({ ok: true, required: false, detail: "ffmpeg 7.1 on the search path (/usr/bin/ffmpeg)." });
+    expect(find(await runDoctor(env), "ffprobe")).toMatchObject({ ok: true, detail: "ffprobe 7.1 on the search path (/usr/bin/ffprobe)." });
   });
 
-  it("ffmpeg 5.1 and newer passes with no warning", async () => {
+  it("an ffmpeg passed over on the search path: doctor names Rushes' own copy and why", async () => {
     const home = await tmpHome();
-    const env = fakeEnv(home, home, {
-      which: async (cmd) => cmd === "ffmpeg",
-      exec: async () => ({ code: 0, out: "ffmpeg version 6.1.1 Copyright (c) 2000-2023\n" }),
-    });
-    const ffmpeg = find(await runDoctor(env), "ffmpeg")!;
-    expect(ffmpeg).toMatchObject({ ok: true, detail: "ffmpeg 6.1 is on PATH." });
+    const why = async (problem: ToolInfo["pathProblem"]) =>
+      find(await runDoctor(fakeEnv(home, home, { tools: async () => [own("ffmpeg", "6.1", problem), path("ffprobe", "6.1")] })), "ffmpeg")!;
+    expect(await why("built without libx264")).toMatchObject({ ok: true, detail: expect.stringMatching(/^Rushes' own copy, ffmpeg 6\.1 \(.+\)\. The ffmpeg on the search path was built without libx264\.$/) });
+    expect((await why("older than 5.1")).detail).toMatch(/The ffmpeg on the search path is older than 5\.1\.$/);
+    expect((await why("didn't run")).detail).toMatch(/The ffmpeg on the search path didn't run\.$/);
+    expect((await why(null)).detail).toMatch(/^Rushes' own copy, ffmpeg 6\.1 \(.+\)\.$/);
   });
 
-  it("ffprobe reports its own version (§19.3), not just that it's on PATH", async () => {
+  it("a fetch in progress, a failed one and an unsupported computer each read plainly", async () => {
     const home = await tmpHome();
-    const env = fakeEnv(home, home, {
-      which: async (cmd) => cmd === "ffprobe",
-      exec: async () => ({ code: 0, out: "ffprobe version 6.1.1 Copyright (c) 2000-2023 the FFmpeg developers\n" }),
-    });
-    const ffprobe = find(await runDoctor(env), "ffprobe")!;
-    expect(ffprobe).toMatchObject({ ok: true, detail: "ffprobe 6.1 is on PATH." });
-  });
-
-  it("ffprobe with an unparseable version string still passes, just without a version", async () => {
-    const home = await tmpHome();
-    const env = fakeEnv(home, home, { which: async (cmd) => cmd === "ffprobe", exec: async () => ({ code: 0, out: "garbage\n" }) });
-    expect(find(await runDoctor(env), "ffprobe")).toMatchObject({ ok: true, detail: "ffprobe is on PATH." });
-  });
-
-  it("warns, without requiring it, when ffmpeg was built without libx264 (Minor 14)", async () => {
-    const home = await tmpHome();
-    const encoders = (withX264: boolean) =>
-      `Encoders:\n V..... = Video\n ------\n${withX264 ? " V....D libx264              libx264 H.264 / AVC\n" : ""} V....D libopenh264          OpenH264 H.264\n`;
-    const env = (withX264: boolean) =>
-      fakeEnv(home, home, {
-        which: async (cmd) => cmd === "ffmpeg",
-        exec: async (_cmd, args) => (args.includes("-encoders") ? { code: 0, out: encoders(withX264) } : { code: 0, out: "ffmpeg version 6.1.1 Copyright (c) 2000-2023\n" }),
-      });
-    const missing = find(await runDoctor(env(false)), "ffmpeg")!;
-    expect(missing).toMatchObject({ ok: false, required: false });
-    expect(missing.detail).toBe("ffmpeg 6.1 is on PATH, but it was built without libx264, which proxies and the demo encode with.");
-    expect(missing.fix).toContain("libx264");
-    expect(find(await runDoctor(env(true)), "ffmpeg")).toMatchObject({ ok: true, detail: "ffmpeg 6.1 is on PATH." });
+    const line = async (state: ToolInfo["own"]) =>
+      find(await runDoctor(fakeEnv(home, home, { tools: async () => [missing("ffmpeg", state), missing("ffprobe", state)] })), "ffmpeg")!;
+    expect(await line({ state: "fetching" })).toMatchObject({ ok: false, required: false, detail: "Rushes is fetching its own copy." });
+    const failed = await line({ state: "failed", error: "GitHub answered 503" });
+    expect(failed).toMatchObject({ ok: false, detail: "Rushes couldn't fetch its own copy: GitHub answered 503." });
+    expect(failed.fix).toBe("Run rushes setup, or install ffmpeg 5.1 or newer: brew install ffmpeg");
+    const unsupported = await line({ state: "unsupported" });
+    expect(unsupported.detail).toBe(`Rushes has no copy of its own for darwin ${process.arch}.`);
+    expect(unsupported.fix).toBe("Install ffmpeg 5.1 or newer: brew install ffmpeg");
   });
 
   it("asks claude with a time limit, and says it couldn't check when claude doesn't answer (Minor 9)", async () => {
@@ -421,7 +401,7 @@ describe("rushes doctor (CLI)", () => {
   it("--json prints an array that parses back to the same checks, and exits 0 when nothing required fails", async () => {
     const home = await tmpHome();
     const { root } = await tmpProject();
-    const env = fakeEnv(root, home, { which: async (cmd) => cmd === "ffmpeg" || cmd === "ffprobe", exec: async () => ({ code: 0, out: "ffmpeg version 6.0 Copyright\n" }) });
+    const env = fakeEnv(root, home, { tools: async () => [path("ffmpeg", "6.0"), path("ffprobe", "6.0")] });
     const a = io(root, env);
     const code = await main(["doctor", "--json"], a.x);
     expect(code).toBe(0);

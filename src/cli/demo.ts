@@ -1,3 +1,4 @@
+import { toolPath } from "../tools/ffmpeg.js";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rm } from "node:fs/promises";
@@ -44,7 +45,8 @@ export function makeRunner(cmd: string): Runner {
 }
 
 /** The real ffmpeg and `say` runners. `main.ts` injects these (or `null` for `say`) into `makeDemo`. */
-export const ffmpegRunner: Runner = makeRunner("ffmpeg");
+export const ffmpegRunner: Runner = async (args) =>
+  makeRunner((await toolPath("ffmpeg").catch(() => null)) ?? "ffmpeg")(args);
 export const sayRunner: Runner = makeRunner("say");
 
 /** Whether macOS `say` actually works here: `say -v ?` runs and lists at least one voice. */

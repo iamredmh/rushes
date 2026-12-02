@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { access, chmod, mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ownDir, ownPath, resetTools } from "../../src/tools/ffmpeg.js";
+import { READY } from "../../src/tools/cache.js";
 import { encodeStarted } from "../helpers/encode.js";
 import { tmpProject } from "../helpers/tmp.js";
 import { addVersion } from "../../src/core/project.js";
@@ -626,7 +629,15 @@ describe("ProxyJobs, risky paths (fix round 1)", () => {
   });
 });
 
+/** What the fake ffmpeg and ffprobe answer: 7.1 with libx264. */
+const goodRun = async (_file: string, args: string[]) => ({ code: 0, out: args.includes("-encoders") ? " V....D libx264  H.264" : "ffmpeg version 7.1 Copyright" });
+/** Lets the runner's one await (which ffmpeg to start) settle before a test acts on the child it started. */
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
 describe("makeFfmpegRunner: the kill", () => {
+  beforeEach(() => resetTools({ find: (t) => `/x/bin/${t}`, run: goodRun }));
+  afterEach(() => resetTools());
+
   /** A child that ignores SIGTERM (or exits on it, with `exitOnTerm`) and records every signal. */
   function fakeChild(exitOnTerm = false) {
     const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; exitCode: number | null; signalCode: string | null; signals: string[]; kill(s: string): boolean };
@@ -653,13 +664,14 @@ describe("makeFfmpegRunner: the kill", () => {
       let spawned = 0;
       const spawner: Spawner = (cmd, args, opts) => {
         spawned++;
-        expect(cmd).toBe("ffmpeg");
+        expect(cmd).toBe("/x/bin/ffmpeg");
         expect(opts.env.LC_ALL).toBe("C");
         return child as unknown as ChildProcess;
       };
       const run = makeFfmpegRunner(spawner);
       const controller = new AbortController();
       const done = run(["-i", "x"], { signal: controller.signal });
+      await settle();
       controller.abort();
       expect(child.signals).toEqual(["SIGTERM"]);
       vi.advanceTimersByTime(KILL_GRACE_MS - 1);
@@ -680,6 +692,7 @@ describe("makeFfmpegRunner: the kill", () => {
       const run = makeFfmpegRunner(() => child as unknown as ChildProcess);
       const controller = new AbortController();
       const done = run(["-i", "x"], { signal: controller.signal });
+      await settle();
       controller.abort();
       await done;
       vi.advanceTimersByTime(KILL_GRACE_MS * 2);
@@ -701,11 +714,56 @@ describe("makeFfmpegRunner: the kill", () => {
     expect(spawned).toBe(0);
   });
 
+  it("the proxy runner starts the resolved ffmpeg, not the bare name", async () => {
+    resetTools({ find: (t) => `/x/bin/${t}`, run: goodRun });
+    const seen: string[] = [];
+    const child = fakeChild();
+    const done = makeFfmpegRunner(((cmd: string) => { seen.push(cmd); return child as unknown as ChildProcess; }) as Spawner)(["-version"]);
+    await settle();
+    child.emit("close", 0);
+    await done;
+    expect(seen).toEqual(["/x/bin/ffmpeg"]);
+  });
+
+  it("with no ffmpeg anywhere it still starts the bare name, so a missing one fails as it always has", async () => {
+    resetTools({ find: () => null, base: await mkdtemp(join(tmpdir(), "rushes-noffmpeg-")) });
+    const seen: string[] = [];
+    const child = fakeChild();
+    const done = makeFfmpegRunner(((cmd: string) => { seen.push(cmd); return child as unknown as ChildProcess; }) as Spawner)(["-version"]);
+    await settle();
+    child.emit("close", 1);
+    await done;
+    expect(seen).toEqual(["ffmpeg"]);
+  });
+
+  it("a desk that found no ffmpeg finds Rushes' own copy once it lands", async () => {
+    const base = await mkdtemp(join(tmpdir(), "rushes-ownland-"));
+    try {
+      resetTools({ base, find: () => null, run: goodRun, platform: "darwin", arch: "arm64" });
+      const { store } = await project();
+      let landed = false;
+      // The runner is ffmpeg itself: it can't run before its copy lands.
+      const jobs = new ProxyJobs(store, { run: async () => ({ code: landed ? 0 : 1, stderr: "" }) });
+      expect(await jobs.available()).toBe(false);
+      landed = true;
+      // Rushes' own copy lands: the ready marker is written last, as a real fetch does.
+      const dir = ownDir(base);
+      await mkdir(dir, { recursive: true });
+      for (const t of ["ffmpeg", "ffprobe"]) await writeFile(ownPath(t as "ffmpeg", base), "x");
+      await writeFile(join(dir, READY), "ok\n");
+      expect(await jobs.available()).toBe(true);
+    } finally {
+      resetTools();
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+
   it("passes stdout through and resolves with the exit code", async () => {
     const child = fakeChild();
     const run = makeFfmpegRunner(() => child as unknown as ChildProcess);
     const chunks: string[] = [];
     const done = run(["-version"], { onStdout: (c) => chunks.push(c.toString()) });
+    await settle();
     child.stdout.emit("data", Buffer.from("ffmpeg version 4.4"));
     child.stderr.emit("data", Buffer.from("warning"));
     child.emit("close", 0);

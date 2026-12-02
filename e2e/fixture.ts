@@ -158,7 +158,9 @@ async function start(port = 0, noFfmpeg = false, env: Record<string, string> = {
     // §32: the user's own Send to AI files (agent-rules/, agent-defaults.json) go in the test's own config folder, never
     // the real ~/.config, so a default set on this Mac can't turn Send to AI on under a test. The fake agent's tests
     // pass their own (e2e/agentFixture.ts).
-    env: { ...process.env, RUSHES_NO_REVEAL: "1", RUSHES_AUTO_BALANCE: "0", XDG_CONFIG_HOME: join(tmpDir, "config"), ...(noFfmpeg ? { PATH: pathWithoutFfmpeg() } : {}), ...env },
+    // §43.8: RUSHES_FETCH_TOOLS=0 so no desk fetches ffmpeg in the background; a noFfmpeg desk also gets its own cache
+    // folder, so a copy in the real cache can't stand in for the ffmpeg the test took off the PATH.
+    env: { ...process.env, RUSHES_NO_REVEAL: "1", RUSHES_AUTO_BALANCE: "0", XDG_CONFIG_HOME: join(tmpDir, "config"), RUSHES_FETCH_TOOLS: "0", ...(noFfmpeg ? { PATH: pathWithoutFfmpeg(), XDG_CACHE_HOME: join(tmpDir, "cache") } : {}), ...env },
   });
   const url = await new Promise<string>((ok, fail) => {
     let out = "";
