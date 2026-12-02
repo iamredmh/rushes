@@ -281,6 +281,9 @@ const sha256 = (file: string) =>
 async function fetchOwn(t: ToolsEnv, key: AssetKey): Promise<void> {
   const dir = ownDir(t.base);
   await withFetchLock(dir, () => (isReady(dir) ? true : null), async () => {
+    // One deadline for the whole fetch, both downloads together: cache.ts treats a lock or build folder older than
+    // FETCH_MS + 5 min as abandoned, so a fetch that could run 2 x FETCH_MS would be taken over while still alive.
+    const deadline = AbortSignal.timeout(FETCH_MS);
     // What an earlier process left (killed mid-fetch) goes now, while no other fetch of this folder is running.
     await sweepBuilds(join(t.base, "tools"));
     const tmp = buildFolder(dir);
@@ -290,7 +293,7 @@ async function fetchOwn(t: ToolsEnv, key: AssetKey): Promise<void> {
       for (const tool of TOOLS) {
         const gz = join(tmp, `${tool}.gz`);
         const bin = join(tmp, exeName(tool, t.platform));
-        await t.download(assetUrl(tool, key), gz, AbortSignal.timeout(FETCH_MS));
+        await t.download(assetUrl(tool, key), gz, deadline);
         if ((await sha256(gz)) !== t.assets[key][tool].sha256) {
           throw new Error(`Couldn't download ffmpeg: the ${tool} file from GitHub didn't match its pinned SHA-256, so it was thrown away`);
         }
@@ -370,6 +373,8 @@ export function downloadError(stderr: string, env: NodeJS.ProcessEnv, flags: Rea
 export const defaultDownload: Downloader = (url, dest, signal) =>
   new Promise((resolve, reject) => {
     const flags = process.allowedNodeEnvironmentFlags;
+    // The fetch's deadline already passed (the first download used it up): don't start another.
+    if (signal.aborted) return reject(new Error(`Couldn't download ffmpeg: ${downloadError("ETIMEDOUT", process.env, flags, process.version)}`));
     const { file, args } = downloadCommand(url, dest, process.env, flags);
     const child = spawnProgram(file, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     trackChild(child);

@@ -171,6 +171,19 @@ describe("resolveTool", () => {
     expect(download).toHaveBeenCalledTimes(2);
   });
 
+  it("both downloads share one deadline, so the whole fetch ends within FETCH_MS, never two lots of it", async () => {
+    const signals: AbortSignal[] = [];
+    const download = vi.fn(async (_url: string, dest: string, signal: AbortSignal) => {
+      signals.push(signal);
+      await writeFile(dest, GZ);
+    });
+    setup({ find: onPath(), run: fakeRun({ own: OWN }), download });
+    await ensureFfmpeg();
+    expect(signals).toHaveLength(2);
+    expect(signals[1]).toBe(signals[0]);
+    expect(signals[0].aborted).toBe(false);
+  });
+
   it("reports fetching while the fetch runs", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -273,6 +286,14 @@ describe("the download", () => {
         /^Couldn't download ffmpeg: The connection to github\.com failed.*\. Or install ffmpeg 5\.1 or newer yourself\.$/,
       );
       server = createServer().listen(0, "127.0.0.1");
+    });
+
+    it("a deadline that has already passed starts nothing and says so", async () => {
+      const dest = join(tmp, "never.gz");
+      await expect(defaultDownload(`${origin}/ok`, dest, AbortSignal.abort())).rejects.toThrow(
+        /^Couldn't download ffmpeg: The connection to github\.com failed.*\. Or install ffmpeg 5\.1 or newer yourself\.$/,
+      );
+      expect(existsSync(dest)).toBe(false);
     });
   });
 });
