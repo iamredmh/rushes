@@ -125,6 +125,60 @@ describe("resolveTool", () => {
     expect(download).not.toHaveBeenCalled();
   });
 
+  it("a ready own folder whose ffmpeg has gone is fetched again, once, with the one-time line once", async () => {
+    setup({ find: onPath(), run: fakeRun({ own: OWN }) });
+    await ensureFfmpeg();
+    await rm(join(ownDir(tmp), "ffmpeg"));
+    // A later process: the folder is still marked ready.
+    const download = fakeDownload();
+    setup({ find: onPath(), run: fakeRun({ own: OWN }), download });
+    expect(await needsFfmpegFetch()).toEqual({ needed: true, mb: 39 });
+    const started: number[] = [];
+    const infos = await ensureFfmpeg({ onStart: (mb) => started.push(mb) });
+    expect(infos.map((i) => i.source)).toEqual(["rushes", "rushes"]);
+    expect(started).toEqual([39]);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(readdirSync(ownDir(tmp)).sort()).toEqual([READY, "ffmpeg", "ffprobe"]);
+  });
+
+  it("a ready own folder whose ffmpeg won't run is fetched again", async () => {
+    const good = "not really ffmpeg, but a few known bytes";
+    // Rushes' own copies run only when they hold what the download holds.
+    const run = vi.fn(async (file: string, args: string[]) => {
+      if ((await readFile(file, "utf8").catch(() => null)) !== good) return { code: null, out: `spawn ${file} EACCES` };
+      const a = OWN[basename(file) as ToolName] as { version: string; encoders?: string };
+      return { code: 0, out: args.includes("-encoders") ? (a.encoders ?? "") : a.version };
+    });
+    setup({ find: onPath(), run });
+    await ensureFfmpeg();
+    await writeFile(join(ownDir(tmp), "ffmpeg"), "broken");
+    const download = fakeDownload();
+    setup({ find: onPath(), run, download });
+    expect(await resolveTool("ffmpeg")).toMatchObject({ source: null, own: { state: "failed" } });
+    const infos = await ensureFfmpeg();
+    expect(infos.map((i) => i.source)).toEqual(["rushes", "rushes"]);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(await readFile(join(ownDir(tmp), "ffmpeg"), "utf8")).toBe(good);
+  });
+
+  it("still bad after the one fetch again: no second fetch, no one-time line, and the error names the folder to delete", async () => {
+    setup({ find: onPath(), run: fakeRun({ own: OWN }) });
+    await ensureFfmpeg();
+    await rm(join(ownDir(tmp), "ffmpeg"));
+    const download = fakeDownload();
+    setup({ find: onPath(), run: fakeRun({ own: OWN }), download });
+    await ensureFfmpeg(); // fetched again, once
+    await rm(join(ownDir(tmp), "ffmpeg")); // and gone again, in the same process
+    const started: number[] = [];
+    const words = `Rushes' own ffmpeg in ${ownDir(tmp)} is missing. Delete that folder and Rushes will fetch it again`;
+    await expect(ensureFfmpeg({ onStart: (mb) => started.push(mb) })).rejects.toThrow(words);
+    await expect(ensureFfmpeg({ onStart: (mb) => started.push(mb) })).rejects.toThrow(words);
+    expect(started).toEqual([]);
+    expect(download).toHaveBeenCalledTimes(2);
+    expect(await needsFfmpegFetch()).toEqual({ needed: false, mb: 39 });
+    expect((await resolveTool("ffmpeg")).own).toEqual({ state: "failed", error: words });
+  });
+
   it("a download whose SHA-256 doesn't match is thrown away, and nothing is kept", async () => {
     const wrong = Object.fromEntries(
       Object.entries(fakeAssets).map(([k, v]) => [k, { ...v, ffprobe: { ...v.ffprobe, sha256: "0".repeat(64) } }]),

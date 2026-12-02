@@ -4,7 +4,7 @@
 // and judges that copy by the same bar before keeping it. Each tool is resolved on its own: a good ffprobe on the search
 // path is still used beside Rushes' own ffmpeg.
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, statSync } from "node:fs";
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { join, posix, win32 } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -168,6 +168,8 @@ let onPathMemo = new Map<ToolName, Promise<{ path: string | null; verdict: Verdi
 let ownMemo = new Map<ToolName, { path: string; version: string | null }>();
 let fetching: Promise<void> | null = null;
 let failure: string | null = null;
+/** Whether this process has already fetched a ready own folder again because a copy in it had gone bad: once only. */
+let refetched = false;
 
 /** Tests: forget memos, fetches in flight and failures; optionally replace parts of the env. */
 export function resetTools(env?: Partial<ToolsEnv>): void {
@@ -176,7 +178,21 @@ export function resetTools(env?: Partial<ToolsEnv>): void {
   ownMemo = new Map();
   fetching = null;
   failure = null;
+  refetched = false;
 }
+
+/** Which ready mark a folder has (so a fetch can tell the bad one it replaces from one another process just made). */
+function readyStamp(dir: string): string | null {
+  try {
+    const s = statSync(join(dir, READY));
+    return `${s.ino}:${s.mtimeMs}`;
+  } catch {
+    return null;
+  }
+}
+
+/** A copy in a ready own folder that's gone or won't run: the words name the folder, which the user can delete. */
+const badOwn = (tool: ToolName, dir: string, why: string) => `Rushes' own ${tool} in ${dir} ${why}. Delete that folder and Rushes will fetch it again`;
 
 /** `-version`, and for ffmpeg `-encoders`, judged. */
 async function check(t: ToolsEnv, tool: ToolName, file: string): Promise<Verdict> {
@@ -208,15 +224,21 @@ async function own(tool: ToolName): Promise<{ state: OwnState; error?: string; p
   const key = assetKey(t.platform, t.arch);
   if (!key) return { state: "unsupported" };
   const found = ownMemo.get(tool);
-  if (found) return { state: "ready", ...found };
+  if (found && existsSync(found.path)) return { state: "ready", ...found };
+  ownMemo.delete(tool);
+  const dir = ownDir(t.base);
   const file = ownBin(t, tool);
-  if (isReady(ownDir(t.base)) && existsSync(file)) {
+  // A ready folder whose copy has since gone or won't run (deleted by a cleaner, a broken disk): ensureFfmpeg fetches it
+  // again, once per process.
+  if (isReady(dir)) {
+    if (!existsSync(file)) return { state: "failed", error: badOwn(tool, dir, "is missing") };
     const v = await check(t, tool, file);
     if (v.ok) {
       ownMemo.set(tool, { path: file, version: v.version });
       return { state: "ready", path: file, version: v.version };
     }
-    return { state: "failed", error: `Rushes' own ${tool} for ${key} ${v.why}` };
+    const why = v.why === "older than 5.1" ? "is older than 5.1" : v.why === "built without libx264" ? "was built without libx264" : "didn't run";
+    return { state: "failed", error: badOwn(tool, dir, why) };
   }
   if (fetching) return { state: "fetching" };
   return failure ? { state: "failed", error: failure } : { state: "missing" };
@@ -245,7 +267,9 @@ export async function needsFfmpegFetch(): Promise<{ needed: boolean; mb: number 
   const t = current();
   const key = assetKey(t.platform, t.arch);
   const infos = await Promise.all(TOOLS.map(resolveTool));
-  return { needed: key !== null && infos.some((i) => i.source === null), mb: megabytes(key, t.assets) };
+  // A ready own folder gone bad is fetched again once per process; after that ensureFfmpeg only says which folder to delete.
+  const gaveUp = refetched && isReady(ownDir(t.base));
+  return { needed: key !== null && !gaveUp && infos.some((i) => i.source === null), mb: megabytes(key, t.assets) };
 }
 
 /**
@@ -258,10 +282,19 @@ export async function ensureFfmpeg(o: { onStart?: (mb: number) => void } = {}): 
   if (infos.every((i) => i.source !== null)) return infos;
   const key = assetKey(t.platform, t.arch);
   if (!key) throw new Error(`Rushes has no ffmpeg of its own for ${t.platform} ${t.arch}: install ffmpeg 5.1 or newer yourself`);
+  // A tool with no copy beside a ready own folder: a copy in that folder has gone or won't run. Fetch it again, once per
+  // process; after that, the words name the folder to delete, and nothing is fetched or announced again.
+  const dir = ownDir(t.base);
+  const bad = !fetching && isReady(dir) ? readyStamp(dir) : null;
+  if (bad !== null && refetched) {
+    const missing = infos.find((i) => i.source === null)!;
+    throw new Error(missing.own.error ?? `Rushes' own ${missing.tool} is missing`);
+  }
   if (!fetching) {
     o.onStart?.(megabytes(key, t.assets));
     failure = null;
-    const job = fetchOwn(t, key).finally(() => { if (fetching === job) fetching = null; });
+    if (bad !== null) refetched = true;
+    const job = fetchOwn(t, key, bad).finally(() => { if (fetching === job) fetching = null; });
     fetching = job;
     job.catch((e: Error) => { if (tools === t) failure = e.message; });
   }
@@ -278,9 +311,13 @@ const sha256 = (file: string) =>
     createReadStream(file).on("error", reject).on("data", (d) => h.update(d)).on("end", () => resolve(h.digest("hex")));
   });
 
-async function fetchOwn(t: ToolsEnv, key: AssetKey): Promise<void> {
+/** `bad`: the ready mark of a folder whose copy went bad, to replace (another process may have replaced it meanwhile). */
+async function fetchOwn(t: ToolsEnv, key: AssetKey, bad: string | null = null): Promise<void> {
   const dir = ownDir(t.base);
-  await withFetchLock(dir, () => (isReady(dir) ? true : null), async () => {
+  const done = () => (isReady(dir) && (bad === null || readyStamp(dir) !== bad) ? true : null);
+  await withFetchLock(dir, done, async () => {
+    // The bad folder stops counting as ready first; it's replaced when the new one is renamed into place.
+    if (bad !== null) await rm(join(dir, READY), { force: true });
     // One deadline for the whole fetch, both downloads together: cache.ts treats a lock or build folder older than
     // FETCH_MS + 5 min as abandoned, so a fetch that could run 2 x FETCH_MS would be taken over while still alive.
     const deadline = AbortSignal.timeout(FETCH_MS);
