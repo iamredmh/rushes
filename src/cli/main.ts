@@ -24,6 +24,7 @@ import { detectAgents } from "../server/agent/detect.js";
 import { connectorStatus, ensureConnector } from "../server/agent/connectors.js";
 import { HARNESS_IDS, type HarnessId } from "../setup/harnesses.js";
 import { runDoctor, realDoctorEnv, type DoctorEnv } from "./doctor.js";
+import type { ensureBrowser } from "../tools/browser.js";
 import type { ensureFfmpeg } from "../tools/ffmpeg.js";
 import { readyFfmpeg, setupTools } from "../tools/prepare.js";
 import { balanceFiles } from "../server/balance.js";
@@ -43,7 +44,7 @@ export interface Io {
   /** Environment for `rushes doctor`. Tests pass a fake Node version, PATH and home. */
   doctorEnv?: DoctorEnv;
   /** Tests: stand in for the ffmpeg fetch of `demo`, `balance` and `setup` (never a real download). */
-  fetchTools?: { env?: NodeJS.ProcessEnv; ffmpeg?: typeof ensureFfmpeg };
+  fetchTools?: { env?: NodeJS.ProcessEnv; ffmpeg?: typeof ensureFfmpeg; browser?: typeof ensureBrowser };
 }
 
 export const HELP = `rushes ${VERSION}: a local review desk for video made with AI agents
@@ -379,7 +380,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
         // pass a fake setupEnv) and never on a dry run. A failure here isn't setup's: opening a project tries again.
         if (!io.setupEnv && !o["dry-run"]) {
           // §43.8: ffmpeg and ffprobe, before the connectors: Rushes' own copy when the search path has no good one.
-          const lines = await setupTools({ say: io.err, ffmpeg: io.fetchTools?.ffmpeg });
+          const lines = await setupTools({ say: io.err, ffmpeg: io.fetchTools?.ffmpeg, browser: io.fetchTools?.browser });
           io.out("");
           for (const l of lines) io.out(`${l.ok ? "=" : "!"} ${l.text}`);
           await fetchConnectors(io);

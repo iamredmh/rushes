@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { VERSION } from "../src/server/app.js";
 import { SOURCE } from "../src/setup/harnesses.js";
+import { PLAYWRIGHT_VERSION } from "../src/tools/browser.js";
 import { numberWord, registeredToolNames } from "./helpers/tools.js";
 
 // §19.7: what ships to npm. Keeping this list in a test, rather than just in package.json,
@@ -13,6 +14,7 @@ describe("package.json, §19.7", () => {
     files: string[];
     version: string;
     scripts: Record<string, string>;
+    dependencies: Record<string, string>;
   };
 
   it("ships exactly dist, web-dist, skills, .claude-plugin, .mcp.json, README.md, AGENTS.md and LICENSE", () => {
@@ -21,6 +23,11 @@ describe("package.json, §19.7", () => {
 
   it("prepublishOnly builds, typechecks and runs the unit tests, never the e2e suite", () => {
     expect(pkg.scripts.prepublishOnly).toBe("npm run build && npm run typecheck && npx vitest run");
+  });
+
+  it("playwright-core is a runtime dependency at the version @playwright/test uses", () => {
+    expect(pkg.dependencies["playwright-core"]).toBe("1.63.0");
+    expect(PLAYWRIGHT_VERSION).toBe(JSON.parse(readFileSync("node_modules/@playwright/test/package.json", "utf8")).version);
   });
 
   it("is at 0.24.0", () => {

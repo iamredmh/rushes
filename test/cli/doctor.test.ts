@@ -13,6 +13,7 @@ import { lockPath } from "../../src/server/lock.js";
 import { RUSHES_DIR } from "../../src/core/store.js";
 import { createMcpServer } from "../../src/mcp/tools.js";
 import { stdioContext } from "../../src/mcp/stdio.js";
+import type { BrowserInfo } from "../../src/tools/browser.js";
 import type { ToolInfo, ToolName } from "../../src/tools/ffmpeg.js";
 
 const dirs: string[] = [];
@@ -108,6 +109,19 @@ describe("runDoctor", () => {
     const env = fakeEnv(home, home, { tools: async () => [path("ffmpeg", "7.1"), path("ffprobe", "7.1")] });
     expect(find(await runDoctor(env), "ffmpeg")).toMatchObject({ ok: true, required: false, detail: "ffmpeg 7.1 on the search path (/usr/bin/ffmpeg)." });
     expect(find(await runDoctor(env), "ffprobe")).toMatchObject({ ok: true, detail: "ffprobe 7.1 on the search path (/usr/bin/ffprobe)." });
+  });
+
+  it("the browser line: Chrome, Edge, Rushes' own, fetching, none and failed", async () => {
+    const home = await tmpHome();
+    const line = async (b: Partial<BrowserInfo>) =>
+      find(await runDoctor(fakeEnv(home, home, { browser: () => ({ source: null, name: null, path: null, own: { state: "missing" }, ...b }) })), "browser")!;
+    expect(await line({ source: "chrome", name: "Google Chrome", path: "/c" })).toMatchObject({ ok: true, required: false, detail: "Google Chrome (installed)." });
+    expect((await line({ source: "msedge", name: "Microsoft Edge", path: "/e" })).detail).toBe("Microsoft Edge (installed).");
+    expect((await line({ source: "rushes", path: "/cache/shell", own: { state: "ready" } })).detail).toBe("Rushes' own headless Chromium (/cache/shell).");
+    expect(await line({ own: { state: "fetching" } })).toMatchObject({ ok: false, required: false, detail: "Rushes is fetching a headless Chromium." });
+    expect(await line({})).toMatchObject({ ok: false, detail: "None: Rushes fetches a headless Chromium on the first HTML render.", fix: "Run rushes setup, or install Google Chrome." });
+    expect((await line({ own: { state: "failed", error: "getaddrinfo ENOTFOUND" } })).detail).toBe("Rushes couldn't fetch a headless Chromium: getaddrinfo ENOTFOUND.");
+    expect((await line({ own: { state: "failed", error: "GitHub answered 503." } })).detail).toBe("Rushes couldn't fetch a headless Chromium: GitHub answered 503.");
   });
 
   it("an ffmpeg passed over on the search path: doctor names Rushes' own copy and why", async () => {

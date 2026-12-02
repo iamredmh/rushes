@@ -1,3 +1,4 @@
+import { ensureBrowser } from "./browser.js";
 import { ensureFfmpeg, needsFfmpegFetch, resolveTool, type ToolInfo, type ToolName } from "./ffmpeg.js";
 
 /** One line of what `rushes setup` prints about a tool it makes ready. */
@@ -8,7 +9,8 @@ export interface ToolLine {
 }
 
 /** The one-time line printed before a fetch starts. */
-const gettingReady = (mb: number) => `Getting ffmpeg ready, one time, about ${mb} MB`;
+const gettingReady = (mb: number, what = "ffmpeg") => `Getting ${what} ready, one time, about ${mb} MB`;
+const gettingBrowserReady = (mb: number) => gettingReady(mb, "a headless Chromium");
 
 const TOOLS: ToolName[] = ["ffmpeg", "ffprobe"];
 
@@ -29,7 +31,9 @@ export function fetchAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
  * `rushes setup`: gets ffmpeg and ffprobe ready, fetching Rushes' own pair when the search path has no good one, and
  * says where each came from. A tool that was fine already keeps its line even when the other one's fetch fails.
  */
-export async function setupTools(o: { ffmpeg?: typeof ensureFfmpeg; say?: (line: string) => void } = {}): Promise<ToolLine[]> {
+export async function setupTools(
+  o: { ffmpeg?: typeof ensureFfmpeg; browser?: typeof ensureBrowser; say?: (line: string) => void } = {},
+): Promise<ToolLine[]> {
   const ensure = o.ffmpeg ?? ensureFfmpeg;
   const before = await Promise.all(TOOLS.map(resolveTool));
   let after: ToolInfo[] | null = null;
@@ -39,7 +43,7 @@ export async function setupTools(o: { ffmpeg?: typeof ensureFfmpeg; say?: (line:
   } catch (e) {
     error = (e as Error).message;
   }
-  return TOOLS.map((tool, i): ToolLine => {
+  const lines = TOOLS.map((tool, i): ToolLine => {
     const was = before[i]!;
     if (was.source === "path") return { tool, ok: true, text: `${tool}: on the search path` };
     if (was.source === "rushes") return { tool, ok: true, text: `${tool}: Rushes' own copy, ready` };
@@ -48,6 +52,21 @@ export async function setupTools(o: { ffmpeg?: typeof ensureFfmpeg; say?: (line:
     if (now?.source === "rushes") return { tool, ok: true, text: `${tool}: fetched Rushes' own copy` };
     return { tool, ok: false, text: `${tool}: couldn't fetch Rushes' own copy: ${error || "it is still missing"}` };
   });
+  lines.push(await setupBrowser(o.browser ?? ensureBrowser, o.say));
+  return lines;
+}
+
+/** The browser's line: an installed Chrome or Edge, Rushes' own headless Chromium (fetched now when there is none), or why not. */
+async function setupBrowser(ensure: typeof ensureBrowser, say?: (line: string) => void): Promise<ToolLine> {
+  let fetched = false;
+  try {
+    const now = await ensure({ onStart: (mb) => { fetched = true; say?.(gettingBrowserReady(mb)); } });
+    if (now.source === "chrome" || now.source === "msedge") return { tool: "browser", ok: true, text: `browser: ${now.name}` };
+    if (now.source === "rushes") return { tool: "browser", ok: true, text: fetched ? "browser: fetched a headless Chromium" : "browser: Rushes' own headless Chromium, ready" };
+    return { tool: "browser", ok: false, text: "browser: couldn't fetch a headless Chromium: it is still missing" };
+  } catch (e) {
+    return { tool: "browser", ok: false, text: `browser: couldn't fetch a headless Chromium: ${(e as Error).message}` };
+  }
 }
 
 /**
@@ -55,20 +74,28 @@ export async function setupTools(o: { ffmpeg?: typeof ensureFfmpeg; say?: (line:
  * Never throws; `onFetched` runs only when this call actually fetched, so open tabs can read the state again.
  */
 export async function prepareTools(
-  o: { env?: NodeJS.ProcessEnv; onFetched?: () => void; log?: (line: string) => void; ffmpeg?: typeof ensureFfmpeg } = {},
+  o: { env?: NodeJS.ProcessEnv; onFetched?: () => void; log?: (line: string) => void; ffmpeg?: typeof ensureFfmpeg; browser?: typeof ensureBrowser } = {},
 ): Promise<void> {
   if (!fetchAllowed(o.env ?? process.env)) return;
-  const ensure = o.ffmpeg ?? ensureFfmpeg;
-  try {
-    let fetched = false;
-    await ensure({ onStart: () => { fetched = true; } });
-    if (fetched) o.onFetched?.();
-  } catch (e) {
+  const log = (line: string) => {
     try {
-      (o.log ?? ((line) => console.error(line)))(`Rushes: ${whyFailed(e)}`);
+      (o.log ?? ((l) => console.error(l)))(line);
     } catch {
       /* a logger that throws is no reason to stop the desk */
     }
+  };
+  // ffmpeg first, then the browser; one failing never stops the other.
+  try {
+    let fetched = false;
+    await (o.ffmpeg ?? ensureFfmpeg)({ onStart: () => { fetched = true; } });
+    if (fetched) o.onFetched?.();
+  } catch (e) {
+    log(`Rushes: ${whyFailed(e)}`);
+  }
+  try {
+    await (o.browser ?? ensureBrowser)();
+  } catch (e) {
+    log(`Rushes: ${/^(Couldn't|Rushes)/.test((e as Error).message) ? (e as Error).message : `Couldn't download a headless Chromium: ${(e as Error).message}`}`);
   }
 }
 

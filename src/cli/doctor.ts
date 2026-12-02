@@ -6,6 +6,7 @@ import { harnesses, LEGACY_DETAIL, legacyMcpLaunches, mcpLaunch, mentionsLegacyS
 import { realSetupEnv } from "../setup/env.js";
 import type { SetupEnv } from "../setup/setup.js";
 import { canonicalRoot } from "../server/lock.js";
+import { browserInfo, type BrowserInfo } from "../tools/browser.js";
 import { resolveTool, type ToolInfo } from "../tools/ffmpeg.js";
 import { detectAgents, type AgentInfo } from "../server/agent/detect.js";
 import { connectorStatus, type ConnectorStatus } from "../server/agent/connectors.js";
@@ -45,6 +46,8 @@ export interface DoctorEnv extends SetupEnv {
   connector?: (agent: AgentId) => ConnectorStatus;
   /** §43.8: where ffmpeg and ffprobe come from. Without it (tests), those two lines are left out. */
   tools?: () => Promise<ToolInfo[]>;
+  /** §43.8: the browser HTML renders use. Without it (tests), that line is left out. */
+  browser?: () => BrowserInfo;
 }
 
 export function realDoctorEnv(cwd: string): DoctorEnv {
@@ -55,6 +58,7 @@ export function realDoctorEnv(cwd: string): DoctorEnv {
     agents: () => detectAgents(),
     connector: (agent) => connectorStatus(agent),
     tools: () => Promise.all((["ffmpeg", "ffprobe"] as const).map(resolveTool)),
+    browser: () => browserInfo(),
     statfs: async (path) => {
       try {
         const s = await nodeStatfs(path);
@@ -111,6 +115,19 @@ const WHY_PASSED_OVER = {
   "built without libx264": "was built without libx264",
   "didn't run": "didn't run",
 } as const;
+
+/** Doctor's browser line (§43.8): the installed Chrome or Edge, Rushes' own headless Chromium, or what is missing. Not required. */
+export function browserCheck(info: BrowserInfo): Check {
+  const base = { id: "browser", label: "browser", required: false } as const;
+  if (info.source === "chrome" || info.source === "msedge") return { ...base, ok: true, detail: `${info.name} (installed).` };
+  if (info.source === "rushes") return { ...base, ok: true, detail: `Rushes' own headless Chromium (${info.path}).` };
+  const fix = "Run rushes setup, or install Google Chrome.";
+  if (info.own.state === "fetching") return { ...base, ok: false, detail: "Rushes is fetching a headless Chromium." };
+  if (info.own.state === "failed") {
+    return { ...base, ok: false, detail: `Rushes couldn't fetch a headless Chromium: ${(info.own.error ?? "it didn't finish").replace(/\.+$/, "")}.`, fix };
+  }
+  return { ...base, ok: false, detail: "None: Rushes fetches a headless Chromium on the first HTML render.", fix };
+}
 
 /**
  * Doctor's ffmpeg and ffprobe lines (§43.8): where each comes from, and when the search path's copy was passed over, why.
@@ -284,6 +301,7 @@ async function diskSpaceCheck(env: DoctorEnv): Promise<Check | null> {
  */
 export async function runDoctor(env: DoctorEnv): Promise<Check[]> {
   const checks: Check[] = [nodeCheck(env), ...toolChecks(env.tools ? await env.tools() : [], env.platform)];
+  if (env.browser) checks.push(browserCheck(env.browser()));
 
   const all = harnesses(env.home, env.platform, env.appData);
   const present: Harness[] = [];
