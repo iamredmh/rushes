@@ -3,8 +3,10 @@ import { join } from "node:path";
 import { chooseFilm } from "../core/films.js";
 import { renameRetry } from "../core/fsRetry.js";
 import { newId } from "../core/ids.js";
-import { BROADCAST_MS, landCut, reportRender, startRender, sweep, type RenderRecord, type RenderReport, type RendersFile } from "../core/renders.js";
+import { renderEvent, type RenderPhase } from "../core/logEvents.js";
+import { BROADCAST_MS, landCut, renderLook, reportRender, startRender, sweep, type RenderRecord, type RenderReport, type RendersFile } from "../core/renders.js";
 import type { Store } from "../core/store.js";
+import { logBookFor, type LogBook } from "./logbook.js";
 
 /** Progress is written to disk at most this often; start, end, fail and sweep write at once. */
 const SAVE_MS = 5000;
@@ -26,9 +28,16 @@ export class RenderBoard {
   private seq = 0;
   /** Per record: when progress last went out, and the trailing send waiting to carry the latest value. */
   private sent = new Map<string, { at: number; trailing?: NodeJS.Timeout }>();
+  /** §43.9: where each render's one Activity line goes. */
+  private readonly log: Pick<LogBook, "renderLine">;
+  /** §43.9: running renders whose line says they went quiet. In memory only: a restart may say so again, which changes nothing. */
+  private readonly quiet = new Set<string>();
+  /** §43.9: the line writes, one after another. */
+  private lines: Promise<void> = Promise.resolve();
 
-  constructor(private readonly store: Store, opts: { now?: () => number; sweepEveryMs?: number } = {}) {
+  constructor(private readonly store: Store, opts: { now?: () => number; sweepEveryMs?: number; log?: Pick<LogBook, "renderLine"> } = {}) {
     this.now = opts.now ?? Date.now;
+    this.log = opts.log ?? logBookFor(store);
     this.path = join(store.dir, "renders.json");
     this.ready = this.load();
     this.timer = setInterval(() => void this.tick().catch((e: unknown) => console.error(`Rushes: render sweep failed: ${(e as Error).message}`)), opts.sweepEveryMs ?? SWEEP_EVERY_MS);
@@ -95,10 +104,57 @@ export class RenderBoard {
   private async tick(): Promise<void> {
     await this.ready;
     const failed = sweep(this.file, this.date());
-    if (failed.length) {
-      this.emit();
-      await this.save();
-    } else if (this.dirty) await this.save();
+    try {
+      if (failed.length) {
+        this.emit();
+        await this.save();
+      } else if (this.dirty) await this.save();
+    } finally {
+      // §43.9, whether or not renders.json could be saved: the sweep's failures, and renders that went quiet.
+      await this.sweepLines(failed);
+    }
+  }
+
+  /** The lines a sweep writes: each render it failed, and, once, each running render that reported and then went 10 minutes without word. */
+  private async sweepLines(failed: RenderRecord[]): Promise<void> {
+    for (const r of failed) {
+      this.quiet.delete(r.id);
+      await this.line(r, "failed");
+    }
+    const now = this.now();
+    for (const r of this.file.renders) {
+      if (r.state !== "running") {
+        this.quiet.delete(r.id);
+        continue;
+      }
+      if (this.quiet.has(r.id) || renderLook(r, now).kind !== "stalled") continue;
+      this.quiet.add(r.id);
+      await this.line(r, "quiet");
+    }
+  }
+
+  /**
+   * §43.9: writes the render's one Activity line for `phase`. The film's name is project.json's once its id is known, else
+   * the name the render was given. Never throws: a render report or a cut never fails because the log couldn't be written.
+   */
+  private line(record: RenderRecord, phase: RenderPhase, filmName?: string): Promise<void> {
+    // The record as it is now, and written in the order asked: a report that wakes a quiet render can't be overtaken by
+    // the sweep's "went quiet" that came just before it.
+    const r = { ...record };
+    const write = async (): Promise<void> => {
+      try {
+        let name = filmName ?? r.film;
+        if (filmName === undefined && r.filmId !== null) {
+          const project = await this.store.read("project").catch(() => null);
+          name = project?.videos.find((v) => v.id === r.filmId)?.name ?? r.film;
+        }
+        await this.log.renderLine(renderEvent(r, name, phase), new Date(r.startedAt));
+      } catch (e) {
+        console.error(`Rushes: couldn't write the render's line to the Change Log: ${(e as Error).message}`);
+      }
+    };
+    this.lines = this.lines.then(write);
+    return this.lines;
   }
 
   list(): RenderRecord[] {
@@ -129,6 +185,7 @@ export class RenderBoard {
     sweep(this.file, this.date());
     this.emit();
     await this.persist();
+    await this.line(record, "running", known?.name ?? input.film);
     return { ...record };
   }
 
@@ -141,14 +198,18 @@ export class RenderBoard {
       // Failed by this very report (an ended render's late report changes nothing).
       if (changed) {
         this.clearSent(id);
+        this.quiet.delete(id);
         this.emit();
         await this.persist();
+        await this.line(record, "failed");
       }
       return { ...record };
     }
     this.dirty = true;
     if (changed) this.progressed(id);
     if (this.dirty && this.now() - this.lastSave >= SAVE_MS) await this.persist();
+    // §43.9: word again from a render whose line says it went quiet.
+    if (r.progress !== undefined && this.quiet.delete(id)) await this.line(record, "running");
     return { ...record };
   }
 
@@ -176,13 +237,17 @@ export class RenderBoard {
     this.sent.delete(id);
   }
 
-  async landed(film: { id: string; name: string }, version: string, renderId?: string): Promise<void> {
+  /** A cut landed: ends its render (landCut) and returns the record it ended, whose line now stands for the cut; else null. */
+  async landed(film: { id: string; name: string }, version: string, renderId?: string): Promise<RenderRecord | null> {
     await this.ready;
     const record = landCut(this.file, film, version, renderId, this.date());
-    if (!record) return;
+    if (!record) return null;
     this.clearSent(record.id);
+    this.quiet.delete(record.id);
     this.emit();
     await this.persist();
+    await this.line(record, "done", film.name);
+    return { ...record };
   }
 
   close(): void {

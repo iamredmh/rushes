@@ -788,6 +788,8 @@ export function App() {
     activity: {
       projectId: projectId() ?? "",
       head: fstate.log,
+      // §43.9: a running render's line in Activity shows its percentage.
+      renders,
       project: state.project,
       // §30: Activity on a film shows its own lines and the project's.
       film: video?.id ?? null,

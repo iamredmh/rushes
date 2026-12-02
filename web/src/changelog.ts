@@ -1,6 +1,7 @@
 // §22.8: the Change Log drawer's helpers. Pure, so they're unit-tested in Node. The words and dates
 // come from src/core/logText.ts, which imports nothing but labels.ts.
 import { AREA_LABELS, dayHeading, localDate, type LogArea, type LogBy, type LogLine } from "../../src/core/logText.js";
+import type { RenderRecord } from "../../src/core/renders.js";
 import type { LaneStage, Stage } from "./types.js";
 export { AREA_LABELS, clock, localDate } from "../../src/core/logText.js";
 
@@ -100,10 +101,20 @@ export function footText(v: { entries: readonly unknown[]; earlier: number; drop
   return v.dropped > 0 ? `${count} · Earlier entries were removed` : count;
 }
 
-/** A row's accessible name, in full words: what happened, then where, when and who (the arrow and tag alone say nothing). */
-export function rowName(e: Pick<LogLine, "text" | "area" | "by">, time: string): string {
+/**
+ * A row's accessible name, in full words: what happened (with a running render's percentage, as the row shows it), then
+ * where, when and who (the arrow and tag alone say nothing).
+ */
+export function rowName(e: Pick<LogLine, "text" | "area" | "by">, time: string, pct: number | null = null): string {
   const who = e.by === "user" ? "added by you" : e.by === "agent" ? "by the agent" : "by Rushes";
-  return `${e.text} (${AREA_LABELS[e.area]}, ${time}, ${who})`;
+  return `${e.text}${pct === null ? "" : ` ${pct}%`} (${AREA_LABELS[e.area]}, ${time}, ${who})`;
+}
+
+/** §43.9: a render's line shows its render's progress while it runs, rounded; null for any other line, or no progress yet. The log never holds it. */
+export function renderPct(e: Pick<LogLine, "kind" | "ref">, renders: readonly RenderRecord[]): number | null {
+  if (e.kind !== "render" || !e.ref) return null;
+  const r = renders.find((x) => x.id === e.ref);
+  return r && r.state === "running" && r.progress !== null ? Math.round(r.progress * 100) : null;
 }
 
 /**

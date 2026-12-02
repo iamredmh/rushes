@@ -384,6 +384,8 @@
 .activity .lrow .ltext { grid-column: 2; grid-row: 2; }
 .activity .lrow .lgo { grid-column: 3; grid-row: 1; }
 .activity .lrow .lby { font-size: var(--t-small); }
+/* §43.9: a running render's percentage, after its line's words. */
+.activity .lrow .lpct { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .activity .dempty { padding: 20px 12px; font-size: var(--t-ui); }
 .activity .dbefore { margin: 10px 10px 0; }
 .activity .dfoot { padding: 8px 10px; font-size: var(--t-small); }

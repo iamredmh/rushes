@@ -127,6 +127,34 @@ function place(file: LogFile, event: LogEvent, by: LogBy, at: Date, id: string |
   return entry;
 }
 
+/**
+ * §43.9: a render's one line. The line whose kind is "render" and whose ref is the render's, wherever it is in the log,
+ * takes the event's words, film and version, keeping its id, its time (the render's start) and its place. With no such
+ * line (a new render, or one the log has trimmed or lost), a new line dated `startedAt`, put in time order.
+ */
+export function placeRenderLine(file: LogFile, event: LogEvent, by: LogBy, startedAt: Date): LogEntry {
+  const text = logText(event.text);
+  if (!text) throw new Error("A Change Log line can't be blank");
+  const ref = event.ref ?? null;
+  const line = ref === null ? undefined : file.entries.find((e) => e.kind === "render" && e.ref === ref);
+  if (line) {
+    line.text = text;
+    line.video = event.video ?? null;
+    line.version = event.version ?? null;
+    return line;
+  }
+  const entry = appendEvent(file, { ...event, merge: "never" }, by, startedAt);
+  // appendEvent puts it last; a render that started before lines already written goes back among them, by its time.
+  const t = startedAt.getTime();
+  let i = file.entries.length - 1;
+  while (i > 0 && Date.parse(file.entries[i - 1].at) > t) i--;
+  if (i < file.entries.length - 1) {
+    file.entries.splice(file.entries.length - 1, 1);
+    file.entries.splice(i, 0, entry);
+  }
+  return entry;
+}
+
 export interface BackfillSource {
   project: Project;
   batches: BatchesFile;

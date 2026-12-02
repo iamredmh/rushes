@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BY_UI, FILTERS, filterShows, footText, groupByDay, isFilter, isNews, jumpOf, newCount, ownKey, problemText, recall, remember, rowName, storageKey } from "../../web/src/changelog.js";
+import { BY_UI, FILTERS, filterShows, footText, groupByDay, isFilter, isNews, jumpOf, newCount, ownKey, problemText, recall, remember, renderPct, rowName, storageKey } from "../../web/src/changelog.js";
+import type { RenderRecord } from "../../src/core/renders.js";
 import type { LogLine } from "../../src/core/logText.js";
 
 const line = (over: Partial<LogLine>): LogLine => ({ id: "l_1", at: new Date(2026, 9, 7, 14, 32).toISOString(), area: "picture", kind: "cut", text: "x", video: null, version: null, ref: null, by: "agent", tab: null, ...over });
@@ -141,4 +142,18 @@ describe("the drawer's helpers (§22.8)", () => {
     remember(ok, storageKey("k7m2q9ab", "log-filter"), "music");
     expect(recall(ok, "rushes:k7m2q9ab:log-filter")).toBe("music");
   });
+
+  it("renderPct: a running render's percentage on its line", () => {
+    const running = (id: string): RenderRecord => ({ id, film: "hero", filmId: "hero", label: "x", expected: "v2", startedAt: "", updatedAt: "", progress: null, etaSec: null, firstProgress: null, reported: true, state: "running", endedAt: null, error: null, version: null });
+    expect(renderPct({ kind: "render", ref: "r_1" }, [{ ...running("r_1"), progress: 0.68 }])).toBe(68);
+    expect(renderPct({ kind: "cut", ref: "r_1" }, [{ ...running("r_1"), progress: 0.68 }])).toBeNull();
+    expect(renderPct({ kind: "render", ref: "r_2" }, [{ ...running("r_1"), progress: 0.68 }])).toBeNull();
+    expect(renderPct({ kind: "render", ref: "r_1" }, [running("r_1")])).toBeNull(); // no progress yet
+    expect(renderPct({ kind: "render", ref: "r_1" }, [{ ...running("r_1"), progress: 1, state: "done" }])).toBeNull(); // ended
+    expect(renderPct({ kind: "render", ref: null }, [{ ...running("r_1"), progress: 0.68 }])).toBeNull();
+    // The row's name says it too.
+    expect(rowName({ text: "Rendering Hero v2: title up", area: "picture", by: "agent" }, "10:00", 68)).toBe("Rendering Hero v2: title up 68% (Picture, 10:00, by the agent)");
+    expect(rowName({ text: "v2 added", area: "picture", by: "agent" }, "10:00")).toBe("v2 added (Picture, 10:00, by the agent)");
+  });
 });
+

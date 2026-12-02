@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { appendEvent, backfillLog, logView, undatedLines, undatedRefs } from "../../src/core/log.js";
+import { appendEvent, backfillLog, logView, placeRenderLine, undatedLines, undatedRefs } from "../../src/core/log.js";
 import {
-  FILE_FOLDERS, broughtInEvent, cutEvent, fileEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, visualEvent,
+  FILE_FOLDERS, broughtInEvent, cutEvent, fileEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, renderEvent, repliesEvent, scriptEvent, sentBackEvent, spanWords, takeEvent, variantEvent, visualEvent,
 } from "../../src/core/logEvents.js";
+import type { RenderRecord } from "../../src/core/renders.js";
 import { LOG_MAX } from "../../src/core/logText.js";
 import { LogFileSchema, type BatchesFile, type LogFile, type Project, type Script } from "../../src/core/schema.js";
 import { addFile, addVariant, addVersion } from "../../src/core/project.js";
@@ -494,5 +495,64 @@ describe("visualEvent (§25.5)", () => {
   });
   it("says only that a version was added when it has no label of its own", () => {
     expect(visualEvent({ id: "quote", name: "Quote" }, { id: "v1", note: "", file: "", label: "" }).text).toBe("“Quote” v1 added");
+  });
+});
+
+describe("§43.9: a render's one line", () => {
+  const local = (s: string) => new Date(s).toISOString();
+  const rec = (over: Partial<RenderRecord>): RenderRecord => ({
+    id: "r_1", film: "hero", filmId: "hero", label: "title up", expected: "v3",
+    startedAt: local("2026-12-02T10:00:00"), updatedAt: local("2026-12-02T10:00:00"),
+    progress: null, etaSec: null, firstProgress: null, reported: false, state: "running", endedAt: null, error: null, version: null, ...over,
+  });
+  const failedRec = rec({ state: "failed", endedAt: local("2026-12-02T10:03:00"), updatedAt: local("2026-12-02T10:03:00"), error: "ffmpeg exited 1" });
+  const stalledRec = rec({ reported: true, progress: 0.4, updatedAt: local("2026-12-02T10:04:30") });
+  const otherEvent = lineEvent("Moved the logo up", "project");
+
+  it("a render's line is updated in place however long it runs, keeping its start time", () => {
+    const f = empty();
+    const start = new Date("2026-12-02T10:00:00");
+    const first = placeRenderLine(f, renderEvent(rec({ id: "r_1", expected: "v3", label: "title up" }), "Hero", "running"), "agent", start);
+    expect(first.text).toBe("Rendering Hero v3: title up");
+    appendEvent(f, otherEvent, "user", new Date("2026-12-02T10:10:00"));
+    const done = rec({ id: "r_1", state: "done", version: "v3", endedAt: local("2026-12-02T10:20:00") });
+    placeRenderLine(f, renderEvent(done, "Hero", "done"), "agent", start);
+    const lines = f.entries.filter((e) => e.kind === "render");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ id: first.id, at: start.toISOString(), text: "Rendered Hero v3: title up · 10:00 to 10:20 (20 min)", video: "hero", version: "v3", ref: "r_1", by: "agent", area: "picture" });
+    // Its place too: still before the line written while it ran.
+    expect(f.entries.map((e) => e.kind)).toEqual(["render", "entry"]);
+    expect(LogFileSchema.safeParse(f).success).toBe(true);
+  });
+
+  it("failed and quiet words", () => {
+    expect(renderEvent(failedRec, "Hero", "failed").text).toBe("Render failed: Hero v3 · 10:00 to 10:03 · ffmpeg exited 1");
+    expect(renderEvent(stalledRec, "Hero", "quiet").text).toBe("Render went quiet: Hero v3 · no word since 10:04");
+    expect(renderEvent(rec({}), "Hero", "running")).toMatchObject({ kind: "render", area: "picture", merge: "never", ref: "r_1", video: "hero", version: null });
+    // A first cut's film has no id yet.
+    expect(renderEvent(rec({ filmId: null }), "Hero", "running").video).toBeNull();
+    expect(spanWords(40_000)).toBe("under a minute");
+    expect(spanWords(5 * 60_000)).toBe("5 min");
+    expect(spanWords(80 * 60_000)).toBe("1 h 20 min");
+    expect(spanWords(120 * 60_000)).toBe("2 h");
+  });
+
+  it("is never merged with another line, nor another line into it", () => {
+    const f = empty();
+    const start = new Date("2026-12-02T10:00:00");
+    placeRenderLine(f, renderEvent(rec({ id: "r_1" }), "Hero", "running"), "agent", start);
+    placeRenderLine(f, renderEvent(rec({ id: "r_2", expected: "v4" }), "Hero", "running"), "agent", new Date("2026-12-02T10:00:30"));
+    appendEvent(f, cutEvent(1, { id: "hero", name: "Hero" }, { id: "v5", note: "v5: other", file: "a.mp4" }), "agent", new Date("2026-12-02T10:01:00"));
+    expect(texts(f)).toEqual(["v5 added: other", "Rendering Hero v4: title up", "Rendering Hero v3: title up"]);
+  });
+
+  it("a line the log no longer has (trimmed or deleted) comes back as a new line at the render's start, in time order", () => {
+    const f = empty();
+    appendEvent(f, otherEvent, "user", new Date("2026-12-02T09:00:00"));
+    appendEvent(f, lineEvent("Later", "project"), "user", new Date("2026-12-02T10:30:00"));
+    const start = new Date("2026-12-02T10:00:00");
+    const line = placeRenderLine(f, renderEvent(rec({ state: "done", version: "v3", endedAt: local("2026-12-02T10:20:00") }), "Hero", "done"), "agent", start);
+    expect(line.at).toBe(start.toISOString());
+    expect(f.entries.map((e) => e.text)).toEqual(["Moved the logo up", "Rendered Hero v3: title up · 10:00 to 10:20 (20 min)", "Later"]);
   });
 });

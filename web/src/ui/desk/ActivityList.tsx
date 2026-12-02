@@ -4,10 +4,11 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../../api.js";
 import {
-  AREA_LABELS, BY_UI, FILTERS, clock, filterShows, footText, groupByDay, isFilter, jumpOf, localDate, newCount, ownKey, problemText, recall, remember, rowName, storageKey,
+  AREA_LABELS, BY_UI, FILTERS, clock, filterShows, footText, groupByDay, isFilter, jumpOf, localDate, newCount, ownKey, problemText, recall, remember, renderPct, rowName, storageKey,
   type Filter, type JumpTarget, sessionStore } from "../../changelog.js";
 import { Icon } from "../Icon.js";
 import type { LogHead, LogLine, LogView, Note, Project, Stage } from "../../types.js";
+import type { RenderRecord } from "../../../../src/core/renders.js";
 import { onFilm } from "../../lib.js";
 import type { ChangeLogState } from "../ChangeLog.js";
 import { AttentionRow } from "./AttentionRow.js";
@@ -43,9 +44,11 @@ export interface ActivityListProps {
   live?: ComponentChildren;
   /** Esc from inside the list: the panel takes focus back to its Activity tab. */
   onEscape(): void;
+  /** §43.9: the renders the desk knows of, so a running render's line shows its percentage (never written to the log). */
+  renders: readonly RenderRecord[];
 }
 
-function Row({ entry: e, to, onGo }: { entry: LogLine; to: JumpTarget | null; onGo(to: JumpTarget): void }) {
+function Row({ entry: e, to, pct, onGo }: { entry: LogLine; to: JumpTarget | null; pct: number | null; onGo(to: JumpTarget): void }) {
   const time = clock(new Date(e.at));
   const inner = (
     <>
@@ -53,6 +56,7 @@ function Row({ entry: e, to, onGo }: { entry: LogLine; to: JumpTarget | null; on
       <span class={`ltag ${e.area}`}>{AREA_LABELS[e.area]}</span>
       <span class="ltext" dir="auto">
         {e.text}
+        {pct !== null && <span class="lpct"> {pct}%</span>}
         <span class="lby">{BY_UI[e.by]}</span>
       </span>
       <span class="lgo" aria-hidden="true">{to ? "›" : ""}</span>
@@ -60,13 +64,13 @@ function Row({ entry: e, to, onGo }: { entry: LogLine; to: JumpTarget | null; on
   );
   // R14: a row with somewhere to go is a button; the rest are text, so Tab doesn't stop on every line.
   return to ? (
-    <button type="button" class="lrow" data-entry={e.id} data-go="" aria-label={rowName(e, time)} onClick={() => onGo(to)}>{inner}</button>
+    <button type="button" class="lrow" data-entry={e.id} data-go="" aria-label={rowName(e, time, pct)} onClick={() => onGo(to)}>{inner}</button>
   ) : (
     <div class="lrow" data-entry={e.id}>{inner}</div>
   );
 }
 
-export function ActivityList({ log, projectId, head, project, stage, film, notes, toast, onJump, live, onEscape }: ActivityListProps) {
+export function ActivityList({ log, projectId, head, project, stage, film, notes, toast, onJump, live, onEscape, renders }: ActivityListProps) {
   const [filter, setFilter] = useState<Filter>(() => {
     const saved = recall(session(), storageKey(projectId, "log-filter"));
     return isFilter(saved) ? saved : "all";
@@ -209,6 +213,10 @@ export function ActivityList({ log, projectId, head, project, stage, film, notes
   const today = localDate(new Date());
   // §30: this film's lines and the project's.
   const onScreen = useMemo(() => (view ? view.entries.filter((e) => onFilm(e, film, project, notes)) : []), [view, film, project, notes]);
+  // §43.9: the rows are built again only when a running render's percentage moves, not on every renders event.
+  const pctKey = renders.filter((r) => r.state === "running" && r.progress !== null).map((r) => `${r.id}:${Math.round(r.progress! * 100)}`).join(",");
+  const rendersNow = useRef(renders);
+  rendersNow.current = renders;
   const rows = useMemo(() => {
     if (!view) return null;
     return groupByDay(onScreen, new Date()).map((g) => (
@@ -217,13 +225,13 @@ export function ActivityList({ log, projectId, head, project, stage, film, notes
         <ul>
           {g.entries.map((e) => (
             <li key={e.id}>
-              {e.kind === "attention" && !e.resolved ? <AttentionRow entry={e} toast={toastLatest} /> : <Row entry={e} to={jumpOf(e, project)} onGo={goLatest} />}
+              {e.kind === "attention" && !e.resolved ? <AttentionRow entry={e} toast={toastLatest} /> : <Row entry={e} to={jumpOf(e, project)} pct={renderPct(e, rendersNow.current)} onGo={goLatest} />}
             </li>
           ))}
         </ul>
       </div>
     ));
-  }, [view, onScreen, project, today]);
+  }, [view, onScreen, project, today, pctKey]);
 
   const fresh = view && waiting ? newCount(view.entries, waiting.entries) : 0;
   const nothing = view !== null && view.total === 0 && view.undated.length === 0;

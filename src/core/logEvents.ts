@@ -2,7 +2,8 @@
 // names, never from a note's or a reply's text. R9 fixes the wording.
 import { clip, oneLineOf, shortLabel, type Labelled } from "./labels.js";
 import type { LogEvent } from "./log.js";
-import { PICKS_MERGE_MS, type LogArea } from "./logText.js";
+import { PICKS_MERGE_MS, clock, type LogArea } from "./logText.js";
+import type { RenderRecord } from "./renders.js";
 import type { Batch, FileEntry, FileKind, Lane, LaneStage, Note, Picks, Project, Section, Stage, Take, Variant, Video, Visual } from "./schema.js";
 
 /** The tabs' own names, as the dashboard shows them. */
@@ -267,3 +268,40 @@ export function broughtInEvent(added: { lane?: string; variant?: string }[], cut
 export function lineEvent(text: string, area: LogArea, link: { video?: string | null; version?: string | null; ref?: string | null } = {}): LogEvent {
   return { area, kind: "entry", merge: "once", text, ...link };
 }
+
+/** §43.9: what a render's one line says: as it runs, once it has landed, failed, or gone quiet. */
+export type RenderPhase = "running" | "done" | "failed" | "quiet";
+
+const MINUTE_MS = 60_000;
+
+/** How long a render took, in words: "under a minute", "5 min", "1 h 20 min", "2 h". */
+export function spanWords(ms: number): string {
+  if (!(ms >= MINUTE_MS)) return "under a minute";
+  const minutes = Math.round(ms / MINUTE_MS);
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/**
+ * §43.9: "Rendering Hero v3: title up", "Rendered Hero v3: title up · 10:00 to 10:05 (5 min)", "Render failed: Hero v3 ·
+ * 10:00 to 10:03 · <error>", "Render went quiet: Hero v3 · no word since 10:04". One line per render (its `ref`, the
+ * render's id), never merged, updated in place by log.ts placeRenderLine. Progress is never written.
+ */
+export function renderEvent(r: RenderRecord, filmName: string, phase: RenderPhase): LogEvent {
+  const film = named(filmName, PLACE_MAX) || named(r.film, PLACE_MAX) || "A film";
+  const version = r.version ?? r.expected;
+  const label = named(r.label, NAME_MAX);
+  const what = `${film} ${version}${label ? `: ${label}` : ""}`;
+  const start = new Date(r.startedAt);
+  const end = new Date(r.endedAt ?? r.updatedAt);
+  const span = `${clock(start)} to ${clock(end)}`;
+  const text =
+    phase === "running" ? `Rendering ${what}`
+    : phase === "done" ? `Rendered ${what} · ${span} (${spanWords(end.getTime() - start.getTime())})`
+    : phase === "failed" ? `Render failed: ${film} ${version} · ${span} · ${oneLineOf(r.error ?? "") || "The render failed"}`
+    : `Render went quiet: ${film} ${version} · no word since ${clock(new Date(r.updatedAt))}`;
+  return { area: "picture", kind: "render", merge: "never", text, ref: r.id, video: r.filmId, version: r.version };
+}
+

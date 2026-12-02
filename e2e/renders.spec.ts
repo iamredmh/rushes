@@ -1,5 +1,12 @@
 // §43.4: the Rendering chip beside the film. It shows what the agent reports through /api/renders, never a proxy job.
-import { currentFilm, cutButton, expect, pickFilm, hasFfmpeg, openProxiesTab, test, videoReady, type Rushes } from "./fixture.js";
+import { spawn } from "node:child_process";
+import { copyFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { activity, currentFilm, cutButton, expect, pickFilm, pickVersion, hasFfmpeg, openActivity, openProxiesTab, test, videoReady, type Rushes } from "./fixture.js";
+
+const CLI = fileURLToPath(new URL("../dist/cli/index.js", import.meta.url));
+const CLIP = fileURLToPath(new URL("./fixtures/clip.mp4", import.meta.url));
 
 /** The project's id, from the dashboard URL. */
 const projectOf = (rushes: Rushes) => rushes.url.match(/\/p\/([a-z2-9]{8})\//)![1];
@@ -102,6 +109,52 @@ test("a render that stops reporting turns the chip into an amber alert icon, its
   await expect(page.locator(".rchipmenu")).toContainText("no word for 11 min");
   await expect(page.locator(".tiplayer")).not.toHaveClass(/\bshow\b/); // the tip gives way to the list
   await page.keyboard.press("Escape");
+});
+
+test("rushes render shows in the chip and one Activity line, and lands the cut", async ({ page, rushes }) => {
+  await rushes.addCut("v1: first pass");
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await openActivity(page);
+  const rows = activity(page).locator(".lrow");
+  await expect(rows).toHaveText([/v1 added: first pass/]);
+  // The render's output, ready before the command runs: the command only reports progress.
+  const out = join(rushes.root, "renders", "hero_v2.mp4");
+  await copyFile(CLIP, out);
+  const script = 'console.log("20%"); setTimeout(() => { console.log("80%"); setTimeout(() => {}, 2500); }, 2500);';
+  // Command mode never fetches tools; the desk's own config folder, as the server's (e2e/fixture.ts).
+  const child = spawn(process.execPath, [CLI, "render", "--dir", rushes.root, "--film", "Hero", "--label", "title up", "--out", out, "--", process.execPath, "-e", script], {
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, RUSHES_FETCH_TOOLS: "0", XDG_CONFIG_HOME: join(dirname(rushes.root), "config") },
+  });
+  let said = "";
+  child.stdout!.on("data", (d) => (said += d));
+  child.stderr!.on("data", (d) => (said += d));
+  const exited = new Promise<number | null>((ok) => child.on("close", (code) => ok(code)));
+  try {
+    const chip = page.locator(".renderchip");
+    await expect(chip).toContainText("Rendering");
+    const line = rows.filter({ hasText: "Rendering Hero v2: title up" });
+    await expect(line).toHaveCount(1);
+    await expect(line.locator(".lpct")).toHaveText(" 80%");
+    await expect(line).toHaveAccessibleName(/^Rendering Hero v2: title up 80% \(Picture, \d\d:\d\d, by the agent\)$/);
+    await chip.locator("button").first().click();
+    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "80");
+    await page.keyboard.press("Escape");
+    expect(await exited, said).toBe(0);
+    await expect(chip).toContainText("Rendered");
+    // One line for the render, now saying it was rendered; the cut it landed as writes none of its own.
+    await expect(rows).toHaveText([/^\d\d:\d\dPicture/, /v1 added: first pass/]);
+    await expect(rows.first()).toContainText(/Rendered Hero v2: title up · \d\d:\d\d to \d\d:\d\d \(under a minute\)/);
+    await expect(rows.first().locator(".lpct")).toHaveCount(0);
+    await expect(rows.filter({ hasText: "v2 added" })).toHaveCount(0);
+    // The line opens its cut: from v1, it goes to v2.
+    await pickVersion(page, "v1");
+    await rows.first().click();
+    await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
+  } finally {
+    if (child.exitCode === null) child.kill("SIGTERM");
+  }
 });
 
 test.describe("proxy jobs", () => {

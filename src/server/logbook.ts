@@ -4,10 +4,10 @@
 import { rename, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { CorruptFileError } from "../core/errors.js";
-import { appendEvent, backfillLog, lineOnFilm, logView, type FilmContext, type LogEvent, type LogQuery, type LogView, type UndatedContext } from "../core/log.js";
+import { appendEvent, backfillLog, lineOnFilm, logView, placeRenderLine, type FilmContext, type LogEvent, type LogQuery, type LogView, type UndatedContext } from "../core/log.js";
 import { isOpenAttention } from "../core/attention.js";
 import { allSections } from "../core/script.js";
-import { LOG_MAX, logMarkdown, type LogBy } from "../core/logText.js";
+import { LOG_MAX, logMarkdown, logText, type LogBy } from "../core/logText.js";
 import type { LogEntry, LogFile, Project } from "../core/schema.js";
 import type { Store } from "../core/store.js";
 
@@ -207,6 +207,31 @@ export class LogBook {
       this.known = false;
       await this.ready();
       return (await write()).result;
+    }
+  }
+
+  /**
+   * §43.9: a render's one line, written or updated in place (log.ts placeRenderLine) through `change`. Words it already
+   * has are left alone, so nothing is written. Like `add`, a failure is counted and logged, never thrown: the render
+   * report or the cut it goes with has already happened.
+   */
+  async renderLine(event: LogEvent, startedAt: Date): Promise<LogEntry | null> {
+    let same: LogEntry | null = null;
+    try {
+      return await this.change((f) => {
+        const text = logText(event.text);
+        const line = f.entries.find((e) => e.kind === "render" && e.ref === (event.ref ?? null));
+        if (line && line.text === text && line.video === (event.video ?? null) && line.version === (event.version ?? null)) {
+          same = line;
+          throw UNCHANGED;
+        }
+        return placeRenderLine(f, event, "agent", startedAt);
+      });
+    } catch (e) {
+      if (e === UNCHANGED) return same;
+      this.failures += 1;
+      console.error(`Rushes: couldn't write to the Change Log: ${(e as Error).message}`);
+      return null;
     }
   }
 

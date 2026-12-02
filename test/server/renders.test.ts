@@ -3,15 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { tmpProject } from "../helpers/tmp.js";
 import { createApp } from "../../src/server/app.js";
 import { RenderBoard } from "../../src/server/renders.js";
+import { logBookFor } from "../../src/server/logbook.js";
+import { renderEvent } from "../../src/core/logEvents.js";
 
 const boards: RenderBoard[] = [];
 
-async function setup() {
+async function setup(opts: ConstructorParameters<typeof RenderBoard>[1] = {}) {
   const { store } = await tmpProject("lumen");
   await store.update("project", (p) => {
     p.videos.push({ id: "f1", name: "Film one", versions: [{ id: "v1", file: "renders/v1.mp4", duration: 2, fps: 30, addedAt: "2026-12-01T10:00:00.000Z", note: "", label: "", shots: [], proxies: {}, width: 1280, height: 720, formats: [] }], lockedVersion: null } as any);
   });
-  const board = new RenderBoard(store);
+  const board = new RenderBoard(store, opts);
   boards.push(board);
   const app = createApp(store, { renders: board });
   const projectId = (await (await app.request("/api/health")).json()).id as string;
@@ -177,3 +179,124 @@ describe("§43.2 render board", () => {
     err.mockRestore();
   });
 });
+
+describe("§43.9 renders in Activity", () => {
+  const renderLines = async (call: Awaited<ReturnType<typeof setup>>["call"]) =>
+    ((await call("GET", "/api/log?limit=100")).json.entries as { kind: string; text: string; ref: string | null; at: string; video: string | null; version: string | null; by: string }[]).filter((e) => e.kind === "render");
+  const allTexts = async (call: Awaited<ReturnType<typeof setup>>["call"]) => ((await call("GET", "/api/log?limit=100")).json.entries as { text: string }[]).map((e) => e.text);
+
+  it("a render writes one line as it starts, by the agent, on its film", async () => {
+    const { post, call } = await setup();
+    const { json } = await post("/api/renders", { film: "Film one", label: "title up" });
+    const lines = await renderLines(call);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ text: "Rendering Film one v2: title up", ref: json.id, video: "f1", version: null, by: "agent" });
+  });
+
+  it("a tracked render's cut writes no separate cut line; an untracked cut still does", async () => {
+    const { post, call, board } = await setup();
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    const started = (await renderLines(call))[0];
+    const cut = await post("/api/versions", { video: "f1", file: "renders/v2.mp4", render: json.id });
+    expect(cut.status).toBe(201);
+    const lines = await renderLines(call);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ at: started.at, video: "f1", version: "v2", ref: json.id });
+    expect(lines[0].text).toMatch(/^Rendered Film one v2: title up · \d\d:\d\d to \d\d:\d\d \(under a minute\)$/);
+    expect((await allTexts(call)).filter((t) => t.includes("v2 added"))).toEqual([]);
+    // No render running: the cut writes its own line, as it always has.
+    await post("/api/versions", { video: "f1", file: "renders/v3.mp4", note: "v3: shorter end" });
+    expect(await allTexts(call)).toContain("v3 added: shorter end");
+    expect(await renderLines(call)).toHaveLength(1);
+    // landed answers the record it ended, or null.
+    expect(await board.landed({ id: "f1", name: "Film one" }, "v4")).toBeNull();
+  });
+
+  it("a failed report writes the failed words on the same line", async () => {
+    const { post, call, projectId } = await setup();
+    const { json } = await post("/api/renders", { film: "f1", label: "bad one" });
+    await post(`/api/renders/${json.id}`, { state: "failed", error: "ffmpeg exited 1" }, { "x-rushes-project": projectId });
+    const lines = await renderLines(call);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].text).toMatch(/^Render failed: Film one v2 · \d\d:\d\d to \d\d:\d\d · ffmpeg exited 1$/);
+  });
+
+  it("a render goes quiet after 10 minutes without word, and back to Rendering when it reports", async () => {
+    let t = new Date("2026-12-02T10:00:00").getTime();
+    const { store, post, call, board, projectId } = await setup({ now: () => t, sweepEveryMs: 3_600_000 });
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    t += 60_000;
+    await post(`/api/renders/${json.id}`, { progress: 0.4 }, { "x-rushes-project": projectId });
+    t += 11 * 60_000;
+    await (board as any).tick();
+    let lines = await renderLines(call);
+    expect(lines.map((l) => l.text)).toEqual(["Render went quiet: Film one v2 · no word since 10:01"]);
+    // A second tick while still quiet writes nothing new.
+    const rev = (await store.read("log")).rev;
+    await (board as any).tick();
+    expect((await store.read("log")).rev).toBe(rev);
+    await post(`/api/renders/${json.id}`, { progress: 0.5 }, { "x-rushes-project": projectId });
+    lines = await renderLines(call);
+    expect(lines.map((l) => l.text)).toEqual(["Rendering Film one v2: title up"]);
+    // And quiet again, the same line.
+    t += 11 * 60_000;
+    await (board as any).tick();
+    lines = await renderLines(call);
+    expect(lines.map((l) => l.text)).toEqual(["Render went quiet: Film one v2 · no word since 10:12"]);
+  });
+
+  it("a render that never reported is never called quiet", async () => {
+    let t = new Date("2026-12-02T10:00:00").getTime();
+    const { post, call, board } = await setup({ now: () => t, sweepEveryMs: 3_600_000 });
+    await post("/api/renders", { film: "f1", label: "title up" });
+    t += 3 * 3_600_000;
+    await (board as any).tick();
+    expect((await renderLines(call)).map((l) => l.text)).toEqual(["Rendering Film one v2: title up"]);
+  });
+
+  it("a render the sweep gives up on is failed on its line", async () => {
+    let t = new Date("2026-12-02T10:00:00").getTime();
+    const { post, call, board, projectId } = await setup({ now: () => t, sweepEveryMs: 3_600_000 });
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    await post(`/api/renders/${json.id}`, { progress: 0.4 }, { "x-rushes-project": projectId });
+    t += 2 * 3_600_000 + 60_000;
+    await (board as any).tick();
+    expect((await renderLines(call)).map((l) => l.text)).toEqual(["Render failed: Film one v2 · 10:00 to 12:01 · No word from the render for 2 hours"]);
+  });
+
+  it("a film's name comes from project.json; a new film's from the name the render was given", async () => {
+    const { store, post, call } = await setup();
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    await store.update("project", (p) => {
+      p.videos[0].name = "Renamed";
+    });
+    await post("/api/versions", { video: "f1", file: "renders/v2.mp4", render: json.id });
+    await post("/api/renders", { film: "Teaser", label: "first" });
+    expect((await renderLines(call)).map((l) => l.text.split(":")[0])).toEqual(["Rendering Teaser v1", "Rendered Renamed v2"]);
+  });
+
+  it("a log that can't be written never fails a render or a cut", async () => {
+    const log = { renderLine: vi.fn().mockRejectedValue(new Error("disk full")) };
+    const { post } = await setup({ log });
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const started = await post("/api/renders", { film: "f1", label: "x" });
+    expect(started.status).toBe(201);
+    expect((await post("/api/versions", { video: "f1", file: "renders/v2.mp4", render: started.json.id })).status).toBe(201);
+    expect(log.renderLine).toHaveBeenCalledTimes(2);
+    err.mockRestore();
+  });
+
+  it("LogBook.renderLine counts and logs a write that fails, and never throws", async () => {
+    const { store } = await tmpProject("lumen");
+    const book = logBookFor(store);
+    await book.ready();
+    vi.spyOn(store, "update").mockRejectedValue(new Error("disk full"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const r = { id: "r_1", film: "hero", filmId: null, label: "x", expected: "v1", startedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), progress: null, etaSec: null, firstProgress: null, reported: false, state: "running" as const, endedAt: null, error: null, version: null };
+    expect(await book.renderLine(renderEvent(r, "Hero", "running"), new Date(r.startedAt))).toBeNull();
+    expect(book.failures).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("disk full"));
+    err.mockRestore();
+  });
+});
+

@@ -1521,7 +1521,13 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // ("v2 and its 9:16 added: …"), rather than a line per shape.
     // §26: a cut on a shelved film brings it back; the Change Log says so, then says what was added.
     if (restored) await log.add(() => filmEvent(result.video, false), by(c));
-    await log.add(() => cutEvent(films, result.video, result.version, result.version.formats.map((f) => f.label)), by(c));
+    // §43.3: the cut ends its render. The cut is already saved, so a board failure is told, never refused.
+    const ended = await renders.landed({ id: result.video.id, name: result.video.name }, result.version.id, b.render).catch((e: unknown) => {
+      console.error(`Rushes: couldn't end the render: ${(e as Error).message}`);
+      return null;
+    });
+    // §43.9: a tracked render's line ("Rendered Hero v3: …") stands for its cut, so the cut writes none of its own.
+    if (!ended) await log.add(() => cutEvent(films, result.video, result.version, result.version.formats.map((f) => f.label)), by(c));
     // §42.3: notes made on the Live preview, not yet sent, move to the cut that rendered it and get their frames from it.
     const previous = known?.versions.at(-1)?.id ?? null;
     if (previous && previous !== result.version.id) {
@@ -1556,8 +1562,6 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // §31.4: a project that has just gained its second film moves what was on no film to the first one.
     if (films > 1) await moveToFirstFilmOnce(store, log).catch((e: unknown) => console.error(`Rushes: couldn't move what was on no film: ${(e as Error).message}`));
     const warnings = { ...(formatWarnings.length ? { formatWarnings } : {}), ...(planNote ? { planWarning: planNote } : {}) };
-    // §43.3: the cut ends its render. The cut is already saved, so a board failure is told, never refused.
-    await renders.landed({ id: result.video.id, name: result.video.name }, result.version.id, b.render).catch((e: unknown) => console.error(`Rushes: couldn't end the render: ${(e as Error).message}`));
     const reply = { video: result.video, version: result.version, ...(restored ? { restored: true } : {}) };
     if (lockedVersion) return c.json({ ...reply, ...proxy, ...warnings, warning: `Picture is locked at ${lockedVersion}` }, 201);
     return c.json({ ...reply, ...proxy, ...warnings }, 201);
