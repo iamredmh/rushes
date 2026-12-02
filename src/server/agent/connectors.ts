@@ -2,13 +2,16 @@
 // Installed with --omit=optional, so the native agent each adapter bundles (about 350 MB each) is left out: the adapter
 // runs the user's own claude or codex instead (CLAUDE_CODE_EXECUTABLE, CODEX_PATH). Run from the cache folder with the
 // npm that came with this Node, so a project's own .npmrc can't send the download elsewhere.
-import { readFileSync, rmSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { renameRetry } from "../../core/fsRetry.js";
-import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import type { AgentId } from "../../core/schema.js";
-import { findOnPath, killTree, npmCliScript, spawnEnv, spawnProgram } from "./spawn.js";
+import { FETCH_MS, READY, buildFolder, cacheDir, finishBuild, removeTree, sweepBuilds, trackChild, withFetchLock } from "../../tools/cache.js";
+import { findOnPath, npmCliScript, spawnEnv, spawnProgram } from "./spawn.js";
+
+// §43.8: the cache folder and its fetch machinery moved to src/tools/cache.ts, shared with Rushes' own ffmpeg and browser.
+export { cacheDir, FETCH_MS };
 
 /*
  * Checked 17 Nov 2026 with `npm view <pkg> version`:
@@ -26,25 +29,10 @@ export const ADAPTERS: Record<AgentId, { pkg: string; version: string }> = {
   codex: { pkg: "@agentclientprotocol/codex-acp", version: "2.7.0" },
 };
 
-/** How long one fetch may take before it's given up (a slow link, a proxy that never answers). */
-export const FETCH_MS = 15 * 60_000;
-
-/** The user's cache folder for Rushes: $XDG_CACHE_HOME/rushes, else the platform's own. */
-export function cacheDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, home = homedir()): string {
-  const x = env.XDG_CACHE_HOME;
-  if (x && isAbsolute(x)) return join(x, "rushes");
-  if (platform === "darwin") return join(home, "Library", "Caches", "rushes");
-  if (platform === "win32") return join(env.LOCALAPPDATA || join(home, "AppData", "Local"), "rushes", "Cache");
-  return join(home, ".cache", "rushes");
-}
-
 /** This adapter version's own folder. */
 export function connectorDir(agent: AgentId, base = cacheDir()): string {
   return join(base, "connectors", `${agent}-${ADAPTERS[agent].version}`);
 }
-
-/** Written last, after the install: a folder without it is never used. */
-const READY = ".rushes-ready";
 
 /** The adapter's JS entry (its package's bin), when its folder is complete. */
 export function connectorEntry(agent: AgentId, base = cacheDir()): string | null {
@@ -67,24 +55,6 @@ export interface ConnectorStatus {
   error?: string;
 }
 
-// §42.5: what a graceful exit must not leave behind: the install folders being built and the npm running in them. A killed
-// process (SIGKILL, a crash, the power) can't tidy up, so the next start sweeps what it left (sweepStale).
-const activeTmp = new Set<string>();
-const npmChildren = new Set<ReturnType<typeof spawnProgram>>();
-let exitHooked = false;
-function hookExit(): void {
-  if (exitHooked) return;
-  exitHooked = true;
-  process.once("exit", () => {
-    for (const c of npmChildren) {
-      try { killTree(c, "SIGKILL"); } catch { /* already gone */ }
-    }
-    for (const t of activeTmp) {
-      try { rmSync(t, { recursive: true, force: true }); } catch { /* the next start sweeps it */ }
-    }
-  });
-}
-
 /** How a fetch runs npm. Tests inject a fake. */
 export type NpmRunner = (args: string[], cwd: string) => Promise<{ code: number | null; out: string }>;
 
@@ -96,9 +66,7 @@ export const defaultNpm: NpmRunner = (args, cwd) =>
     if (!file) return resolve({ code: null, out: "npm isn't installed with this Node" });
     const child = spawnProgram(file, script ? [script, ...args] : args, { cwd, env: spawnEnv(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
     // §42.5: ended with this process, so an install never carries on (and finishes) with nobody left to tidy it.
-    npmChildren.add(child);
-    hookExit();
-    child.once("close", () => npmChildren.delete(child));
+    trackChild(child);
     let out = "";
     const keep = (d: Buffer) => { out = (out + d.toString()).slice(-8192); };
     child.stdout?.on("data", keep);
@@ -115,92 +83,12 @@ function npmError(out: string): string {
   return (err.find((l) => /ENOTFOUND|ETIMEDOUT|ECONNREFUSED|EAI_AGAIN|network|proxy|E404|EACCES|ENOSPC/i.test(l)) ?? err[0] ?? lines.at(-1) ?? "npm failed").slice(0, 300);
 }
 
-/** Removes a tree without ever throwing: a busy folder (an indexer, an antivirus) is retried, then left for the sweep. */
-async function removeTree(path: string): Promise<void> {
-  await rm(path, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 }).catch(() => undefined);
-}
-
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const pidAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
-/** A fetch started this long ago is over: it was killed at FETCH_MS, so anything older was abandoned (a reused pid, say). */
-const STALE_MS = FETCH_MS + 5 * 60_000;
-/** How often a process waiting on another's fetch looks again. */
-const LOCK_POLL_MS = 500;
-/** A lock folder with no owner note yet is only this new when it was made a moment ago. */
-const LOCK_NEW_MS = 10_000;
-
 /**
  * §42.5: deletes the install folders a killed process left: `<adapter>.tmp-<pid>-<time>` whose process is gone, or that is
  * older than any fetch can run. A folder a live process is building now is left alone. Never throws. Returns what it removed.
  */
-export async function sweepStale(base = cacheDir(), now = Date.now()): Promise<string[]> {
-  const root = join(base, "connectors");
-  let names: string[];
-  try {
-    names = await readdir(root);
-  } catch {
-    return [];
-  }
-  const removed: string[] = [];
-  for (const name of names) {
-    const m = /\.tmp-(\d+)-(\d+)$/.exec(name);
-    if (!m) continue;
-    const dir = join(root, name);
-    if (activeTmp.has(dir)) continue;
-    if (pidAlive(Number(m[1])) && now - Number(m[2]) <= STALE_MS) continue;
-    await removeTree(dir);
-    removed.push(name);
-  }
-  return removed;
-}
-
-/** Whether the lock folder's owner is gone or has held it longer than a fetch can take. */
-async function lockStale(lock: string, now = Date.now()): Promise<boolean> {
-  try {
-    const [pid, at] = (await readFile(join(lock, "owner"), "utf8")).trim().split(" ").map(Number);
-    return !pidAlive(pid) || now - at > STALE_MS;
-  } catch {
-    // No owner note: the folder was made a moment ago (its owner is writing the note), or its owner died before writing it.
-    const info = await stat(lock).catch(() => null);
-    return !info || now - info.mtimeMs > LOCK_NEW_MS;
-  }
-}
-
-type Held = { ready: string } | { release: () => Promise<void> };
-
-/**
- * §42.5: one process at a time fetches an adapter version. The desks, the MCP servers and the CLI all start together, and
- * each used to download its own copy (77 MB for Claude), then leave it behind when it was stopped before it could tidy up.
- * The others now wait for the one fetching, and use its result. A lock whose owner has died is taken over.
- */
-async function takeLock(agent: AgentId, base: string, dir: string): Promise<Held> {
-  const lock = `${dir}.lock`;
-  const deadline = Date.now() + STALE_MS;
-  await mkdir(dirname(lock), { recursive: true });
-  for (;;) {
-    const ready = connectorEntry(agent, base);
-    if (ready) return { ready };
-    try {
-      await mkdir(lock);
-      await writeFile(join(lock, "owner"), `${process.pid} ${Date.now()}\n`);
-      return { release: () => removeTree(lock) };
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-    }
-    if ((await lockStale(lock)) || Date.now() > deadline) {
-      await removeTree(lock);
-      continue;
-    }
-    await sleep(LOCK_POLL_MS);
-  }
+export function sweepStale(base = cacheDir(), now = Date.now()): Promise<string[]> {
+  return sweepBuilds(join(base, "connectors"), now);
 }
 
 let pending = new Map<string, Promise<string>>();
@@ -240,24 +128,17 @@ export function ensureConnector(agent: AgentId, o: { base?: string; npm?: NpmRun
 }
 
 async function fetchConnector(agent: AgentId, base: string, npm: NpmRunner): Promise<string> {
-  const dir = connectorDir(agent, base);
-  const held = await takeLock(agent, base, dir);
-  if ("ready" in held) return held.ready;
-  try {
+  return withFetchLock(connectorDir(agent, base), () => connectorEntry(agent, base), async () => {
     // What an earlier process left (killed mid-fetch) goes now, while no other fetch of this adapter is running.
     await sweepStale(base);
-    return await install(agent, base, npm);
-  } finally {
-    await held.release();
-  }
+    return install(agent, base, npm);
+  });
 }
 
 async function install(agent: AgentId, base: string, npm: NpmRunner): Promise<string> {
   const { pkg, version } = ADAPTERS[agent];
   const dir = connectorDir(agent, base);
-  const tmp = `${dir}.tmp-${process.pid}-${Date.now()}`;
-  hookExit();
-  activeTmp.add(tmp);
+  const tmp = buildFolder(dir);
   await mkdir(tmp, { recursive: true });
   // A package.json of its own, so npm treats the folder as the project and never climbs to a parent's.
   await writeFile(join(tmp, "package.json"), JSON.stringify({ name: "rushes-connector", private: true }) + "\n");
@@ -284,7 +165,7 @@ async function install(agent: AgentId, base: string, npm: NpmRunner): Promise<st
     await removeTree(tmp);
     throw e;
   } finally {
-    activeTmp.delete(tmp);
+    finishBuild(tmp);
   }
   const entry = connectorEntry(agent, base);
   if (!entry) throw new Error(`The ${agent === "claude" ? "Claude Code" : "Codex"} connector downloaded but its start file is missing`);
