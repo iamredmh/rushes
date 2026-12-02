@@ -353,11 +353,18 @@ async function run(
       await send({ progress: latest });
     }
   };
+  // The end of a long render goes to the desk that is up then: the one it started with may have idled out, been
+  // restarted on another port, or crashed. client() finds it (or starts it) again; the record is in renders.json.
   const fail = async (why: string): Promise<void> => {
     stopBeat();
     clearTrailing();
     await Promise.all([...inFlight]);
-    await send({ state: "failed", error: why.slice(0, ERROR_MAX) });
+    const body = { state: "failed", error: why.slice(0, ERROR_MAX) };
+    try {
+      await (await d.client()).post(`/api/renders/${encodeURIComponent(id)}`, body, header);
+    } catch {
+      await send(body); // the desk it started with, as a last try
+    }
   };
   // A command's output may end mid-line: the next line of ours starts on a fresh one.
   let lastOutChar = "";
@@ -370,6 +377,7 @@ async function run(
   const land = async (file: string): Promise<number> => {
     await flush();
     try {
+      client = await d.client();
       const r = await client.post("/api/versions", { video: a.film, file, label: a.label, render: id });
       ownLine();
       io.out(`Added ${r.video?.name ?? a.film} ${r.version.id}`);

@@ -8,7 +8,7 @@ import { main, type Io } from "../../src/cli/main.js";
 import { createServer } from "node:http";
 import { defaultPrepare, defaultOut, lastErrorLine, parseRenderArgs, readyLine, runRender, type RenderDeps } from "../../src/cli/render.js";
 import { ensureServer } from "../../src/mcp/ensure.js";
-import { ApiError } from "../../src/mcp/client.js";
+import { ApiError, RushesClient } from "../../src/mcp/client.js";
 import { startServer, type Running } from "../../src/server/start.js";
 
 const running: Running[] = [];
@@ -192,6 +192,50 @@ describe("rushes render: command mode", () => {
     await wait(async () => (await d.get("/api/renders")).renders[0]?.state === "failed");
     expect((await d.get("/api/renders")).renders[0]).toMatchObject({ state: "failed", error: "That file isn't a video Rushes can read" });
     expect(d.out.some((l) => l.startsWith("Added"))).toBe(false);
+  });
+
+  /** The desk the render started with goes away mid-render; the next client() finds a new one on the same project. */
+  const restarting = async (d: Awaited<ReturnType<typeof desk>>) => {
+    const urls: string[] = [];
+    let second: Running | undefined;
+    const client = async () => {
+      if (urls.length > 0 && !second) {
+        await d.s.close();
+        running.splice(running.indexOf(d.s), 1);
+        second = await startServer(d.root, { port: 0 });
+        running.push(second);
+      }
+      const url = second ? second.url : d.s.url;
+      urls.push(url);
+      return new RushesClient(url);
+    };
+    const get = async (path: string) => (await fetch(second!.url + path)).json() as Promise<any>;
+    return { client, urls, get, first: d.s.url, second: () => second! };
+  };
+
+  it("the cut lands on the desk that is up at the end, though the one it started with went away", async () => {
+    const d = await desk();
+    const r = await restarting(d);
+    const code = await runRender([...d.base, "--", process.execPath, "-e", W + "console.log('50%')"], d.io, { client: r.client });
+    expect(code).toBe(0);
+    expect(d.out.at(-1)).toBe("Added Hero v1");
+    expect(r.urls.length).toBeGreaterThanOrEqual(2); // asked again before landing
+    expect(r.urls[0]).toBe(r.first);
+    expect(r.urls.at(-1)).toBe(r.second().url);
+    expect(r.second().url).not.toBe(r.first);
+    const state = await r.get("/api/state");
+    expect(JSON.stringify(state.project.videos)).toContain("out.mp4"); // the landed cut, on the new desk
+    await wait(async () => (await r.get("/api/renders")).renders[0]?.state === "done");
+    expect((await r.get("/api/renders")).renders[0]).toMatchObject({ state: "done", version: "v1" });
+  });
+
+  it("the failed report goes to the desk that is up at the end, too", async () => {
+    const d = await desk();
+    const r = await restarting(d);
+    expect(await runRender([...d.base, "--", process.execPath, "-e", "console.error('Error: out of memory'); process.exit(3)"], d.io, { client: r.client })).toBe(3);
+    expect(r.urls.length).toBeGreaterThanOrEqual(2);
+    await wait(async () => (await r.get("/api/renders")).renders[0]?.state === "failed");
+    expect((await r.get("/api/renders")).renders[0]).toMatchObject({ state: "failed", error: "Error: out of memory" });
   });
 
   const fakeClient = (reportUrl: string) => async () =>
