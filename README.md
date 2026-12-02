@@ -194,7 +194,7 @@ The rest of this page is the reference: setup for agents, manual setup, the comm
 
 If your user asked you to use Rushes, do this:
 
-0. Check Node: run `node --version`. Rushes needs 22.12 or newer. If Node is missing or older, install Node 22 LTS. On macOS, use Homebrew if it is there (`brew install node@22`), otherwise the installer from nodejs.org, which asks for the user's password. On Windows, run `winget install OpenJS.NodeJS.LTS`. On Linux, use the distribution's package or nodejs.org. Tell the user before a step that needs their password, and never run an admin step without saying so.
+0. Check Node: run `node --version`. Rushes needs 22.12 or newer. If Node is missing or older, install Node 22 LTS. On macOS, use Homebrew if it is there (`brew install node`, which is current Node and so is 22.12 or newer), then tell the user to open a new terminal; otherwise use the installer from nodejs.org, which asks for the user's password. On Windows, run `winget install OpenJS.NodeJS.LTS`. On Linux, use the distribution's package or nodejs.org. Tell the user before a step that needs their password, and never run an admin step without saying so.
 1. Run this once. It finds every supported harness on the machine and registers the Rushes MCP server, plus the Rushes skill where the harness supports skills:
 
    ```bash
@@ -257,7 +257,7 @@ npx -y rushes render --film "Hero" --label "title up" --page film.html --duratio
 npx -y rushes render --film "Hero" --label "final" --out renders/hero.mp4 -- <your render command>
 ```
 
-The first form draws an HTML page that answers `window.rushesSeek(t)` (or a HyperFrames page, if you already use them) and encodes H.264 with Rushes' own renderer. `--fps`, `--size`, `--scale 2` for finals, and `--ready <css selector>` are there when you need them. The second form runs any renderer you give it, passes its output through and reads the progress from it. Either way the render shows in the Rendering chip, and the cut is added when the file is made. The first page render fetches the browser and ffmpeg it needs, one time, and says so.
+The first form draws an HTML page that answers `window.rushesSeek(t)` (or a HyperFrames page, if you already use them) and encodes H.264 with Rushes' own renderer. `--fps`, `--size`, `--scale 2` for finals, and `--ready <css selector>` are there when you need them. The second form runs any renderer you give it, passes its output through and reads the progress from it. Either way the render shows in the Rendering chip. The first form writes to `<project>/renders/<film name>-<version>.mp4` unless you pass `--out`, and adds `-2`, `-3` and so on while that name is taken. The second form has no default file: with `--out FILE` the cut is added when your command succeeds and the file is there; without it, nothing is added, and `rushes render` prints a `rushes add version ... --render <id>` line for you to run. The first page render fetches the browser and ffmpeg it needs, one time, and says so.
 
 ### Try it first: `rushes demo`
 

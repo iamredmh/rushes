@@ -37,4 +37,14 @@ describe("renders for everyone: the docs (§43.10)", () => {
     expect(readme).toMatch(/headless Chromium/);
     expect(readme).toMatch(/ffmpeg and ffprobe are fetched when missing/);
   });
+
+  test("the --out default and command mode without --out are told exactly, and Node comes from plain brew install node", () => {
+    expect(readme).toContain("`<project>/renders/<film name>-<version>.mp4` unless you pass `--out`, and adds `-2`, `-3` and so on while that name is taken");
+    expect(readme).toContain("without it, nothing is added, and `rushes render` prints a `rushes add version ... --render <id>` line for you to run");
+    expect(readme).not.toMatch(/the cut is added when the file is made/);
+    expect(readme).toContain("`brew install node`");
+    expect(readme).toContain("open a new terminal");
+    for (const text of [readme, agents, skill]) expect(text).not.toContain("node@22");
+    expect(agents).toMatch(/In page mode `rushes render` needs no setup/);
+  });
 });
