@@ -1526,8 +1526,11 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       console.error(`Rushes: couldn't end the render: ${(e as Error).message}`);
       return null;
     });
-    // §43.9: a tracked render's line ("Rendered Hero v3: …") stands for its cut, so the cut writes none of its own.
-    if (!ended) await log.add(() => cutEvent(films, result.video, result.version, result.version.formats.map((f) => f.label)), by(c));
+    // §43.9: the line of the render this cut names ("Rendered Hero v3: …") stands for it, so the cut writes none of its own.
+    // A cut that names no render (it may still end one, by its film) keeps its own line, with its note, formats and author,
+    // and so does one whose render line couldn't be written.
+    const told = b.render !== undefined && ended?.record?.id === b.render && ended.written;
+    if (!told) await log.add(() => cutEvent(films, result.video, result.version, result.version.formats.map((f) => f.label)), by(c));
     // §42.3: notes made on the Live preview, not yet sent, move to the cut that rendered it and get their frames from it.
     const previous = known?.versions.at(-1)?.id ?? null;
     if (previous && previous !== result.version.id) {

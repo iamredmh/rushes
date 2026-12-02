@@ -151,6 +151,11 @@ describe("the drawer's helpers (§22.8)", () => {
     expect(renderPct({ kind: "render", ref: "r_1" }, [running("r_1")])).toBeNull(); // no progress yet
     expect(renderPct({ kind: "render", ref: "r_1" }, [{ ...running("r_1"), progress: 1, state: "done" }])).toBeNull(); // ended
     expect(renderPct({ kind: "render", ref: null }, [{ ...running("r_1"), progress: 0.68 }])).toBeNull();
+    // A render that looks stalled shows no percentage: its line says it went quiet.
+    const at = Date.parse("2026-12-02T10:00:00Z");
+    const fresh = { ...running("r_1"), progress: 0.68, startedAt: new Date(at).toISOString(), updatedAt: new Date(at).toISOString() };
+    expect(renderPct({ kind: "render", ref: "r_1" }, [fresh], at + 9 * 60_000)).toBe(68);
+    expect(renderPct({ kind: "render", ref: "r_1" }, [fresh], at + 11 * 60_000)).toBeNull();
     // The row's name says it too.
     expect(rowName({ text: "Rendering Hero v2: title up", area: "picture", by: "agent" }, "10:00", 68)).toBe("Rendering Hero v2: title up 68% (Picture, 10:00, by the agent)");
     expect(rowName({ text: "v2 added", area: "picture", by: "agent" }, "10:00")).toBe("v2 added (Picture, 10:00, by the agent)");

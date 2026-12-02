@@ -208,8 +208,21 @@ describe("§43.9 renders in Activity", () => {
     await post("/api/versions", { video: "f1", file: "renders/v3.mp4", note: "v3: shorter end" });
     expect(await allTexts(call)).toContain("v3 added: shorter end");
     expect(await renderLines(call)).toHaveLength(1);
-    // landed answers the record it ended, or null.
-    expect(await board.landed({ id: "f1", name: "Film one" }, "v4")).toBeNull();
+    // landed answers the record it ended (or null) and whether its line was written.
+    expect(await board.landed({ id: "f1", name: "Film one" }, "v4")).toEqual({ record: null, written: false });
+  });
+
+  it("a cut that names no render but ends one by its film keeps its own line; the render's line says Rendered", async () => {
+    const { post, call } = await setup();
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    const cut = await post("/api/versions", { video: "f1", file: "renders/v2.mp4", note: "v2: by hand" });
+    expect(cut.status).toBe(201);
+    expect((await call("GET", "/api/renders")).json.renders[0]).toMatchObject({ id: json.id, state: "done", version: "v2" });
+    const texts = await allTexts(call);
+    expect(texts.filter((t) => t.startsWith("Rendered ") || t.includes("v2 added"))).toEqual([
+      "v2 added: by hand",
+      expect.stringMatching(/^Rendered Film one v2: title up · \d\d:\d\d to \d\d:\d\d \(under a minute\)$/),
+    ]);
   });
 
   it("a failed report writes the failed words on the same line", async () => {
@@ -245,6 +258,79 @@ describe("§43.9 renders in Activity", () => {
     expect(lines.map((l) => l.text)).toEqual(["Render went quiet: Film one v2 · no word since 10:12"]);
   });
 
+  it("a heartbeat with no progress, or an ETA alone, brings a quiet render back to Rendering", async () => {
+    let t = new Date("2026-12-02T10:00:00").getTime();
+    const { post, call, board, projectId } = await setup({ now: () => t, sweepEveryMs: 3_600_000 });
+    const h = { "x-rushes-project": projectId };
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    await post(`/api/renders/${json.id}`, { progress: 0.4 }, h);
+    for (const word of [{}, { etaSec: 120 }]) {
+      t += 11 * 60_000;
+      await (board as any).tick();
+      expect((await renderLines(call)).map((l) => l.text)).toEqual([expect.stringMatching(/^Render went quiet: /)]);
+      await post(`/api/renders/${json.id}`, word, h);
+      expect((await renderLines(call)).map((l) => l.text), JSON.stringify(word)).toEqual(["Rendering Film one v2: title up"]);
+    }
+  });
+
+  it("after a restart, a quiet render's word brings its line back to Rendering", async () => {
+    let t = new Date("2026-12-02T10:00:00").getTime();
+    const { store, post, call, board, projectId } = await setup({ now: () => t, sweepEveryMs: 3_600_000 });
+    const h = { "x-rushes-project": projectId };
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    await post(`/api/renders/${json.id}`, { progress: 0.4 }, h);
+    t += 11 * 60_000;
+    await (board as any).tick();
+    expect((await renderLines(call)).map((l) => l.text)).toEqual(["Render went quiet: Film one v2 · no word since 10:00"]);
+    boards.splice(boards.indexOf(board), 1);
+    board.close();
+    // A new board knows nothing of what the old one said: its quiet set is empty.
+    const board2 = new RenderBoard(store, { now: () => t, sweepEveryMs: 3_600_000 });
+    boards.push(board2);
+    const app2 = createApp(store, { renders: board2 });
+    const res = await app2.request(`/api/renders/${json.id}`, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify({ progress: 0.5 }) });
+    expect(res.status).toBe(200);
+    expect((await renderLines(call)).map((l) => l.text)).toEqual(["Rendering Film one v2: title up"]);
+  });
+
+  it("a quiet render that lands goes from went quiet to Rendered, and leaves the quiet set", async () => {
+    let t = new Date("2026-12-02T10:00:00").getTime();
+    const { post, call, board, projectId } = await setup({ now: () => t, sweepEveryMs: 3_600_000 });
+    const { json } = await post("/api/renders", { film: "f1", label: "title up" });
+    await post(`/api/renders/${json.id}`, { progress: 0.4 }, { "x-rushes-project": projectId });
+    t += 11 * 60_000;
+    await (board as any).tick();
+    expect((board as any).quiet.has(json.id)).toBe(true);
+    await post("/api/versions", { video: "f1", file: "renders/v2.mp4", render: json.id });
+    expect((board as any).quiet.has(json.id)).toBe(false);
+    expect((await renderLines(call)).map((l) => l.text)).toEqual(["Rendered Film one v2: title up · 10:00 to 10:11 (11 min)"]);
+    expect((await allTexts(call)).filter((x) => x.includes("v2 added"))).toEqual([]);
+  });
+
+  it("a Rendering asked for before the render ended never stands over its Rendered", async () => {
+    const { store, board } = await setup();
+    // The start's save is held up, and the cut lands while it waits.
+    const persist = (board as any).persist.bind(board);
+    let release!: () => void;
+    const held = new Promise<void>((ok) => (release = ok));
+    let first = true;
+    (board as any).persist = async () => {
+      if (first) {
+        first = false;
+        await held;
+      }
+      return persist();
+    };
+    const starting = board.start({ film: "f1", label: "title up" });
+    await new Promise((ok) => setTimeout(ok, 50));
+    const id = board.list()[0].id;
+    const landing = board.landed({ id: "f1", name: "Film one" }, "v2", id);
+    release();
+    await Promise.all([starting, landing]);
+    const lines = (await store.read("log")).entries.filter((e) => e.kind === "render");
+    expect(lines.map((l) => l.text)).toEqual([expect.stringMatching(/^Rendered Film one v2: title up · /)]);
+  });
+
   it("a render that never reported is never called quiet", async () => {
     let t = new Date("2026-12-02T10:00:00").getTime();
     const { post, call, board } = await setup({ now: () => t, sweepEveryMs: 3_600_000 });
@@ -277,12 +363,14 @@ describe("§43.9 renders in Activity", () => {
 
   it("a log that can't be written never fails a render or a cut", async () => {
     const log = { renderLine: vi.fn().mockRejectedValue(new Error("disk full")) };
-    const { post } = await setup({ log });
+    const { post, call } = await setup({ log });
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const started = await post("/api/renders", { film: "f1", label: "x" });
     expect(started.status).toBe(201);
-    expect((await post("/api/versions", { video: "f1", file: "renders/v2.mp4", render: started.json.id })).status).toBe(201);
+    expect((await post("/api/versions", { video: "f1", file: "renders/v2.mp4", note: "v2: kept", render: started.json.id })).status).toBe(201);
     expect(log.renderLine).toHaveBeenCalledTimes(2);
+    // The render's line couldn't be written, so the cut writes its own.
+    expect(await allTexts(call)).toContain("v2 added: kept");
     err.mockRestore();
   });
 

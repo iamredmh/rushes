@@ -214,7 +214,7 @@ export function ActivityList({ log, projectId, head, project, stage, film, notes
   // §30: this film's lines and the project's.
   const onScreen = useMemo(() => (view ? view.entries.filter((e) => onFilm(e, film, project, notes)) : []), [view, film, project, notes]);
   // §43.9: the rows are built again only when a running render's percentage moves, not on every renders event.
-  const pctKey = renders.filter((r) => r.state === "running" && r.progress !== null).map((r) => `${r.id}:${Math.round(r.progress! * 100)}`).join(",");
+  const pctKey = renders.map((r) => `${r.id}:${renderPct({ kind: "render", ref: r.id }, renders) ?? ""}`).join(",");
   const rendersNow = useRef(renders);
   rendersNow.current = renders;
   const rows = useMemo(() => {

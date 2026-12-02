@@ -33,7 +33,7 @@ export class RenderBoard {
   /** §43.9: running renders whose line says they went quiet. In memory only: a restart may say so again, which changes nothing. */
   private readonly quiet = new Set<string>();
   /** §43.9: the line writes, one after another. */
-  private lines: Promise<void> = Promise.resolve();
+  private lines: Promise<boolean> = Promise.resolve(true);
 
   constructor(private readonly store: Store, opts: { now?: () => number; sweepEveryMs?: number; log?: Pick<LogBook, "renderLine"> } = {}) {
     this.now = opts.now ?? Date.now;
@@ -135,26 +135,31 @@ export class RenderBoard {
 
   /**
    * §43.9: writes the render's one Activity line for `phase`. The film's name is project.json's once its id is known, else
-   * the name the render was given. Never throws: a render report or a cut never fails because the log couldn't be written.
+   * the name the render was given. Resolves true when the line was written (or already said that), false when it couldn't
+   * be. Never throws: a render report or a cut never fails because the log couldn't be written.
    */
-  private line(record: RenderRecord, phase: RenderPhase, filmName?: string): Promise<void> {
+  private line(record: RenderRecord, phase: RenderPhase, filmName?: string): Promise<boolean> {
     // The record as it is now, and written in the order asked: a report that wakes a quiet render can't be overtaken by
-    // the sweep's "went quiet" that came just before it.
+    // the sweep's "went quiet" that came just before it. An ended record always says how it ended, so a "Rendering" asked
+    // for before it ended can never stand over its "Rendered".
     const r = { ...record };
-    const write = async (): Promise<void> => {
+    const said: RenderPhase = r.state === "running" ? phase : r.state;
+    const write = async (): Promise<boolean> => {
       try {
         let name = filmName ?? r.film;
         if (filmName === undefined && r.filmId !== null) {
           const project = await this.store.read("project").catch(() => null);
           name = project?.videos.find((v) => v.id === r.filmId)?.name ?? r.film;
         }
-        await this.log.renderLine(renderEvent(r, name, phase), new Date(r.startedAt));
+        return (await this.log.renderLine(renderEvent(r, name, said), new Date(r.startedAt))) !== null;
       } catch (e) {
         console.error(`Rushes: couldn't write the render's line to the Change Log: ${(e as Error).message}`);
+        return false;
       }
     };
-    this.lines = this.lines.then(write);
-    return this.lines;
+    const out = this.lines.then(write);
+    this.lines = out;
+    return out;
   }
 
   list(): RenderRecord[] {
@@ -182,15 +187,19 @@ export class RenderBoard {
       { id: newId("r"), film: input.film, filmId: known?.id ?? null, label: input.label, versions: known?.versions.map((v) => v.id) ?? [] },
       this.date(),
     );
+    // Queued now, before anything can end the record: a cut landing during the save below writes after it.
+    const written = this.line(record, "running", known?.name ?? input.film);
     sweep(this.file, this.date());
     this.emit();
     await this.persist();
-    await this.line(record, "running", known?.name ?? input.film);
+    await written;
     return { ...record };
   }
 
   async report(id: string, r: RenderReport): Promise<RenderRecord | null> {
     await this.ready;
+    const was = this.file.renders.find((x) => x.id === id);
+    const wasStalled = was !== undefined && renderLook(was, this.now()).kind === "stalled";
     const out = reportRender(this.file, id, r, this.date());
     if (!out) return null;
     const { record, changed } = out;
@@ -208,8 +217,12 @@ export class RenderBoard {
     this.dirty = true;
     if (changed) this.progressed(id);
     if (this.dirty && this.now() - this.lastSave >= SAVE_MS) await this.persist();
-    // §43.9: word again from a render whose line says it went quiet.
-    if (r.progress !== undefined && this.quiet.delete(id)) await this.line(record, "running");
+    // §43.9: any word (progress, an ETA, a bare heartbeat) from a render that looked stalled puts its line back to
+    // "Rendering". Not only when this board wrote "went quiet": after a restart the set is empty, but the line may say so.
+    if (wasStalled && renderLook(record, this.now()).kind !== "stalled") {
+      this.quiet.delete(id);
+      await this.line(record, "running");
+    }
     return { ...record };
   }
 
@@ -237,17 +250,20 @@ export class RenderBoard {
     this.sent.delete(id);
   }
 
-  /** A cut landed: ends its render (landCut) and returns the record it ended, whose line now stands for the cut; else null. */
-  async landed(film: { id: string; name: string }, version: string, renderId?: string): Promise<RenderRecord | null> {
+  /**
+   * A cut landed: ends its render (landCut). `record` is the record it ended, else null; `written` is whether that render's
+   * line now says "Rendered …" (false when there was no render or its line couldn't be written).
+   */
+  async landed(film: { id: string; name: string }, version: string, renderId?: string): Promise<{ record: RenderRecord | null; written: boolean }> {
     await this.ready;
     const record = landCut(this.file, film, version, renderId, this.date());
-    if (!record) return null;
+    if (!record) return { record: null, written: false };
     this.clearSent(record.id);
     this.quiet.delete(record.id);
+    const written = this.line(record, "done", film.name);
     this.emit();
     await this.persist();
-    await this.line(record, "done", film.name);
-    return { ...record };
+    return { record: { ...record }, written: await written };
   }
 
   close(): void {

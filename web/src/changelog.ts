@@ -1,7 +1,7 @@
 // §22.8: the Change Log drawer's helpers. Pure, so they're unit-tested in Node. The words and dates
 // come from src/core/logText.ts, which imports nothing but labels.ts.
 import { AREA_LABELS, dayHeading, localDate, type LogArea, type LogBy, type LogLine } from "../../src/core/logText.js";
-import type { RenderRecord } from "../../src/core/renders.js";
+import { renderLook, type RenderRecord } from "../../src/core/renders.js";
 import type { LaneStage, Stage } from "./types.js";
 export { AREA_LABELS, clock, localDate } from "../../src/core/logText.js";
 
@@ -110,11 +110,15 @@ export function rowName(e: Pick<LogLine, "text" | "area" | "by">, time: string, 
   return `${e.text}${pct === null ? "" : ` ${pct}%`} (${AREA_LABELS[e.area]}, ${time}, ${who})`;
 }
 
-/** §43.9: a render's line shows its render's progress while it runs, rounded; null for any other line, or no progress yet. The log never holds it. */
-export function renderPct(e: Pick<LogLine, "kind" | "ref">, renders: readonly RenderRecord[]): number | null {
+/**
+ * §43.9: a render's line shows its render's progress while it runs, rounded. Null for any other line, before any
+ * progress, and while the render looks stalled (its line says it went quiet). The log never holds it.
+ */
+export function renderPct(e: Pick<LogLine, "kind" | "ref">, renders: readonly RenderRecord[], now: number = Date.now()): number | null {
   if (e.kind !== "render" || !e.ref) return null;
   const r = renders.find((x) => x.id === e.ref);
-  return r && r.state === "running" && r.progress !== null ? Math.round(r.progress * 100) : null;
+  if (!r || r.state !== "running" || r.progress === null || renderLook(r, now).kind === "stalled") return null;
+  return Math.round(r.progress * 100);
 }
 
 /**

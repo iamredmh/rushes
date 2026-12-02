@@ -1,6 +1,7 @@
 // §43.4: the Rendering chip beside the film. It shows what the agent reports through /api/renders, never a proxy job.
 import { spawn } from "node:child_process";
-import { copyFile } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { activity, currentFilm, cutButton, expect, pickFilm, pickVersion, hasFfmpeg, openActivity, openProxiesTab, test, videoReady, type Rushes } from "./fixture.js";
@@ -121,9 +122,15 @@ test("rushes render shows in the chip and one Activity line, and lands the cut",
   // The render's output, ready before the command runs: the command only reports progress.
   const out = join(rushes.root, "renders", "hero_v2.mp4");
   await copyFile(CLIP, out);
-  const script = 'console.log("20%"); setTimeout(() => { console.log("80%"); setTimeout(() => {}, 2500); }, 2500);';
+  // 20%, then 80%, then it waits for the test to create `go` (or 25 s), so the running state is checked while it runs.
+  const go = join(await mkdtemp(join(tmpdir(), "rushes render go ")), "go");
+  const script = [
+    'const fs = require("fs"); const go = process.argv[1]; console.log("20%");',
+    'setTimeout(() => { console.log("80%"); const end = Date.now() + 25000;',
+    "const t = setInterval(() => { if (fs.existsSync(go) || Date.now() > end) clearInterval(t); }, 100); }, 300);",
+  ].join(" ");
   // Command mode never fetches tools; the desk's own config folder, as the server's (e2e/fixture.ts).
-  const child = spawn(process.execPath, [CLI, "render", "--dir", rushes.root, "--film", "Hero", "--label", "title up", "--out", out, "--", process.execPath, "-e", script], {
+  const child = spawn(process.execPath, [CLI, "render", "--dir", rushes.root, "--film", "Hero", "--label", "title up", "--out", out, "--", process.execPath, "-e", script, go], {
     stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, RUSHES_FETCH_TOOLS: "0", XDG_CONFIG_HOME: join(dirname(rushes.root), "config") },
   });
@@ -141,6 +148,8 @@ test("rushes render shows in the chip and one Activity line, and lands the cut",
     await chip.locator("button").first().click();
     await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "80");
     await page.keyboard.press("Escape");
+    expect(child.exitCode).toBeNull(); // all of that while it was still running
+    await writeFile(go, "");
     expect(await exited, said).toBe(0);
     await expect(chip).toContainText("Rendered");
     // One line for the render, now saying it was rendered; the cut it landed as writes none of its own.
@@ -154,6 +163,7 @@ test("rushes render shows in the chip and one Activity line, and lands the cut",
     await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
   } finally {
     if (child.exitCode === null) child.kill("SIGTERM");
+    await rm(dirname(go), { recursive: true, force: true });
   }
 });
 
