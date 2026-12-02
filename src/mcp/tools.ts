@@ -257,7 +257,7 @@ export function createMcpServer(ctx: ToolContext): McpServer {
     {
       title: "Show a Live preview",
       description:
-        "For a film built as an HTML page (HyperFrames, or your own page that draws any moment): point Rushes at the page so the user sees your change in seconds, in Picture's Live view, while the render is still being made. Call it as soon as the page is changed, before you render; then render and register the cut with rushes_add_version as usual. `page` is the HTML file in the project; the files beside it load too. Rushes moves the page to the playhead's time: define `window.rushesSeek = (seconds) => …` in the page to draw that moment (a bundled HyperFrames page is also moved through its own `window.__player.seek`; a project's raw index.html shows nothing, so bundle it first). The page and every file it loads must sit in the page's own folder: a symlink out of it is refused. Live plays with the film's picked voice, music and effects. `label` says what changed, like a cut's label.",
+        "For a film built as an HTML page (HyperFrames, or your own page that draws any moment): point Rushes at the page so the user sees your change in seconds, in Picture's Live view, while the render is still being made. Call it as soon as the page is changed, before you render; then call rushes_render and render, and register the cut with rushes_add_version as usual. `page` is the HTML file in the project; the files beside it load too. Rushes moves the page to the playhead's time: define `window.rushesSeek = (seconds) => …` in the page to draw that moment (a bundled HyperFrames page is also moved through its own `window.__player.seek`; a project's raw index.html shows nothing, so bundle it first). The page and every file it loads must sit in the page's own folder: a symlink out of it is refused. Live plays with the film's picked voice, music and effects. `label` says what changed, like a cut's label.",
       inputSchema: { project, film: filmArg, page: z.string().min(1), label: z.string().max(200).optional() },
     },
     safe(async ({ project, film, page, label }) => {
@@ -269,15 +269,51 @@ export function createMcpServer(ctx: ToolContext): McpServer {
   );
 
   server.registerTool(
+    "rushes_render",
+    {
+      title: "Show a render in progress",
+      description:
+        "Tell Rushes a render of a cut is starting, so the user sees it in the Rendering chip with its progress. Call it before you start a render, with the film and a short label, with no `id`: it returns `id`, `expected` (the version the cut will be), `reportUrl` and `header`. A render script can report on its own: POST {progress: 0..1, etaSec?} to `reportUrl` with that `header`; or call this tool again with the `id` and `progress`, `etaSec`, or `state: \"failed\"` and an `error` (a few words) when the render fails. Pass the `id` to rushes_add_version as `render` when the cut is registered: that ends the render's row. For a cut only (not other sizes exported alone, sound mixes, stills or takes). Same machine only: a render on another machine can't report, so don't call this for one. A render that stops reporting is dropped from the chip after a while.",
+      inputSchema: {
+        project,
+        film: filmArg,
+        label: z
+          .string()
+          .refine((s) => Array.from(oneLineOf(s)).length <= LABEL_MAX, `label is ${LABEL_MAX} characters at most`)
+          .meta({ maxLength: LABEL_MAX })
+          .describe(`A short label saying what this render is, ${LABEL_MAX} characters at most, e.g. "title up".`),
+        id: z.string().min(1).max(100).optional().describe("The id this tool returned when the render started. Give it to report on that render; leave it out to start one."),
+        progress: z.number().min(0).max(1).optional().describe("How far along, from 0 to 1. Only with `id`."),
+        etaSec: z.number().min(0).optional().describe("Seconds left, if you know. Only with `id`."),
+        state: z.enum(["running", "failed"]).optional().describe("\"failed\" when the render failed. Only with `id`."),
+        error: z.string().max(200).optional().describe("Why it failed, a few words. Only with `id`."),
+      },
+    },
+    safe(async ({ project, film, label, id, progress, etaSec, state, error }) => {
+      const c = await ctx.client(project);
+      if (!id) {
+        if (!film) throw new Error("Say which film this render is of (`film`).");
+        return c.post("/api/renders", { film, label });
+      }
+      // A report names the project in a header, read from the server's own health check.
+      const health = await c.get<{ id?: string }>("/api/health");
+      const headers: Record<string, string> = health.id ? { "x-rushes-project": health.id } : {};
+      const report = { ...(progress !== undefined ? { progress } : {}), ...(etaSec !== undefined ? { etaSec } : {}), ...(state ? { state } : {}), ...(error ? { error } : {}) };
+      return c.post(`/api/renders/${encodeURIComponent(id)}`, report, headers);
+    }),
+  );
+
+  server.registerTool(
     "rushes_add_version",
     {
       title: "Add a cut",
       description:
-        "Register a new cut of a video. The first cut creates the video. Returns the new version id (v1, v2 ...). When the project's \"Always make proxies\" switch is on (the Proxies tab), every new cut gets a lighter proxy at each quality ticked there (proxyPresets: one or more of 1080h, 1080l, 720h, 720l) straight away, and proxyJobs lists those jobs (queued or running), one per quality. A cut's proxies are in its version's \`proxies\`, keyed by quality. With the switch off, a cut likely to play badly in a browser (4K, over 1.5 GB, or a codec such as ProRes) returns proxySuggested: true and proxyReason, and Picture offers the user a proxy. Proxies never change the original; never make or delete them yourself unless the user asks. Give every cut a short `label` (" + LABEL_MAX + " characters at most) saying what changed, e.g. \"launch 1.45x slower\", and put the detail in `note`: the version list shows the label. Pass `formats` to register the other shapes of the same cut in one call; the reply then carries `formatWarnings` (a list, one entry for each shape more than 0.1 s off the cut's length; `warning` here means Picture is locked). When the plan (brief, script, storyboard) has been started but is not all approved, it carries `planWarning` saying what is outstanding: a nudge, never a refusal. A film's first cut also starts with the storyboard's shots. A cut of a shelved film brings it back (the reply has `restored: true`), so make one only when the user wants that film worked on again.",
+        "Register a new cut of a video. The first cut creates the video. Pass `render`, the id rushes_render gave for this render, so its row leaves the user's Rendering chip. Returns the new version id (v1, v2 ...). When the project's \"Always make proxies\" switch is on (the Proxies tab), every new cut gets a lighter proxy at each quality ticked there (proxyPresets: one or more of 1080h, 1080l, 720h, 720l) straight away, and proxyJobs lists those jobs (queued or running), one per quality. A cut's proxies are in its version's \`proxies\`, keyed by quality. With the switch off, a cut likely to play badly in a browser (4K, over 1.5 GB, or a codec such as ProRes) returns proxySuggested: true and proxyReason, and Picture offers the user a proxy. Proxies never change the original; never make or delete them yourself unless the user asks. Give every cut a short `label` (" + LABEL_MAX + " characters at most) saying what changed, e.g. \"launch 1.45x slower\", and put the detail in `note`: the version list shows the label. Pass `formats` to register the other shapes of the same cut in one call; the reply then carries `formatWarnings` (a list, one entry for each shape more than 0.1 s off the cut's length; `warning` here means Picture is locked). When the plan (brief, script, storyboard) has been started but is not all approved, it carries `planWarning` saying what is outstanding: a nudge, never a refusal. A film's first cut also starts with the storyboard's shots. A cut of a shelved film brings it back (the reply has `restored: true`), so make one only when the user wants that film worked on again.",
       inputSchema: {
         project,
         video: z.string().describe("Video id or name, e.g. \"Hero 60s\"."),
         file: z.string().describe("Path to the rendered file, absolute or relative to the project."),
+        render: z.string().optional().describe("The id rushes_render gave for this render: ends its row in the Rendering chip."),
         note: z.string().optional().describe("What changed in this cut: one short summary line, then a \"- \" line for each change (the Cut menu shows it as points)."),
         label: z
           .string()

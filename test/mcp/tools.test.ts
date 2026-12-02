@@ -45,17 +45,46 @@ async function connect(opts: { files?: string[]; probe?: Probe; formatProbe?: Vi
 }
 
 describe("MCP tools", () => {
-  it("lists the twenty-nine tools", async () => {
+  it("lists the thirty tools", async () => {
     const t = await connect();
     const { tools } = await t.client.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
       "rushes_add_file", "rushes_add_format", "rushes_add_take", "rushes_add_variant", "rushes_add_version", "rushes_add_visual", "rushes_attention", "rushes_bring_in", "rushes_doctor", "rushes_export_notes",
       "rushes_get_batch", "rushes_get_log", "rushes_get_picks", "rushes_get_rules", "rushes_get_script", "rushes_list_assets", "rushes_list_notes",
-      "rushes_lock_picture", "rushes_log", "rushes_open", "rushes_reply", "rushes_scan", "rushes_set_films", "rushes_set_live", "rushes_set_script", "rushes_set_shots", "rushes_status", "rushes_suggest_rule",
+      "rushes_lock_picture", "rushes_log", "rushes_open", "rushes_render", "rushes_reply", "rushes_scan", "rushes_set_films", "rushes_set_live", "rushes_set_script", "rushes_set_shots", "rushes_status", "rushes_suggest_rule",
       "rushes_working_on",
     ]);
     const set = tools.find((x) => x.name === "rushes_set_script")!;
     expect((set.inputSchema.properties as Record<string, { description?: string }>).replace.description).toMatch(/replace the whole script; default merges by id/);
+    await t.close();
+  });
+
+  it("rushes_render starts a render and reports on it", async () => {
+    const t = await connect({ files: ["renders/a.mp4"] });
+    await t.call("rushes_add_version", { video: "Hero 60s", file: "renders/a.mp4" });
+    const started = await t.call("rushes_render", { film: "Hero 60s", label: "title up" });
+    expect(started.json).toMatchObject({ id: expect.any(String), expected: "v2", reportUrl: expect.any(String) });
+    const reported = await t.call("rushes_render", { film: "Hero 60s", label: "title up", id: started.json.id, progress: 0.5 });
+    expect(reported.json).toMatchObject({ render: { progress: 0.5 } });
+    const failed = await t.call("rushes_render", { film: "Hero 60s", label: "title up", id: started.json.id, state: "failed", error: "out of disk" });
+    expect(failed.isError).toBe(false);
+    await t.close();
+  });
+
+  it("rushes_render reports on an unknown render as an error", async () => {
+    const t = await connect();
+    const r = await t.call("rushes_render", { film: "f", label: "x", id: "r_nope", progress: 0.1 });
+    expect(r.isError).toBe(true);
+    await t.close();
+  });
+
+  it("the tool descriptions name rushes_render", async () => {
+    const t = await connect();
+    const { tools } = await t.client.listTools();
+    const d = (n: string) => tools.find((x) => x.name === n)!.description ?? "";
+    expect(d("rushes_set_live")).toMatch(/rushes_render/);
+    expect(d("rushes_add_version")).toMatch(/rushes_render/);
+    expect(d("rushes_render")).toMatch(/not other sizes/);
     await t.close();
   });
 

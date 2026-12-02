@@ -13,10 +13,10 @@ export class ApiError extends Error {
 export class RushesClient {
   constructor(readonly baseUrl: string) {}
 
-  private async call<T>(method: string, path: string, json?: unknown): Promise<T> {
+  private async call<T>(method: string, path: string, json?: unknown, headers?: Record<string, string>): Promise<T> {
     const res = await fetch(this.baseUrl + path, {
       method,
-      headers: json === undefined ? {} : { "content-type": "application/json" },
+      headers: { ...(json === undefined ? {} : { "content-type": "application/json" }), ...headers },
       body: json === undefined ? undefined : JSON.stringify(json),
     });
     const text = await res.text();
@@ -38,7 +38,7 @@ export class RushesClient {
   }
 
   get<T = any>(path: string) { return this.call<T>("GET", path); }
-  post<T = any>(path: string, json: unknown) { return this.call<T>("POST", path, json); }
+  post<T = any>(path: string, json: unknown, headers?: Record<string, string>) { return this.call<T>("POST", path, json, headers); }
   put<T = any>(path: string, json: unknown) { return this.call<T>("PUT", path, json); }
   patch<T = any>(path: string, json: unknown) { return this.call<T>("PATCH", path, json); }
 }
