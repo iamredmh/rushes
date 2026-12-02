@@ -1,5 +1,5 @@
 // §43.4: the Rendering chip beside the film. It shows what the agent reports through /api/renders, never a proxy job.
-import { cutButton, expect, hasFfmpeg, openProxiesTab, test, videoReady, type Rushes } from "./fixture.js";
+import { currentFilm, cutButton, expect, pickFilm, hasFfmpeg, openProxiesTab, test, videoReady, type Rushes } from "./fixture.js";
 
 /** The project's id, from the dashboard URL. */
 const projectOf = (rushes: Rushes) => rushes.url.match(/\/p\/([a-z2-9]{8})\//)![1];
@@ -20,7 +20,14 @@ test("the chip shows Rendering with a bar, Rendered when the cut lands, and Open
   await rushes.addCut("v2: title up", "Hero", { render: id });
   await expect(chip).toContainText("Rendered");
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2"); // the new cut came in on its own
+  // Move the desk away (another film), then Open must bring back the rendered film and its new cut.
+  await page.keyboard.press("Escape");
+  await rushes.addCut("other v1", "Other");
+  await pickFilm(page, "Other");
+  await expect(currentFilm(page)).toContainText("Other");
+  await chip.locator("button").first().click();
   await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(currentFilm(page)).toContainText("Hero");
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
   await expect(page.locator(".rchipmenu")).toHaveCount(0);
 });
