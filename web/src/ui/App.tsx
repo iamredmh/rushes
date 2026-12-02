@@ -411,6 +411,21 @@ export function App() {
     setHeld(saved?.held ?? false);
   };
 
+  /**
+   * §43.4: a done render's Open. Goes to the film and shows that cut, normalised against that film's own default (not the
+   * film you were on), so the row's cut shows even when its film is locked or already has a newer cut. Refused while a
+   * note is half typed, as switching films is, or while marks wait on the Timeline, as picking a cut is.
+   */
+  const openCut = (filmId: string, versionId: string) => {
+    if (video && pending) return toast(`Add or clear your note on ${video.name} first`);
+    if (marksPending) return toast("Add or clear your note first");
+    const film = state?.project.videos.find((v) => v.id === filmId);
+    if (!film) return;
+    switchFilm(film.id);
+    setVersionId(versionId === defaultVersion(film)?.id ? null : versionId);
+    setHeld(false);
+  };
+
   const toggleLock = async () => {
     if (!video || !version) return;
     try {
@@ -965,10 +980,7 @@ export function App() {
           <RenderChip
             renders={renders}
             films={state.project.videos}
-            onOpen={(filmId, version) => {
-              switchFilm(filmId);
-              pickCut(version);
-            }}
+            onOpen={openCut}
           />
           <AgentChip
             status={agent}

@@ -114,6 +114,16 @@ test("a page that can't seek falls back to the last render", async ({ page, rush
   await expect(page.locator("iframe.liveframe")).toHaveCount(0);
   await expect(page.locator(".frame video")).toBeVisible();
   await expect(page.locator(".tcover")).not.toContainText("Live");
+  await expect(page.locator(".frame .msg")).toHaveAttribute("aria-live", "polite");
+  // On a narrow picture the line wraps inside it rather than running past its edges.
+  await page.setViewportSize({ width: 420, height: 800 });
+  await expect(async () => {
+    const msg = (await page.locator(".frame .msg").boundingBox())!;
+    const frame = (await page.locator(".frame").boundingBox())!;
+    expect(msg.x).toBeGreaterThanOrEqual(frame.x);
+    expect(msg.x + msg.width).toBeLessThanOrEqual(frame.x + frame.width);
+    expect(msg.height).toBeGreaterThan(24); // two lines or more
+  }).toPass();
 });
 
 test("a page that throws falls back to the last render", async ({ page, rushes }) => {

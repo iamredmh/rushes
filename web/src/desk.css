@@ -626,8 +626,9 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .tool.proxytoggle[aria-pressed="true"] .ic { fill: currentColor; }
 /* §42.3: the Live page, laid out at the cut's size and scaled onto the picture; clicks go to the overlay above it. */
 .frame .liveframe { position: absolute; border: 0; transform-origin: 0 0; background: var(--black); pointer-events: none; }
-/* §43.1: Live fell back: one line over the last render, on the scrim the corner label uses, so it reads on any picture. */
-.frame .msg.liveback { inset: 10px auto auto 50%; transform: translateX(-50%); display: block; padding: 4px 10px; border-radius: 6px; background: var(--scrim); color: var(--on-black); font-size: 12px; white-space: nowrap; pointer-events: none; }
+/* §43.1: Live fell back: one line over the last render, on the scrim the corner label uses, so it reads on any picture. It
+   wraps inside a narrow picture rather than running past its edges. */
+.frame .msg.liveback { inset: 10px auto auto 50%; transform: translateX(-50%); display: block; padding: 4px 10px; border-radius: 6px; background: var(--scrim); color: var(--on-black); font-size: 12px; line-height: 1.35; text-align: center; width: max-content; max-width: min(560px, calc(100% - 24px)); white-space: normal; overflow-wrap: anywhere; pointer-events: none; }
 
 /* §36.7: the notes panel's Proxies tab. */
 /* Fits the panel's width: it scrolls down when it must, never sideways (Red, 26 Nov). */

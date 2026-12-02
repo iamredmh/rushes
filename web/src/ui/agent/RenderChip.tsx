@@ -104,13 +104,14 @@ export function RenderChip({ renders, films, onOpen }: RenderChipProps) {
                 ) : null}
                 <div class="rfoot">
                   <span class="rstatus">{t.status}</span>
-                  {r.state === "done" && r.version && (
+                  {/* No Open once the film is gone: there is nothing to go to. */}
+                  {r.state === "done" && r.version && film && (
                     <button
                       type="button"
                       class="ropen"
                       onClick={() => {
                         setOpen(false);
-                        onOpen(film?.id ?? r.filmId ?? r.film, r.version!);
+                        onOpen(film.id, r.version!);
                       }}
                     >
                       Open

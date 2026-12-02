@@ -986,7 +986,7 @@ export function Picture({
                 {showLive && liveDraft && (
                   <LiveFrame video={video.id} at={liveDraft.at} player={ref} pic={pic} width={version.width ?? 1920} height={version.height ?? 1080} onFallback={setFallback} />
                 )}
-                {liveHere && fallback && <div class="msg liveback">{liveFallbackText(fallback)}</div>}
+                {liveHere && fallback && <div class="msg liveback" aria-live="polite">{liveFallbackText(fallback)}</div>}
                 {comparing && pair && (["before", "after"] as const).map((side) => {
                   // The cut on screen is shown by the player itself; the other cut(s) by a still frame over it.
                   const at = pair[side];
