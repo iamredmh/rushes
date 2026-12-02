@@ -10,7 +10,7 @@ describe("AGENT_LINES", () => {
         "Reply on each note with rushes_reply saying only what you did, in a sentence or two. Never ask the user a question in Rushes, about the work or the setup: the user writes a new note to follow up. If a note is unclear, do your best reading and say what you did.\n" +
         "If you could not do a note, say so in one line and leave it to do. If you can't go on without the user doing something outside Rushes (a sign-in, a missing key, a missing file), call rushes_attention once with a one-line title and the note's id, then carry on with the other notes.\n" +
         "Only add a new version when the picture or sound changed.\n" +
-        "Before a render, call rushes_render with the film and a short label. Give the render tool reportUrl if it takes one. When the render fails, report it failed. Register the cut with its render id.\n" +
+        "Render with `rushes render` (it shows the render in Rushes and adds the cut). For a render you can't run through it, call rushes_render first and report as before.\n" +
         "Wait for each command to finish before you reply on a note; do not run work as a background task.\n" +
         "Read and search files with your own file tools, not shell commands (no cat, head, grep, or python -c to read a file). " +
         "Keep each shell command to one plain command; do not chain with && or ; or pipe, because a chained command can only be allowed once at a time.",
@@ -19,8 +19,9 @@ describe("AGENT_LINES", () => {
 });
 
 describe("AGENT_LINES render line", () => {
-  it("tells the agent to call rushes_render before a render", () => {
-    expect(AGENT_LINES).toContain("Before a render, call rushes_render with the film and a short label. Give the render tool reportUrl if it takes one. When the render fails, report it failed. Register the cut with its render id.");
+  it("tells the agent to render with rushes render", () => {
+    expect(AGENT_LINES).toContain("Render with `rushes render` (it shows the render in Rushes and adds the cut). For a render you can't run through it, call rushes_render first and report as before.");
+    expect(AGENT_LINES).not.toContain("Before a render, call rushes_render");
   });
 });
 

@@ -47,7 +47,7 @@ Tell your agent:
 
 > Use github.com/iamredmh/rushes to start a new film.
 
-That's all. Your agent reads [the setup steps for agents](#for-agents-set-yourself-up) and sets itself up. Then it asks you up to three questions, writes a brief and a script for you to approve, sketches the shots, and only builds once you've said yes.
+That's all. Rushes needs Node 22.12 or newer, and your agent checks it first. Your agent reads [the setup steps for agents](#for-agents-set-yourself-up) and sets itself up. Then it asks you up to three questions, writes a brief and a script for you to approve, sketches the shots, and only builds once you've said yes.
 
 Already have a film? Tell your agent:
 
@@ -81,7 +81,13 @@ Pin a note to a moment, to a range, or to a box drawn on the frame. Grab a frame
 
 **Live preview.** For a film built as an HTML page (a page of your agent's that draws any moment, such as a HyperFrames project bundled into one page), your agent can point Rushes at the page as soon as it makes a change. There is no button. Live shows the page in place of the cut, moved to the playhead, with your picked sound, whenever the page was changed after the newest cut was made: a change shows in seconds while the render is still being made. It goes back to the cut when the render lands. Notes made on Live move to that cut. The page itself is muted. If the page can't be shown, Live falls back to the last render and says why in one line: "Live couldn't load N files, showing the last render", "Live hit an error, showing the last render", or "Live can't follow the playhead on this page, showing the last render". The corner label reads "Live preview", with, for example, " · v13 rendering 68%" added while a render of that film runs. The page and the files it loads must sit in the page's own folder: Rushes will not follow a symlink out of it.
 
-**Rendering chip.** Beside the agent chip, a **Rendering** chip shows the renders your agent has under way. It is blue and reads "Rendering" (or "Rendering 2" for two at once) while they run, an amber alert icon when every render under way has stopped reporting for ten minutes (it may have died without saying so; hover it for "No word from the render"), green "Rendered" for ten minutes after the last one ends, and red "Render failed" until you open its drop-down. The drop-down lists each render with its film, version and label, and a progress bar with the percentage and the time left, or its status. A finished render has an **Open** button. Proxy jobs never show, and the chip covers cuts only: nothing is listed for formats exported alone, sound mixes, stills or takes. There is no Stop or Cancel. Your agent reports a render with the `rushes_render` tool: it starts one with the film and a label, and gets back an id and a `reportUrl`. Video Production's `render.mjs` reports progress to that address with `--progress-url <reportUrl> --progress-header <project id>`. Reporting works on the same machine only: the `reportUrl` points at this desk on `127.0.0.1`, so a render on another Mac can't report.
+**Rendering chip.** Beside the agent chip, a **Rendering** chip shows the renders your agent has under way. It is blue and reads "Rendering" (or "Rendering 2" for two at once) while they run, an amber alert icon when every render under way has stopped reporting for ten minutes (it may have died without saying so; hover it for "No word from the render"), green "Rendered" for ten minutes after the last one ends, and red "Render failed" until you open its drop-down. The drop-down lists each render with its film, version and label, and a progress bar with the percentage and the time left, or its status. A finished render has an **Open** button. Proxy jobs never show, and the chip covers cuts only: nothing is listed for formats exported alone, sound mixes, stills or takes. There is no Stop or Cancel. Your agent renders with `rushes render`, which shows the render here and adds the cut when the file is made. Each render has one line in Activity, updated in place: Rendering, then Rendered, Render failed or Render went quiet. A render started some other way is reported with the `rushes_render` tool: it starts one with the film and a label, and gets back an id and a `reportUrl`. If you have your own script, it can report progress to that address:
+
+```bash
+curl -X POST <reportUrl> -H "x-rushes-project: <id>" -H "content-type: application/json" -d '{"progress":0.5}'
+```
+
+Reporting works on the same machine only: the `reportUrl` points at this desk on `127.0.0.1`, so a render on another computer can't report.
 
 **Preview and Final.** Every cut is a **Preview** until you ask for the final. **Final render**, in the Cut menu under Lock picture, locks the cut and sends your agent one job: render every frame fresh at full quality, mix your picks at your levels to about −16 LUFS, run the checks (no frozen frames, no placeholder text, in sync, the end card), and deliver it where your house rules say finals go (the project's `exports/` folder when they say nothing). The cut comes back marked **Final**, with its checks and delivery link in the Cut menu; a failed check keeps it a preview and says which.
 
@@ -174,7 +180,7 @@ Rushes keeps your review in a `.rushes/` folder in the project. The agent reads 
 
 **Can I use it without an agent?** Yes. Review, leave notes, and run **Export notes** for a dated Markdown file you can send to a person. The agent loop is where it pays off most.
 
-**Does it need ffmpeg?** No, but it helps. With ffmpeg installed Rushes reads frame rates and durations, makes browser-playable proxies of heavy cuts, and measures loudness on the Timeline tab. Run `rushes doctor` to check.
+**Does it need ffmpeg?** No, but it helps. Rushes uses yours when it is 5.1 or newer with libx264, and otherwise fetches its own copy into its cache folder (no admin password). With it Rushes reads frame rates and durations, makes browser-playable proxies of heavy cuts, and measures loudness on the Timeline tab. Run `rushes doctor` to see which one it uses.
 
 **Can it handle big files, or a slow connection?** Rushes makes lighter proxies of your cuts, at a quality you choose, and a toolbar button switches between them and the originals. Your originals are never changed. See [Proxies](#proxies).
 
@@ -188,6 +194,7 @@ The rest of this page is the reference: setup for agents, manual setup, the comm
 
 If your user asked you to use Rushes, do this:
 
+0. Check Node: run `node --version`. Rushes needs 22.12 or newer. If Node is missing or older, install Node 22 LTS. On macOS, use Homebrew if it is there (`brew install node@22`), otherwise the installer from nodejs.org, which asks for the user's password. On Windows, run `winget install OpenJS.NodeJS.LTS`. On Linux, use the distribution's package or nodejs.org. Tell the user before a step that needs their password, and never run an admin step without saying so.
 1. Run this once. It finds every supported harness on the machine and registers the Rushes MCP server, plus the Rushes skill where the harness supports skills:
 
    ```bash
@@ -243,6 +250,15 @@ npx -y rushes new my-film    # creates ./my-film and opens it
 
 It makes the project folder with `renders/` and `audio/` ready, and a `brief.md` for your agent to fill in with you. You say yes to the brief, the script and the storyboard before anything is built. A folder that's already a Rushes project is refused, and an existing `brief.md` is never overwritten. Pass `--name` to set the project's name and `--no-browser` to skip opening it.
 
+### Render a film: `rushes render`
+
+```bash
+npx -y rushes render --film "Hero" --label "title up" --page film.html --duration 44.6 --workers auto
+npx -y rushes render --film "Hero" --label "final" --out renders/hero.mp4 -- <your render command>
+```
+
+The first form draws an HTML page that answers `window.rushesSeek(t)` (or a HyperFrames page, if you already use them) and encodes H.264 with Rushes' own renderer. `--fps`, `--size`, `--scale 2` for finals, and `--ready <css selector>` are there when you need them. The second form runs any renderer you give it, passes its output through and reads the progress from it. Either way the render shows in the Rendering chip, and the cut is added when the file is made. The first page render fetches the browser and ffmpeg it needs, one time, and says so.
+
 ### Try it first: `rushes demo`
 
 No project to hand? Build one:
@@ -256,11 +272,11 @@ It generates a complete example on your machine — a 30 s test film in two cuts
 ### Health check: `rushes doctor`
 
 ```bash
-npx -y rushes doctor          # Node, ffmpeg, which agents have Rushes, this project, free disk space
+npx -y rushes doctor          # Node, ffmpeg, ffprobe, the render browser, which agents have Rushes, this project, free disk space
 npx -y rushes doctor --json   # the same checks as data
 ```
 
-Each check prints ✓ or ✗ with a plain fix, e.g. `✗ Claude Code — the Rushes MCP server isn't registered. Fix: rushes setup --only claude-code`. Only the Node version (and, inside a project, its files) has to pass; ffmpeg is recommended (proxies and loudness need it) but not required, and doctor warns when your ffmpeg was built without libx264, which proxies and the demo encode with. Run it from inside a project folder to add file, server and disk checks. Agents get the same checks from the `rushes_doctor` tool.
+Each check prints ✓ or ✗ with a plain fix, e.g. `✗ Claude Code — the Rushes MCP server isn't registered. Fix: rushes setup --only claude-code`. Doctor also lists ffmpeg, ffprobe and the browser Rushes renders pages with (Chrome, Edge or its own headless Chromium), each with where it comes from, or what went wrong fetching it. Only the Node version (and, inside a project, its files) has to pass; ffmpeg is recommended (proxies and loudness need it) but not required, and doctor warns when your ffmpeg was built without libx264, which proxies and the demo encode with. Run it from inside a project folder to add file, server and disk checks. Agents get the same checks from the `rushes_doctor` tool.
 
 ## Shortcuts
 
@@ -522,7 +538,7 @@ npm test
 npm run rushes -- open ../some-project
 ```
 
-ffmpeg and ffprobe are optional. With them installed, Rushes reads frame rates and durations and can make browser-playable copies.
+ffmpeg and ffprobe are optional. With them, Rushes reads frame rates and durations and can make browser-playable copies. ffmpeg and ffprobe are fetched when missing, into the cache folder, and a good copy on your search path is used first.
 
 ## Publishing (maintainers)
 

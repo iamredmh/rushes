@@ -1,0 +1,40 @@
+import { describe, expect, test } from "vitest";
+import { readFileSync } from "node:fs";
+
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const readme = read("README.md");
+const agents = read("AGENTS.md");
+const skill = read("skills/rushes/SKILL.md");
+
+describe("renders for everyone: the docs (§43.10)", () => {
+  test("README, AGENTS.md and the skill carry rushes render, the Node step, and no Video Production tool", () => {
+    for (const text of [readme, agents, skill]) {
+      expect(text).toContain("rushes render");
+      expect(text).not.toMatch(/render\.mjs|Video Production/);
+    }
+    expect(readme).toContain("node --version");
+    expect(readme).toContain("winget install OpenJS.NodeJS.LTS");
+    expect(readme).toContain("22.12");
+    expect(readme).toMatch(/a render on another computer/);
+    expect(readme).not.toMatch(/another Mac/);
+    expect(readme).toMatch(/fetches its own copy/);
+    expect(skill).toContain("rushes render --page");
+  });
+
+  test("the render line is the same in AGENTS.md and the skill, and names no required video tool", () => {
+    const line = "Render with `rushes render` (it shows the render in Rushes and adds the cut). For a render you can't run through it, call rushes_render first and report as before.";
+    expect(agents).toContain(line);
+    expect(skill).toContain(line);
+    for (const text of [agents, skill]) {
+      expect(text).toContain("rushes render --page <film.html> --duration <s> --workers auto");
+      expect(text).toMatch(/if you already use them/);
+    }
+  });
+
+  test("the README has the report example, the fetched tools and the browser in doctor", () => {
+    expect(readme).toContain(`curl -X POST <reportUrl> -H "x-rushes-project: <id>" -H "content-type: application/json" -d '{"progress":0.5}'`);
+    expect(readme).toMatch(/Does it need ffmpeg\?\*\* No, but it helps\. Rushes uses yours when it is 5\.1 or newer with libx264/);
+    expect(readme).toMatch(/headless Chromium/);
+    expect(readme).toMatch(/ffmpeg and ffprobe are fetched when missing/);
+  });
+});

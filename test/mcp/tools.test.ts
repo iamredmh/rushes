@@ -85,6 +85,8 @@ describe("MCP tools", () => {
     expect(d("rushes_set_live")).toMatch(/rushes_render/);
     expect(d("rushes_add_version")).toMatch(/rushes_render/);
     expect(d("rushes_render")).toMatch(/not other sizes/);
+    expect(d("rushes_render")).toMatch(/rushes render/);
+    expect(d("rushes_add_version")).toMatch(/rushes render/);
     await t.close();
   });
 
