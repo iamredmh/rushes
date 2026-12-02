@@ -161,9 +161,9 @@ A new store, `renders.json`, holds a list of records shaped like this:
 - `tools/html-render/render.mjs` gets `--progress-url <url> --progress-header <value>`. Every 2 seconds it posts
   `{ progress: done/total }` (frames, then encoding as the last 5%), `{ state: "failed", error }` on failure, and
   nothing on success (the cut's registration ends the record).
-- The HyperFrames CLI and Blender scripts get the same through a small wrapper, which can come later. Until then the
-  agent reports start, failure and the cut, so the row shows "rendering · N min".
-- RULE 171's text and the ChatT and Cloud One house rules mention `rushes_render`.
+- Superseded by the addendum (§43.7): the wrapper is built into Rushes as `rushes render`, and RULE 171 (Video
+  Production's own rule) points at it once released. No house rules: the agent lines that ship with Rushes already
+  reach every project.
 
 ## §43.6 The bridge's missing-file count
 
@@ -209,3 +209,123 @@ needing Red, and each is marked "my call" in the sections above:
 
 The chip's exact copy where this document leaves it open, the store's file name and its migration, how the
 drop-down is laid out within the look of the existing menus, and the wrapper for HyperFrames and Blender (§43.5).
+
+---
+
+# Addendum, 2 Dec 2026: renders for everyone (Red's notes after the build)
+
+Red's rule, which this addendum serves: **everything in Rushes works for a stranger who installs it on a fresh computer,
+exactly as it works for Red.** Someone who gives their agent the GitHub link or `npx rushes` must end up able to review
+and render with no extra hunting. Nothing may depend on Video Production's tools (`render.mjs`), on Red's machines, or
+on a competing video tool (HyperFrames, Remotion). Node stays: it is what Rushes runs on, and the setup steps make sure
+it is there.
+
+What a fresh install lacks today, found by reading every outside program Rushes runs: Node (needed to install Rushes at
+all), ffmpeg and ffprobe (optional today, but proxies, full-quality grabs, loudness and the demo need them), anything to
+render a film with, and progress for any renderer other than `render.mjs`. The user's own agent (Claude Code, Codex,
+Cursor, Claude Desktop, Gemini CLI) and its sign-in stay theirs. Rushes does no transcription, so it needs no Whisper.
+
+## §43.7 `rushes render`
+
+One command an agent runs instead of its render command. It starts the record, reports progress, ends the record as
+failed when the render fails or is stopped, and registers the cut when the file is made, so the chip, the Activity line
+and the cut all follow from the one command. It needs a desk for the project: like the MCP server, it starts one when
+none is running (`ensureServer`).
+
+**HTML films** (a page that draws any moment on request, the same contract Live already has: `window.rushesSeek(t)`,
+or a HyperFrames page's own seek hook, read the way Live reads it):
+
+```
+rushes render --film "Hero" --label "title up" --page film.html --duration 44.6 [--fps 30] [--size 1920x1080]
+              [--scale 1|2] [--workers auto] [--ready <css selector>] [--out <file.mp4>]
+```
+
+- This is `render.mjs` moved into Rushes, with the same behaviour: parallel headless browsers, a seek per frame, wait
+  for the page's images after each seek, frames to H.264 (BT.709, CRF 16) with ffmpeg, `--scale 2` for finals.
+  Progress is frames done over total times 0.95, then 0.95 while ffmpeg stitches.
+- `--out` defaults to `renders/<film slug>-v<expected>.mp4` in the project folder.
+- On success it registers the cut with `--label` and the render id, and prints the version id.
+
+**Any other renderer** (Remotion, the HyperFrames CLI, ffmpeg, Blender, a script of the user's):
+
+```
+rushes render --film "Hero" --label "final" [--out <file the command writes>] [--duration <s>] -- <command> <args...>
+```
+
+- The command runs as it is, its output passed straight through. Rushes reads progress from that output: a percentage
+  (`68%`), a count (`120/300`), or ffmpeg's `time=` against its `Duration:` (or `--duration`). If it finds none, the row
+  shows "rendering · N min", as today.
+- A non-zero exit ends the record as failed with the last error line; Ctrl-C or a kill ends it as "The render was
+  stopped", and `rushes render` exits with the command's code.
+- With `--out`, the file is registered as the cut when the command succeeds. Without it, the agent registers the cut
+  itself with the render id it prints, as today.
+
+**What agents are told.** `AGENT_LINES` and the skill's render line become: "Render with `rushes render` (it shows the
+render in Rushes and adds the cut). For a render you can't run through it, call rushes_render first and report as
+before." The skill's line on fast preview renders leads with `rushes render --workers auto`; HyperFrames and Remotion
+settings stay only as "if you already use them". The `rushes_render` tool and its `reportUrl` stay for renders started
+some other way.
+
+My call: no render through an MCP tool call. Every agent that can write a film's files can run a command, and a render
+in a tool call would need a second waiting scheme. Cost if wrong: Claude Desktop users without a file or shell tool
+can't render, which they can't build a film without anyway.
+
+## §43.8 What Rushes fetches for the user
+
+- **ffmpeg and ffprobe.** If the ones on the search path are missing, built without libx264, or older than 5.1, Rushes
+  fetches its own copies, pinned, into its cache folder (`cacheDir()/tools/`), for macOS (Apple silicon and Intel),
+  Windows x64 and Linux x64 and arm64, with no admin password. A good copy on the search path always wins. Every place
+  Rushes runs ffmpeg or ffprobe (proxies, loudness, probes, grabs, the demo, doctor, `rushes render`) asks one resolver
+  for the path.
+- **A browser for HTML renders.** Rushes uses Chrome or Edge if one is installed. If not, it fetches a headless
+  Chromium into its cache folder once. `playwright-core` becomes a runtime dependency (it ships no browser).
+- **When.** `rushes setup` fetches whatever is missing and prints a line for each ("ffmpeg: fetched Rushes' own copy").
+  A desk start fetches them in the background the way it fetches the agent connectors. `rushes render` fetches what it
+  still needs before it starts, with one line saying so ("Getting the renderer ready, one time, about N MB").
+- **`rushes doctor`** lists ffmpeg, ffprobe and the browser, each with where it comes from (on the search path, or
+  Rushes' own copy) or what went wrong fetching it.
+- **Node** is not fetched. The README's "For agents" steps gain a step 0: check `node --version`; if it is missing or
+  older than 22.12, install Node 22 LTS (macOS: Homebrew if present, else the nodejs.org installer, which asks for the
+  user's password; Windows: `winget install OpenJS.NodeJS.LTS`; Linux: the distribution's package or nodejs.org), and
+  tell the user when their password is needed.
+
+## §43.9 Renders in Activity
+
+- **One line per render, updated in place for as long as the render runs, however long that is.** It is tied to its
+  render id, not to the usual few-minute merge window, so a 20-minute render never leaves two lines.
+- The line keeps the time the render started. Its text carries the rest:
+  - started: "Rendering Hero v3: title up", and while it runs the row shows the live percentage from the render list
+    (progress is never written to the log);
+  - done: "Rendered Hero v3: title up · 10:00 to 10:05 (5 min)", opening the cut like a cut line;
+  - failed: "Render failed: Hero v3 · 10:00 to 10:03 · <error>";
+  - went quiet (a render that reported progress, after 10 minutes with no word): "Render went quiet: Hero v3 · no word
+    since 10:04". It goes back to "Rendering" if the render reports again.
+- A cut that ends a tracked render writes no separate "added" line: the render's line is its line. A cut with no
+  render writes its line as today.
+- Written as by the agent (`by: "agent"`), area Picture, on the film's line list (§30).
+- The finish time and the duration use the desk's clock format, as the row's own time does.
+
+## §43.10 Docs
+
+- README: the Rendering chip paragraph names `rushes render` and the report address (with a short example for people
+  with their own script) instead of Video Production's tool; "a render on another computer" instead of "another Mac";
+  the FAQ's ffmpeg answer says Rushes fetches it; Get started and "For agents" carry the Node step.
+- The skill, `AGENTS.md`, `AGENT_LINES`, and the `rushes_render` and `rushes_add_version` descriptions follow §43.7.
+
+## §43.11 The fresh-device check
+
+Before Red sees it, the packed release (`npm pack`) is installed and run where nothing is set up:
+
+- a clean Linux container with Node 22 and no ffmpeg or browser;
+- a fresh home folder on the Mac mini, with ffmpeg and Homebrew off the search path and an empty cache folder.
+
+In both: `rushes setup`, `rushes doctor`, `rushes demo`, and `rushes render` of a small HTML page in the demo project,
+checking that ffmpeg and the browser were fetched, the chip and the Activity line follow the render, and the cut lands.
+
+## Non-goals of the addendum
+
+- A way to run Rushes without Node.
+- Rendering on another computer, and rendering through an MCP tool call (§43.7).
+- Pause or cancel from the desk.
+- Transcription.
+- Installing or depending on HyperFrames, Remotion or any other video tool.
