@@ -6,7 +6,7 @@ import { harnesses, LEGACY_DETAIL, legacyMcpLaunches, mcpLaunch, mentionsLegacyS
 import { realSetupEnv } from "../setup/env.js";
 import type { SetupEnv } from "../setup/setup.js";
 import { canonicalRoot } from "../server/lock.js";
-import { bareReason, browserInfo, type BrowserInfo } from "../tools/browser.js";
+import { INSTALL_DEPS, bareReason, browserInfo, missingLibraries, type BrowserInfo } from "../tools/browser.js";
 import { resolveTool, type ToolInfo } from "../tools/ffmpeg.js";
 import { detectAgents, type AgentInfo } from "../server/agent/detect.js";
 import { connectorStatus, type ConnectorStatus } from "../server/agent/connectors.js";
@@ -117,9 +117,12 @@ const WHY_PASSED_OVER = {
 } as const;
 
 /** Doctor's browser line (§43.8): the installed Chrome or Edge, Rushes' own headless Chromium, or what is missing. Not required. */
-export function browserCheck(info: BrowserInfo): Check {
+export function browserCheck(info: BrowserInfo, missingLibs: string[] = []): Check {
   const base = { id: "browser", label: "browser", required: false } as const;
   if (info.source === "chrome" || info.source === "msedge") return { ...base, ok: true, detail: `${info.name} (installed).` };
+  if (info.source === "rushes" && missingLibs.length) {
+    return { ...base, ok: false, detail: `Rushes' own headless Chromium (${info.path}), but this Linux is missing libraries it needs: ${missingLibs.join(", ")}.`, fix: `Ask an administrator to run: ${INSTALL_DEPS}` };
+  }
   if (info.source === "rushes") return { ...base, ok: true, detail: `Rushes' own headless Chromium (${info.path}).` };
   const fix = "Run rushes setup, or install Google Chrome.";
   if (info.own.state === "fetching") return { ...base, ok: false, detail: "Rushes is fetching a headless Chromium." };
@@ -303,7 +306,17 @@ async function diskSpaceCheck(env: DoctorEnv): Promise<Check | null> {
  */
 export async function runDoctor(env: DoctorEnv): Promise<Check[]> {
   const checks: Check[] = [nodeCheck(env), ...toolChecks(env.tools ? await env.tools() : [], env.platform)];
-  if (env.browser) checks.push(browserCheck(env.browser()));
+  if (env.browser) {
+    const info = env.browser();
+    // §43.8: on Linux without a desktop (a server, WSL, a container) the headless Chromium can't start without its system
+    // libraries. ldd on the fetched shell says which are missing without starting it. Read-only, and only once fetched.
+    let missingLibs: string[] = [];
+    if (env.platform === "linux" && info.source === "rushes" && info.path) {
+      const r = await env.exec("ldd", [info.path], env.home, { timeout: DOCTOR_EXEC_TIMEOUT_MS }).catch(() => null);
+      if (r && !r.timedOut) missingLibs = missingLibraries(r.out);
+    }
+    checks.push(browserCheck(info, missingLibs));
+  }
 
   const all = harnesses(env.home, env.platform, env.appData);
   const present: Harness[] = [];

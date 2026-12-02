@@ -216,10 +216,18 @@ async function fetchOwn(base: string, platform: NodeJS.Platform, install: Browse
   });
 }
 
+/** The one command that adds the system libraries the headless Chromium needs on Linux (it asks for an admin password). */
+export const INSTALL_DEPS = `sudo npx playwright-core@${PLAYWRIGHT_VERSION} install-deps chromium-headless-shell`;
+
+/** The libraries `ldd` says it can't find ("libnss3.so => not found"), in order. */
+export function missingLibraries(ldd: string): string[] {
+  return [...ldd.matchAll(/^\s*(\S+)\s*=>\s*not found/gm)].map((m) => m[1]!);
+}
+
 /** What a failed launch says, in plain words. */
 export function launchError(message: string): string {
   if (/Host system is missing dependencies/i.test(message)) {
-    return `This Linux is missing libraries the browser needs. Ask an administrator to run: sudo npx playwright-core@${PLAYWRIGHT_VERSION} install-deps chromium-headless-shell`;
+    return `This Linux is missing libraries the browser needs. Ask an administrator to run: ${INSTALL_DEPS}`;
   }
   return message.split(/\r?\n/)[0]!.trim() || "the browser would not start";
 }

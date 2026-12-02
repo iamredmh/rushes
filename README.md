@@ -55,7 +55,7 @@ Already have a film? Tell your agent:
 
 If you started it in the chat, your agent writes the brief from the conversation and registers the script, stills and files you've already made, and says what it had to guess.
 
-It runs on your machine. There's no account, no API key and no server to sign up for. You need [Node.js](https://nodejs.org) 22.12 or newer, on a Mac, Windows or Linux.
+It runs on your machine. There's no account, no API key and no server to sign up for. You need [Node.js](https://nodejs.org) 22.12 or newer, on a Mac, Windows or Linux. On Linux, HTML page renders also need the browser's system libraries. A desktop Linux has them; a server, WSL or a container may not, and then `rushes render` and `rushes doctor` print the one command that adds them, `sudo npx playwright-core@1.63.0 install-deps chromium-headless-shell`, which needs an admin password.
 
 No project to hand? `npx -y rushes demo` builds an example on your machine and opens it.
 

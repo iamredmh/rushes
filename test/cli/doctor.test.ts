@@ -124,6 +124,35 @@ describe("runDoctor", () => {
     expect((await line({ own: { state: "failed", error: "GitHub answered 503." } })).detail).toBe("Rushes couldn't fetch a headless Chromium: GitHub answered 503.");
   });
 
+  it("on Linux, Rushes' own browser missing system libraries: doctor says so with the one command, which needs an admin", async () => {
+    const home = await tmpHome();
+    const shell = "/cache/rushes/tools/browsers/chromium_headless_shell-1/chrome-linux/headless_shell";
+    const ldd = [
+      "\tlinux-vdso.so.1 (0x00007ffc)",
+      "\tlibnss3.so => not found",
+      "\tlibatk-1.0.so.0 => not found",
+      "\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f)",
+    ].join("\n");
+    const asked: string[][] = [];
+    const line = async (platform: NodeJS.Platform, out: string, source: BrowserInfo["source"] = "rushes") =>
+      find(await runDoctor(fakeEnv(home, home, {
+        platform,
+        exec: async (cmd, args) => { asked.push([cmd, ...args]); return cmd === "ldd" ? { code: 0, out } : { code: 1, out: "" }; },
+        browser: () => ({ source, name: null, path: shell, own: { state: "ready" } }),
+      })), "browser")!;
+    expect(await line("linux", ldd)).toMatchObject({
+      ok: false,
+      required: false,
+      detail: `Rushes' own headless Chromium (${shell}), but this Linux is missing libraries it needs: libnss3.so, libatk-1.0.so.0.`,
+      fix: "Ask an administrator to run: sudo npx playwright-core@1.63.0 install-deps chromium-headless-shell",
+    });
+    expect(asked).toContainEqual(["ldd", shell]);
+    expect(await line("linux", ldd.replace(/not found/g, "/usr/lib/x.so"))).toMatchObject({ ok: true, detail: `Rushes' own headless Chromium (${shell}).` });
+    asked.length = 0;
+    expect((await line("darwin", ldd)).ok).toBe(true); // only Linux is asked
+    expect(asked.filter((a) => a[0] === "ldd")).toEqual([]);
+  });
+
   it("an ffmpeg passed over on the search path: doctor names Rushes' own copy and why", async () => {
     const home = await tmpHome();
     const why = async (problem: ToolInfo["pathProblem"]) =>

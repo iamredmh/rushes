@@ -50,4 +50,10 @@ describe("renders for everyone: the docs (§43.10)", () => {
     for (const text of [readme, agents, skill]) expect(text).not.toContain("node@22");
     expect(agents).toMatch(/In page mode `rushes render` needs no setup/);
   });
+
+  test("the README says Linux page renders need the browser's system libraries, and the one command that adds them", () => {
+    expect(readme).toContain("On Linux, HTML page renders also need the browser's system libraries.");
+    expect(readme).toContain("`sudo npx playwright-core@1.63.0 install-deps chromium-headless-shell`");
+    expect(readme).toMatch(/admin password/);
+  });
 });
