@@ -33,7 +33,7 @@ bars and menus that are already there; anything automatic is quiet, its manual c
   of the folder not followed. The page gets a bridge that seeks `window.rushesSeek(t)`, else `window.__player.seek(t)` (the HyperFrames runtime in
   a bundled page). Nothing else is guessed (0.23.2: `__hf.seek` is not a function and raw GSAP timelines draw the wrong
   picture, since clips are shown and hidden by the runtime); a page with neither reports it can't be moved to a time. The guard's cross-site rule lets GETs under /live through; nothing else.
-- Picture: (0.24.0: the toggle is gone, see §43.1; Live now comes on and falls back by itself.) A **Live** toggle in the tool strip under Proxies, on the newest cut only. On by itself while `live.at` is
+- Picture: Superseded by §43.1: a **Live** toggle in the tool strip under Proxies, on the newest cut only. On by itself while `live.at` is
   newer than that cut, off once a newer cut lands. The page is laid out at the cut's size and scaled onto the picture,
   under the overlay; the `<video>` stays the clock, so play, scrub, frame steps, notes, boxes and sound work as before.
   The corner timecode says "Live preview". The button's tip says "Live is on" or "Live is off", what is on screen and what a click does, and each switch shows a small "Live preview on / off" message (0.23.2: Red could not tell what the blue state meant). Grab is refused on Live (it would grab the render).
