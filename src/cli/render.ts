@@ -38,6 +38,8 @@ const STOPPED = "The render was stopped";
 const REPORT_MS = 2000;
 const ERROR_MAX = 200; // UTF-16 code units, as the desk counts
 const GRACE_MS = 5000;
+/** How often a page render tells the desk it's alive while Rushes' own ffmpeg stitches and progress holds at 0.95. */
+const HEARTBEAT_MS = 60_000;
 
 const OPTIONS = {
   film: { type: "string" },
@@ -135,6 +137,8 @@ export interface RenderDeps {
   prepare(needs: { browser: boolean }, say: (l: string) => void): Promise<{ ffmpeg: string }>;
   /** A second signal ends the process at once. */
   exit: (code: number) => never;
+  /** HEARTBEAT_MS unless a test gives less. */
+  heartbeatMs: number;
 }
 
 export interface PrepareTools {
@@ -192,6 +196,7 @@ export async function runRender(argv: string[], io: Io, deps: Partial<RenderDeps
     renderPage,
     prepare: defaultPrepare,
     exit: (code) => process.exit(code),
+    heartbeatMs: HEARTBEAT_MS,
     ...deps,
   };
 
@@ -328,7 +333,19 @@ async function run(
     if (wait <= 0) sendLatest();
     else if (!trailing) trailing = setTimeout(sendLatest, wait);
   };
+  // Page mode: while Rushes' own ffmpeg stitches, progress holds at 0.95 for as long as the stitch takes. A bare report
+  // every heartbeatMs tells the desk the render is alive, so it never reads as "went quiet". Command mode has none.
+  let beat: NodeJS.Timeout | undefined;
+  const stopBeat = (): void => {
+    if (beat) clearInterval(beat);
+    beat = undefined;
+  };
+  const pageProgress = (p: number): void => {
+    progress(p);
+    if (p >= 0.95 && !beat) beat = setInterval(() => void send({}), d.heartbeatMs);
+  };
   const flush = async (): Promise<void> => {
+    stopBeat();
     clearTrailing();
     await Promise.all([...inFlight]);
     if (latest !== null && latest !== sent) {
@@ -337,6 +354,7 @@ async function run(
     }
   };
   const fail = async (why: string): Promise<void> => {
+    stopBeat();
     clearTrailing();
     await Promise.all([...inFlight]);
     await send({ state: "failed", error: why.slice(0, ERROR_MAX) });
@@ -372,15 +390,19 @@ async function run(
       try {
         const r = await d.renderPage(
           { page: a.page, cwd: io.cwd, duration: a.duration!, fps: a.fps, width: a.size[0], height: a.size[1], scale: a.scale, workers: a.workers, ready: a.ready, out },
-          { launch: () => launchBrowser(), ffmpeg, onProgress: progress, log: (l) => io.err(l), signal: abort.signal },
+          { launch: () => launchBrowser(), ffmpeg, onProgress: pageProgress, log: (l) => io.err(l), signal: abort.signal },
         );
+        stopBeat();
         return await land(r.out);
       } catch (e) {
+        stopBeat();
         const s = stopped();
         const why = s ? STOPPED : message(e);
         await fail(why);
         io.err(why);
         return s ? signalCode(s) : 1;
+      } finally {
+        stopBeat();
       }
     }
 

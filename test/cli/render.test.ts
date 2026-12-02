@@ -386,6 +386,59 @@ describe("rushes render: page mode", () => {
     expect((await d.get("/api/renders")).renders[0]).toMatchObject({ state: "done", version: "v1", progress: 0.5 });
   });
 
+  /** A report address on this computer that keeps every body it gets. */
+  const hook = async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const times: number[] = [];
+    const server = createServer((req, res) => {
+      let t = "";
+      req.on("data", (c) => (t += c));
+      req.on("end", () => { bodies.push(JSON.parse(t)); times.push(Date.now()); res.end("{}"); });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/x`;
+    const client = async () => ({ post: async (path: string) => (path === "/api/renders" ? { id: "r1", expected: "v1", reportUrl: url, header: {} } : { video: { name: "Hero" }, version: { id: "v1" } }) }) as never;
+    return { bodies, times, client, close: () => new Promise<void>((r) => server.close(() => r())) };
+  };
+
+  it("while Rushes' own ffmpeg stitches, a heartbeat goes out though progress holds at 0.95, and stops with the render", async () => {
+    const d = await desk();
+    const h = await hook();
+    let stitchAt = 0;
+    const code = await runRender(["--film", "Hero", "--label", "x", "--page", "scene.html", "--duration", "2"], d.io, {
+      ...fakes(d, [], async (o, deps) => {
+        deps.onProgress(0.5);
+        await new Promise((r) => setTimeout(r, 1000)); // drawing, progress moving: no heartbeat
+        stitchAt = Date.now();
+        deps.onProgress(0.95);
+        await new Promise((r) => setTimeout(r, 2500)); // stitching: progress holds
+        await mkdir(join(d.root, "renders"), { recursive: true });
+        await writeFile(o.out, "x");
+        return { out: o.out, frames: 60, seconds: 1 };
+      }),
+      client: h.client,
+      heartbeatMs: 400,
+    });
+    expect(code).toBe(0);
+    const at = h.bodies.length;
+    await new Promise((r) => setTimeout(r, 900));
+    await h.close();
+    expect(h.bodies.length).toBe(at); // nothing after the render ended
+    const beats = h.times.filter((_t, i) => Object.keys(h.bodies[i]!).length === 0);
+    expect(h.bodies.filter((b) => "progress" in b).map((b) => b.progress)).toEqual([0.5, 0.95]);
+    expect(beats.length).toBeGreaterThanOrEqual(4);
+    expect(beats.every((t) => t >= stitchAt)).toBe(true);
+  }, 15000);
+
+  it("command mode sends no heartbeat: only moved progress is reported", async () => {
+    const d = await desk();
+    const h = await hook();
+    const code = await runRender([...d.base, "--", process.execPath, "-e", W + "console.log('95%'); setTimeout(() => {}, 1500)"], d.io, { client: h.client, heartbeatMs: 200 });
+    expect(code).toBe(0);
+    await h.close();
+    expect(h.bodies).toEqual([{ progress: 0.95 }]);
+  }, 15000);
+
   it("a failed render ends the record failed and exits 1", async () => {
     const d = await desk();
     const code = await runRender(["--film", "Hero", "--label", "x", "--page", "scene.html", "--duration", "2"], d.io, fakes(d, [], async () => {
