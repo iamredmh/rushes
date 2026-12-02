@@ -107,9 +107,22 @@ describe("§42.3 Live preview", () => {
     expect((await store.read("project")).videos[0].live).toBeUndefined();
   });
 
-  it("the bridge goes before </body>, or at the end of a page without one", () => {
-    expect(withLiveBridge("<body><p>a</p></body>")).toMatch(/^<body><p>a<\/p><script data-rushes-live>[\s\S]*<\/script><\/body>$/);
-    expect(withLiveBridge("<p>a</p>")).toMatch(/^<p>a<\/p><script data-rushes-live>/);
+  it("the bridge goes at the start of <head>, so a stylesheet's failure is heard", () => {
+    expect(withLiveBridge("<html><head><link rel=stylesheet href=x.css></head><body></body></html>")).toMatch(/^<html><head><script data-rushes-live>/);
+    expect(withLiveBridge('<!doctype html><HTML lang="en"><HEAD data-x="1"><title>t</title></HEAD>')).toMatch(/^<!doctype html><HTML lang="en"><HEAD data-x="1"><script data-rushes-live>/);
+    expect(withLiveBridge('<html lang="en"><body><img src=x.png></body></html>')).toMatch(/^<html lang="en"><script data-rushes-live>[\s\S]*<\/script><body>/);
+    expect(withLiveBridge("<p>no head</p>")).toMatch(/^<script data-rushes-live>/);
+    expect(withLiveBridge("<p>no head</p>")).toMatch(/<\/script><p>no head<\/p>$/);
+  });
+
+  it("the bridge counts files that failed to load, and mutes the page", () => {
+    const b = withLiveBridge("<p>x</p>");
+    expect(b).toContain('"live-missing"');
+    expect(b).toContain('addEventListener("error"');
+    expect(b).toContain("loadingerror");
+    expect(b).toContain("AudioContext");
+    expect(b).toContain("webkitAudioContext");
+    expect(b).toContain("muted");
   });
 
   it.skipIf(!HAS_FFMPEG)("notes made on Live move to the cut that renders it and get its marked frame; the rest stay", async () => {
