@@ -2,7 +2,8 @@
 // Chrome or Edge and use the ffmpeg on PATH, so nothing here fetches anything or touches Rushes' cache.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { renameRetry } from "../../src/core/fsRetry.js";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -156,6 +157,33 @@ describe.skipIf(real)("real browser and ffmpeg", () => {
     await expect(renderPage(o, deps({ ffmpeg: fake, onProgress }))).rejects.toThrow("ffmpeg stopped: no such encoder");
     expect(readFileSync(o.out, "utf8")).toBe("an earlier cut");
     expect(readdirSync(join(dir, "sub folder"))).toEqual(["out.mp4"]);
+  });
+  it("a rename Windows refuses for a moment (EBUSY: Defender, the indexer) is tried again, and the render lands", async () => {
+    const o = opts();
+    let refused = 0;
+    const flaky = async (from: string, to: string) => {
+      if (refused++ === 0) throw Object.assign(new Error("EBUSY: resource busy or locked, rename"), { code: "EBUSY" });
+      await rename(from, to);
+    };
+    const r = await renderPage(o, deps({ rename: (from, to) => renameRetry(from, to, 8, "win32", flaky) }));
+    expect(refused).toBe(2);
+    expect(r.out).toBe(o.out);
+    expect(existsSync(o.out)).toBe(true);
+    expect(readdirSync(join(dir, "sub folder"))).toEqual(["out.mp4"]);
+    expect(leaked()).toEqual([]);
+  });
+  it.skipIf(process.platform === "win32")("a temporary file that can't be removed never hides why the render failed", async () => {
+    const fake = join(dir, "fake-ffmpeg.sh");
+    await writeFile(fake, '#!/bin/sh\nfor a; do last="$a"; done\nmkdir "$last"; touch "$last/held"; chmod 500 "$last"\necho "no such encoder" >&2\nexit 1\n');
+    await chmod(fake, 0o755);
+    const o = opts();
+    try {
+      // The stitch's "file" is a folder rmSync (force, not recursive) refuses: the original error still comes through.
+      await expect(renderPage(o, deps({ ffmpeg: fake }))).rejects.toThrow("ffmpeg stopped: no such encoder");
+    } finally {
+      for (const n of readdirSync(join(dir, "sub folder"))) await chmod(join(dir, "sub folder", n), 0o755).catch(() => {});
+    }
+    expect(existsSync(o.out)).toBe(false);
   });
   it("a good stitch is renamed into place only if nothing has taken the name meanwhile", async () => {
     const o = opts();

@@ -4,10 +4,11 @@
 // browser, about N times faster. The page must draw the same picture every time for the same t.
 import type { Browser, Page } from "playwright-core";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { renameRetry } from "../core/fsRetry.js";
 
 /** How long a page gets to open and, with --ready, to show its selector. */
 export const PAGE_READY_MS = 60_000;
@@ -26,6 +27,8 @@ export interface PageRenderDeps {
   signal?: AbortSignal;
   /** The temporary files and folders this render has on disk now (the frames, then the stitch's own file); [] once gone. */
   onScratch?(paths: string[]): void;
+  /** Moves the finished stitch into place: renameRetry (Windows: Defender or the indexer may hold a fresh file a moment). */
+  rename?(from: string, to: string): Promise<void>;
 }
 
 /** A URL as given; a path is taken from `cwd` and becomes a file URL (spaces and all). */
@@ -185,10 +188,13 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
     if (code !== 0) throw new Error(`ffmpeg stopped: ${last || `exit ${code}`}`);
     // Something may have taken the name while the frames were drawn: it stays as it is.
     if (existsSync(out)) throw new Error(outTaken(out));
-    renameSync(temp, out);
+    await (deps.rename ?? renameRetry)(temp, out);
     return { out, frames, seconds: (Date.now() - started) / 1000 };
   } catch (e) {
-    if (stitching) rmSync(temp, { force: true }); // only the stitch's own file: never `out`
+    if (stitching) {
+      // Only the stitch's own file, never `out`; a file Windows holds a moment longer (EBUSY) must not hide why it failed.
+      try { rmSync(temp, { force: true }); } catch { /* left beside the output, named .tmp- */ }
+    }
     if (stopped) throw new Error(STOPPED);
     throw e;
   } finally {

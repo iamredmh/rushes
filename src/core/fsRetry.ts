@@ -5,10 +5,17 @@ import { rename } from "node:fs/promises";
  * reader of the same file, antivirus, the search indexer): EPERM, EBUSY or EACCES. Anywhere else the first error is
  * thrown as it is, since those codes there mean what they say.
  */
-export async function renameRetry(from: string, to: string, tries = 8, platform: NodeJS.Platform = process.platform): Promise<void> {
+export async function renameRetry(
+  from: string,
+  to: string,
+  tries = 8,
+  platform: NodeJS.Platform = process.platform,
+  /** Tests: a rename that refuses on purpose. */
+  once: (from: string, to: string) => Promise<void> = rename,
+): Promise<void> {
   for (let i = 0; ; i++) {
     try {
-      await rename(from, to);
+      await once(from, to);
       return;
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;

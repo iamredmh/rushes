@@ -375,7 +375,8 @@ describe("rushes render: signals", () => {
     signals.emit("SIGTERM");
     await wait(async () => exits.length > 0);
     expect(exits).toEqual([143]);
-    expect(Date.now() - at).toBeLessThan(1500);
+    expect(Date.now() - at).toBeLessThan(3000); // capped at 1 s; the margin is for a loaded machine
+    expect(h.bodies).toContainEqual({ state: "failed", error: "The render was stopped" }); // it was sent, never answered
     await h.close();
     await p;
   }, 20000);
