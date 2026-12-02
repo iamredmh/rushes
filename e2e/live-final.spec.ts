@@ -23,8 +23,11 @@ test("Live shows the film's page at the playhead, on by itself while it's newer 
   await expect(live.locator("#t")).toHaveText("t=0.00");
   await page.locator(".frame video").evaluate((v: HTMLVideoElement) => { v.currentTime = 2; });
   await expect(live.locator("#t")).toHaveText("t=2.00");
-  await expect(page.locator(".tcover")).toContainText("Live");
+  await expect(page.locator(".tcover")).toContainText("Live preview");
+  await expect(toggle).toHaveAttribute("data-tip", /^Live is on: /);
   await toggle.click();
+  await expect(page.getByText("Live preview off")).toBeVisible();
+  await expect(toggle).toHaveAttribute("data-tip", /^Live is off: /);
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("iframe.liveframe")).toHaveCount(0);
   await expect(page.locator(".tcover")).not.toContainText("Live");
@@ -41,7 +44,27 @@ test("a cut newer than the Live page turns Live off; the toggle still shows it",
   const toggle = page.getByRole("button", { name: "Live preview" });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
+  await expect(page.getByText("Live preview on")).toBeVisible();
   await expect(page.frameLocator("iframe.liveframe").locator("#t")).toHaveText("t=0.00");
+});
+
+// 0.23.2: a bundled HyperFrames page has no rushesSeek; its runtime answers to window.__player.seek.
+const HF_PAGE = `<!doctype html><html><body style="margin:0;background:#123;color:#fff;font:40px sans-serif">
+<div id="t">t=none</div>
+<script>window.__player = { seek: (t) => { document.getElementById("t").textContent = "player=" + t.toFixed(2); } };</script>
+</body></html>`;
+
+test("a page that only has the HyperFrames player is moved through window.__player.seek", async ({ page, rushes }) => {
+  await rushes.addCut("first");
+  await mkdir(join(rushes.root, "page"), { recursive: true });
+  await writeFile(join(rushes.root, "page", "index.html"), HF_PAGE);
+  await rushes.api("POST", "/api/videos/hero/live", { page: "page/index.html" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(rushes.url);
+  const live = page.frameLocator("iframe.liveframe");
+  await expect(live.locator("#t")).toHaveText("player=0.00");
+  await page.locator(".frame video").evaluate((v: HTMLVideoElement) => { v.currentTime = 1; });
+  await expect(live.locator("#t")).toHaveText("player=1.00");
 });
 
 test("the Cut button says Preview; Final render locks the cut and copies the final job while Send to AI is off", async ({ page, rushes, context }) => {

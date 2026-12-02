@@ -30,12 +30,13 @@ bars and menus that are already there; anything automatic is quiet, its manual c
   clears). The page must be an HTML file in the project.
 - `/live/:video/*` serves that page's folder, read-only: `Content-Security-Policy: sandbox allow-scripts` (an opaque
   origin: no desk API, no storage), `Access-Control-Allow-Origin: null` for its own font and module loads, links out
-  of the folder not followed. The page gets a bridge that seeks `window.rushesSeek(t)`, else `__hf.seek(t)`, else every
-  `__timelines` GSAP timeline. The guard's cross-site rule lets GETs under /live through; nothing else.
+  of the folder not followed. The page gets a bridge that seeks `window.rushesSeek(t)`, else `window.__player.seek(t)` (the HyperFrames runtime in
+  a bundled page). Nothing else is guessed (0.23.2: `__hf.seek` is not a function and raw GSAP timelines draw the wrong
+  picture, since clips are shown and hidden by the runtime); a page with neither reports it can't be moved to a time. The guard's cross-site rule lets GETs under /live through; nothing else.
 - Picture: a **Live** toggle in the tool strip under Proxies, on the newest cut only. On by itself while `live.at` is
   newer than that cut, off once a newer cut lands. The page is laid out at the cut's size and scaled onto the picture,
   under the overlay; the `<video>` stays the clock, so play, scrub, frame steps, notes, boxes and sound work as before.
-  The corner timecode says "Live". Grab is refused on Live (it would grab the render).
+  The corner timecode says "Live preview". The button's tip says "Live is on" or "Live is off", what is on screen and what a click does, and each switch shows a small "Live preview on / off" message (0.23.2: Red could not tell what the blue state meant). Grab is refused on Live (it would grab the render).
 - Notes made on Live carry `live: true`. When the next cut lands, the unsent ones move to it and get their marked frame.
 
 ## §42.4 Preview and Final

@@ -77,6 +77,11 @@ describe("§42.3 Live preview", () => {
     expect(page.text).toContain("<h1>Calling Sana</h1>");
     expect(page.text).toContain("data-rushes-live");
     expect(page.text.indexOf("data-rushes-live")).toBeLessThan(page.text.indexOf("</body>"));
+    // 0.23.2: the page is moved through rushesSeek or the HyperFrames player, and nothing else is guessed at.
+    expect(page.text).toContain("window.rushesSeek");
+    expect(page.text).toContain("window.__player.seek");
+    expect(page.text).not.toContain("__hf");
+    expect(page.text).not.toContain("__timelines");
     const js = await call("GET", "/live/call/app.js");
     expect(js.status).toBe(200);
     expect(js.text).toContain("rushesSeek");

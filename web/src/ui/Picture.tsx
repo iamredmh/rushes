@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { typing } from "../lib.js";
+import { liveTip } from "../liveTip.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame } from "../api.js";
 import { noteTarget, rulerMarks, type Selection, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
@@ -938,7 +939,7 @@ export function Picture({
             onBox={() => setBoxMode((m) => !m)}
             onGrab={() => void grabFrame()}
             proxies={ffmpeg && onProxiesChange ? { on: proxiesOn, tip: proxiesTip(proxiesOn, onPrimary ? quality : null), onToggle: () => onProxiesChange(!proxiesOn) } : undefined}
-            live={liveOffered ? { on: liveOn, tip: liveTip(liveOn, liveAhead, newest?.id ?? "", liveProblem), onToggle: () => setLiveOn((o) => !o) } : undefined}
+            live={liveOffered ? { on: liveOn, tip: liveTip(liveOn, liveAhead, newest?.id ?? "", liveProblem), onToggle: () => { const next = !liveOn; setLiveOn(next); toast(`Live preview ${next ? "on" : "off"}`); } } : undefined}
           />
           {/* The picture, centred on black, as large as the monitor allows in the cut's own shape. Its width is worked out
               from the box's size (container units): Safari doesn't narrow a width from a height through aspect-ratio. */}
@@ -1007,7 +1008,7 @@ export function Picture({
                     {live && <div class="bx" style={style(live)} />}
                   </div>
                 </div>
-                <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}{showLive && " · Live"}</div>
+                <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}{showLive && " · Live preview"}</div>
                 {comparing && selected && pair && (
                   // Before / After, over the picture: which cut is on screen, and the switch. Its clicks stay its own.
                   <div class="cmpbar" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
@@ -1231,11 +1232,4 @@ export function Picture({
       />
     </div>
   );
-}
-
-/** §42.3: the Live toggle's tip: what it shows, and when the page is ahead of the newest cut. */
-export function liveTip(on: boolean, ahead: boolean, newest: string, problem: string | null): string {
-  if (problem) return problem;
-  if (on) return ahead ? `Live: the HTML page, newer than ${newest}. Its render is on the way` : "Live: the HTML page";
-  return ahead ? `Live preview: newer than ${newest}` : "Live preview of the HTML page";
 }
