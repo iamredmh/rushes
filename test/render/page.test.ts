@@ -1,7 +1,7 @@
 // §43.7: Rushes' own HTML renderer. The pure parts are checked directly; the real-browser tests launch only an installed
 // Chrome or Edge and use the ffmpeg on PATH, so nothing here fetches anything or touches Rushes' cache.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -29,17 +29,34 @@ describe("the pure parts", () => {
   });
   it("the stitch is render.mjs's: libx264 CRF 16, BT.709, faststart, Lanczos at 2x", () => {
     expect(stitchArgs({ fps: 30, frameDir: "/f", scale: 2, width: 1920, height: 1080, out: "/o.mp4" })).toEqual([
-      "-hide_banner", "-v", "error", "-y", "-framerate", "30", "-start_number", "0", "-i", "/f/%05d.png",
+      "-hide_banner", "-v", "error", "-n", "-framerate", "30", "-start_number", "0", "-i", "/f/%05d.png",
       "-vf", "scale=1920:1080:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p",
       "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
     ]);
     expect(stitchArgs({ fps: 24, frameDir: "/f", scale: 1, width: 64, height: 36, out: "/o.mp4" })).toEqual([
-      "-hide_banner", "-v", "error", "-y", "-framerate", "24", "-start_number", "0", "-i", "/f/%05d.png",
+      "-hide_banner", "-v", "error", "-n", "-framerate", "24", "-start_number", "0", "-i", "/f/%05d.png",
       "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
       "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
     ]);
   });
   it("a page waits 60 s to be ready", () => expect(PAGE_READY_MS).toBe(60_000));
+  it("an out that is already there is refused before a browser starts, and left as it was", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rushes-pagetest-"));
+    try {
+      const out = join(dir, "hero.mp4");
+      writeFileSync(out, "an earlier cut");
+      let launched = false;
+      await expect(renderPage(
+        { page: "x.html", cwd: dir, duration: 1, fps: 10, width: 64, height: 36, scale: 1, workers: 1, out },
+        { launch: async () => { launched = true; throw new Error("no"); }, ffmpeg: "ffmpeg", onProgress: () => {}, log: () => {} },
+      )).rejects.toThrow(`${out} is already there. Rushes adds cuts where they are, so writing over it would change an earlier cut. Give a new --out.`);
+      expect(launched).toBe(false);
+      expect(readFileSync(out, "utf8")).toBe("an earlier cut");
+      expect(readdirSync(dir)).toEqual(["hero.mp4"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe.skipIf(real)("real browser and ffmpeg", () => {
@@ -121,6 +138,26 @@ describe.skipIf(real)("real browser and ffmpeg", () => {
     const o = opts();
     await expect(renderPage(o, deps({ ffmpeg: fake }))).rejects.toThrow("ffmpeg stopped: no such encoder");
     expect(existsSync(o.out)).toBe(false);
+    expect(readdirSync(join(dir, "sub folder"))).toEqual([]); // its temporary file is gone too
+    expect(leaked()).toEqual([]);
+  });
+  it.skipIf(process.platform === "win32")("a failed stitch never touches a file of the same name: only its own temporary file goes", async () => {
+    const fake = join(dir, "fake-ffmpeg.sh");
+    await writeFile(fake, '#!/bin/sh\nfor a; do last="$a"; done\necho partial > "$last"\necho "no such encoder" >&2\nexit 1\n');
+    await chmod(fake, 0o755);
+    const o = opts();
+    // A file of the same name turns up while the frames are drawn (the stitch starts right after 0.95).
+    const onProgress = (p: number) => { if (p === 0.95) writeFileSync(o.out, "an earlier cut"); };
+    await expect(renderPage(o, deps({ ffmpeg: fake, onProgress }))).rejects.toThrow("ffmpeg stopped: no such encoder");
+    expect(readFileSync(o.out, "utf8")).toBe("an earlier cut");
+    expect(readdirSync(join(dir, "sub folder"))).toEqual(["out.mp4"]);
+  });
+  it("a good stitch is renamed into place only if nothing has taken the name meanwhile", async () => {
+    const o = opts();
+    const onProgress = (p: number) => { if (p === 0.95) writeFileSync(o.out, "an earlier cut"); };
+    await expect(renderPage(o, deps({ onProgress }))).rejects.toThrow(`${o.out} is already there`);
+    expect(readFileSync(o.out, "utf8")).toBe("an earlier cut");
+    expect(readdirSync(join(dir, "sub folder"))).toEqual(["out.mp4"]);
     expect(leaked()).toEqual([]);
   });
   it("the stitch converts with BT.709: a solid #2B69F6 decodes back to itself", async () => {

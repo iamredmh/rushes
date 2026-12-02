@@ -42,6 +42,9 @@ describe("renders for everyone: the docs (§43.10)", () => {
     expect(readme).toContain("`<project>/renders/<film name>-<version>.mp4` unless you pass `--out`, and adds `-2`, `-3` and so on while that name is taken");
     expect(readme).toContain("without it, nothing is added, and `rushes render` prints a `rushes add version ... --render <id>` line for you to run");
     expect(readme).not.toMatch(/the cut is added when the file is made/);
+    // C1: the documented --out never invites writing over an earlier cut.
+    expect(readme).toContain("Each render needs a new file: cuts are added where they are, so `rushes render` refuses an `--out` that is already there rather than change an earlier cut.");
+    expect(readme).not.toContain("--out renders/hero.mp4");
     expect(readme).toContain("`brew install node`");
     expect(readme).toContain("open a new terminal");
     for (const text of [readme, agents, skill]) expect(text).not.toContain("node@22");

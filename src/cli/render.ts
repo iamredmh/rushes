@@ -13,7 +13,7 @@ import { ensureServer } from "../mcp/ensure.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import { slugify } from "../core/slug.js";
 import { progressReader } from "../core/renderProgress.js";
-import { renderPage } from "../render/page.js";
+import { outTaken, renderPage } from "../render/page.js";
 import { BROWSER_MB, browserInfo, ensureBrowser, launchBrowser } from "../tools/browser.js";
 import { ensureFfmpeg, needsFfmpegFetch, toolPath } from "../tools/ffmpeg.js";
 import { findOnPath, killTree, spawnProgram } from "../server/agent/spawn.js";
@@ -181,6 +181,11 @@ export async function runRender(argv: string[], io: Io, deps: Partial<RenderDeps
     return 2;
   }
   const a = parsed;
+  // Cuts are added where they are: writing over a file that's there could change an earlier cut. Before any work.
+  if (a.out !== undefined && existsSync(a.out)) {
+    io.err(outTaken(a.out));
+    return 2;
+  }
   const d: RenderDeps = {
     client: () => ensureServer(a.dir, io.ensure),
     signals: process,

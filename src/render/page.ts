@@ -4,9 +4,9 @@
 // browser, about N times faster. The page must draw the same picture every time for the same t.
 import type { Browser, Page } from "playwright-core";
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** How long a page gets to open and, with --ready, to show its selector. */
@@ -45,10 +45,25 @@ export function planRuns(frames: number, workers: number): [number, number][] {
   return runs;
 }
 
+/**
+ * Cuts are added where they are, so a file that is already there may be an earlier cut: Rushes never writes over one.
+ * The same words for `rushes render`'s own check.
+ */
+export function outTaken(out: string): string {
+  return `${out} is already there. Rushes adds cuts where they are, so writing over it would change an earlier cut. Give a new --out.`;
+}
+
+/** The stitch's own file beside `out`, renamed to `out` only when it's done; same extension, so ffmpeg picks the same muxer. */
+export function stitchTemp(out: string, pid: number = process.pid, now: number = Date.now()): string {
+  const ext = extname(out);
+  return join(dirname(out), `${basename(out, ext)}.tmp-${pid}-${now}${ext}`);
+}
+
 /** ffmpeg's arguments for the frames: libx264 CRF 16, BT.709, faststart, a Lanczos down-scale from a 2x render. */
 export function stitchArgs(o: { fps: number; frameDir: string; scale: 1 | 2; width: number; height: number; out: string }): string[] {
   return [
-    "-hide_banner", "-v", "error", "-y", "-framerate", String(o.fps), "-start_number", "0", "-i", join(o.frameDir, "%05d.png"),
+    // -n: never write over a file (the stitch writes a fresh temporary one).
+    "-hide_banner", "-v", "error", "-n", "-framerate", String(o.fps), "-start_number", "0", "-i", join(o.frameDir, "%05d.png"),
     // RGB to YUV is converted as BT.709 on purpose: ffmpeg's default is BT.601, and the tags below only label the file.
     "-vf", o.scale === 2 ? `scale=${o.width}:${o.height}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p` : "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
     "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
@@ -79,7 +94,10 @@ const CAN_SEEK = (): boolean => {
 const IMAGES = (): Promise<unknown> =>
   Promise.all([...document.images].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
 
-/** Renders `o.page` to an H.264 file at `o.out`. Owns the browser it is given: closed on every way out. */
+/**
+ * Renders `o.page` to an H.264 file at `o.out`, which must not be there yet: the stitch writes a temporary file beside
+ * it and renames it into place only when it's done. Owns the browser it is given: closed on every way out.
+ */
 export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Promise<{ out: string; frames: number; seconds: number }> {
   const started = Date.now();
   const frames = Math.round(o.duration * o.fps);
@@ -87,7 +105,9 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
   const readyMs = o.readyMs ?? PAGE_READY_MS;
   const url = pageUrl(o.page, o.cwd);
   const out = resolve(o.cwd, o.out);
+  if (existsSync(out)) throw new Error(outTaken(out));
   mkdirSync(dirname(out), { recursive: true });
+  const temp = stitchTemp(out);
   const frameDir = mkdtempSync(join(tmpdir(), "rushes-render-"));
 
   let browser: Browser | undefined;
@@ -151,16 +171,19 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
     let last = "";
     stitching = true;
     const code = await new Promise<number | null>((res, rej) => {
-      ffmpegChild = spawn(deps.ffmpeg, stitchArgs({ fps: o.fps, frameDir, scale: o.scale, width: o.width, height: o.height, out }), { stdio: ["ignore", "ignore", "pipe"] });
+      ffmpegChild = spawn(deps.ffmpeg, stitchArgs({ fps: o.fps, frameDir, scale: o.scale, width: o.width, height: o.height, out: temp }), { stdio: ["ignore", "ignore", "pipe"] });
       ffmpegChild.stderr!.on("data", (d: Buffer) => { last = String(d).trim().split(/\r?\n/).filter(Boolean).at(-1) ?? last; });
       ffmpegChild.on("error", rej);
       ffmpegChild.on("close", res);
     });
     if (stopped) throw new Error(STOPPED);
     if (code !== 0) throw new Error(`ffmpeg stopped: ${last || `exit ${code}`}`);
+    // Something may have taken the name while the frames were drawn: it stays as it is.
+    if (existsSync(out)) throw new Error(outTaken(out));
+    renameSync(temp, out);
     return { out, frames, seconds: (Date.now() - started) / 1000 };
   } catch (e) {
-    if (stitching) rmSync(out, { force: true }); // ffmpeg may have left a partial file this run wrote
+    if (stitching) rmSync(temp, { force: true }); // only the stitch's own file: never `out`
     if (stopped) throw new Error(STOPPED);
     throw e;
   } finally {

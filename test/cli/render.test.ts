@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { EventEmitter } from "node:events";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpProject } from "../helpers/tmp.js";
 import { main, type Io } from "../../src/cli/main.js";
@@ -42,9 +42,14 @@ async function desk() {
   const get = async (path: string) => (await fetch(s.url + path)).json() as Promise<any>;
   const mp4 = join(root, "cut.mp4");
   await writeFile(mp4, "not really a video");
-  const base = ["--film", "Hero", "--label", "title up", "--out", mp4];
-  return { root, s, io, out, err, get, mp4, base };
+  // A render writes a new file: the command makes `out`, which isn't there before it runs.
+  const outFile = join(root, "out.mp4");
+  const base = ["--film", "Hero", "--label", "title up", "--out", outFile];
+  return { root, s, io, out, err, get, mp4, outFile, base };
 }
+
+/** Prefixed to a command's script: it writes the cut to --out (relative to the project, its cwd). */
+const W = "require('fs').writeFileSync('out.mp4', 'not really a video'); ";
 
 const wait = async (f: () => Promise<boolean>) => {
   for (let i = 0; i < 100 && !(await f()); i++) await new Promise((r) => setTimeout(r, 50));
@@ -91,7 +96,7 @@ describe("rushes render: command mode", () => {
   it("output passes through, progress reaches the desk, the cut lands with the render id", async () => {
     const d = await desk();
     const code = await runRender([...d.base, "--", process.execPath, "-e",
-      "console.log('25%'); setTimeout(() => { console.error('3/4'); }, 2100); setTimeout(() => {}, 2300)"], d.io);
+      W + "console.log('25%'); setTimeout(() => { console.error('3/4'); }, 2100); setTimeout(() => {}, 2300)"], d.io);
     expect(code).toBe(0);
     expect(d.out.join("\n")).toContain("25%");
     expect(d.err.join("\n")).toContain("3/4");
@@ -105,7 +110,7 @@ describe("rushes render: command mode", () => {
     const d = await desk();
     const chunks: string[] = [];
     d.io.raw = { out: (c) => chunks.push(c), err: () => undefined };
-    await runRender([...d.base, "--", process.execPath, "-e", "process.stdout.write('half a line')"], d.io);
+    await runRender([...d.base, "--", process.execPath, "-e", W + "process.stdout.write('half a line')"], d.io);
     expect(chunks.join("")).toBe("half a line\n"); // a fresh line before ours
   });
 
@@ -135,6 +140,17 @@ describe("rushes render: command mode", () => {
     await wait(async () => (await d.get("/api/renders")).renders[0]?.state === "failed");
     expect((await d.get("/api/renders")).renders[0].state).toBe("failed");
     expect(d.err.join("\n")).toContain("Couldn't start");
+  });
+
+  it("an --out that is already there is refused before anything runs, and the file is untouched", async () => {
+    const d = await desk();
+    const ran = join(d.root, "ran.txt");
+    const code = await runRender(["--film", "Hero", "--label", "x", "--out", d.mp4, "--", process.execPath, "-e", `require('fs').writeFileSync(${JSON.stringify(ran)}, 'x')`], d.io);
+    expect(code).toBe(2);
+    expect(d.err).toEqual([`${d.mp4} is already there. Rushes adds cuts where they are, so writing over it would change an earlier cut. Give a new --out.`]);
+    expect(await readFile(d.mp4, "utf8")).toBe("not really a video");
+    expect(existsSync(ran)).toBe(false);
+    expect((await d.get("/api/renders")).renders).toEqual([]);
   });
 
   it("success with --out but no file there fails", async () => {
@@ -169,10 +185,10 @@ describe("rushes render: command mode", () => {
         return real.post(path, body);
       },
     }) as never;
-    const code = await runRender([...d.base, "--", process.execPath, "-e", "0"], d.io, { client });
+    const code = await runRender([...d.base, "--", process.execPath, "-e", W], d.io, { client });
     expect(code).toBe(1);
     expect(d.err).toContain("That file isn't a video Rushes can read");
-    expect(d.err.at(-1)).toBe(`The render is at ${d.mp4}`);
+    expect(d.err.at(-1)).toBe(`The render is at ${d.outFile}`);
     await wait(async () => (await d.get("/api/renders")).renders[0]?.state === "failed");
     expect((await d.get("/api/renders")).renders[0]).toMatchObject({ state: "failed", error: "That file isn't a video Rushes can read" });
     expect(d.out.some((l) => l.startsWith("Added"))).toBe(false);
@@ -183,7 +199,7 @@ describe("rushes render: command mode", () => {
 
   it("a desk that can't be reached for reports never fails the render", async () => {
     const d = await desk();
-    const code = await runRender([...d.base, "--", process.execPath, "-e", "console.log('50%')"], d.io, { client: fakeClient("http://127.0.0.1:1/x") });
+    const code = await runRender([...d.base, "--", process.execPath, "-e", W + "console.log('50%')"], d.io, { client: fakeClient("http://127.0.0.1:1/x") });
     expect(code).toBe(0);
     expect(d.out.at(-1)).toBe("Added Hero v1");
     expect(d.err.filter((l) => /refused/.test(l))).toEqual([]);
@@ -192,7 +208,7 @@ describe("rushes render: command mode", () => {
   it("a 4xx on a report is warned about once, and the render goes on", async () => {
     const d = await desk();
     const code = await runRender([...d.base, "--", process.execPath, "-e",
-      "console.log('10%'); setTimeout(() => console.log('20%'), 2100); setTimeout(() => console.log('30%'), 2200); setTimeout(() => {}, 4300); setTimeout(() => console.log('40%'), 4200)"], d.io, { client: fakeClient(`${d.s.url}/api/renders/nope`) });
+      W + "console.log('10%'); setTimeout(() => console.log('20%'), 2100); setTimeout(() => console.log('30%'), 2200); setTimeout(() => {}, 4300); setTimeout(() => console.log('40%'), 4200)"], d.io, { client: fakeClient(`${d.s.url}/api/renders/nope`) });
     expect(code).toBe(0);
     expect(d.err.filter((l) => /refused a progress report \(4\d\d\)/.test(l))).toHaveLength(1);
   });
@@ -245,7 +261,7 @@ describe("rushes render: prepare, help, throttle", () => {
     const port = (hook.address() as { port: number }).port;
     const client = async () => ({ post: async (path: string) => (path === "/api/renders" ? { id: "r1", expected: "v1", reportUrl: `http://127.0.0.1:${port}/x`, header: {} } : { video: { name: "Hero" }, version: { id: "v1" } }) }) as never;
     await runRender([...d.base, "--", process.execPath, "-e",
-      "console.log('10%'); setTimeout(() => console.log('20%'), 100); setTimeout(() => console.log('30%'), 200); setTimeout(() => {}, 2800)"], d.io, { client });
+      W + "console.log('10%'); setTimeout(() => console.log('20%'), 100); setTimeout(() => console.log('30%'), 200); setTimeout(() => {}, 2800)"], d.io, { client });
     hook.close();
     expect(bodies.map((b) => b.progress)).toEqual([0.1, 0.3]);
   }, 15000);
@@ -379,6 +395,22 @@ describe("rushes render: page mode", () => {
     expect(d.err).toContain("The page has no window.rushesSeek(t)");
     await wait(async () => (await d.get("/api/renders")).renders[0]?.state === "failed");
     expect((await d.get("/api/renders")).renders[0]).toMatchObject({ state: "failed", error: "The page has no window.rushesSeek(t)" });
+  });
+
+  it("an --out that is already there is refused before preparing, and the file is untouched", async () => {
+    const d = await desk();
+    const log: string[] = [];
+    let rendered = false;
+    const code = await runRender(["--film", "Hero", "--label", "x", "--page", "scene.html", "--duration", "2", "--out", "cut.mp4"], d.io, fakes(d, log, async () => {
+      rendered = true;
+      throw new Error("never");
+    }));
+    expect(code).toBe(2);
+    expect(d.err).toEqual([`${d.mp4} is already there. Rushes adds cuts where they are, so writing over it would change an earlier cut. Give a new --out.`]);
+    expect(log).toEqual([]);
+    expect(rendered).toBe(false);
+    expect(await readFile(d.mp4, "utf8")).toBe("not really a video");
+    expect((await d.get("/api/renders")).renders).toEqual([]);
   });
 
   it("a failed prepare prints its message, exits 1 and starts no record", async () => {

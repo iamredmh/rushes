@@ -254,10 +254,10 @@ It makes the project folder with `renders/` and `audio/` ready, and a `brief.md`
 
 ```bash
 npx -y rushes render --film "Hero" --label "title up" --page film.html --duration 44.6 --workers auto
-npx -y rushes render --film "Hero" --label "final" --out renders/hero.mp4 -- <your render command>
+npx -y rushes render --film "Hero" --label "final" --out renders/hero-v2.mp4 -- <your render command>
 ```
 
-The first form draws an HTML page that answers `window.rushesSeek(t)` (or a HyperFrames page, if you already use them) and encodes H.264 with Rushes' own renderer. `--fps`, `--size`, `--scale 2` for finals, and `--ready <css selector>` are there when you need them. The second form runs any renderer you give it, passes its output through and reads the progress from it. Either way the render shows in the Rendering chip. The first form writes to `<project>/renders/<film name>-<version>.mp4` unless you pass `--out`, and adds `-2`, `-3` and so on while that name is taken. The second form has no default file: with `--out FILE` the cut is added when your command succeeds and the file is there; without it, nothing is added, and `rushes render` prints a `rushes add version ... --render <id>` line for you to run. The first page render fetches the browser and ffmpeg it needs, one time, and says so.
+The first form draws an HTML page that answers `window.rushesSeek(t)` (or a HyperFrames page, if you already use them) and encodes H.264 with Rushes' own renderer. `--fps`, `--size`, `--scale 2` for finals, and `--ready <css selector>` are there when you need them. The second form runs any renderer you give it, passes its output through and reads the progress from it. Either way the render shows in the Rendering chip. The first form writes to `<project>/renders/<film name>-<version>.mp4` unless you pass `--out`, and adds `-2`, `-3` and so on while that name is taken. The second form has no default file: with `--out FILE` the cut is added when your command succeeds and the file is there; without it, nothing is added, and `rushes render` prints a `rushes add version ... --render <id>` line for you to run. Each render needs a new file: cuts are added where they are, so `rushes render` refuses an `--out` that is already there rather than change an earlier cut. The first page render fetches the browser and ffmpeg it needs, one time, and says so.
 
 ### Try it first: `rushes demo`
 
