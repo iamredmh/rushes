@@ -7,6 +7,9 @@ export interface ToolLine {
   ok: boolean;
 }
 
+/** The one-time line printed before a fetch starts. */
+const gettingReady = (mb: number) => `Getting ffmpeg ready, one time, about ${mb} MB`;
+
 const TOOLS: ToolName[] = ["ffmpeg", "ffprobe"];
 
 /** What a failed fetch says, with the "Couldn't download" lead only when the error doesn't already carry words of its own. */
@@ -26,13 +29,13 @@ export function fetchAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
  * `rushes setup`: gets ffmpeg and ffprobe ready, fetching Rushes' own pair when the search path has no good one, and
  * says where each came from. A tool that was fine already keeps its line even when the other one's fetch fails.
  */
-export async function setupTools(o: { ffmpeg?: typeof ensureFfmpeg } = {}): Promise<ToolLine[]> {
+export async function setupTools(o: { ffmpeg?: typeof ensureFfmpeg; say?: (line: string) => void } = {}): Promise<ToolLine[]> {
   const ensure = o.ffmpeg ?? ensureFfmpeg;
   const before = await Promise.all(TOOLS.map(resolveTool));
   let after: ToolInfo[] | null = null;
   let error = "";
   try {
-    after = await ensure();
+    after = await ensure({ onStart: (mb) => o.say?.(gettingReady(mb)) });
   } catch (e) {
     error = (e as Error).message;
   }
@@ -78,7 +81,7 @@ export async function readyFfmpeg(say: (line: string) => void, o: { env?: NodeJS
   try {
     const { needed, mb } = await needsFfmpegFetch();
     if (!needed) return null;
-    say(`Getting ffmpeg ready, one time, about ${mb} MB`);
+    say(gettingReady(mb));
     await (o.ffmpeg ?? ensureFfmpeg)();
     return null;
   } catch (e) {

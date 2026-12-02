@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { access, mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -10,6 +10,7 @@ import { startServer, DEFAULT_PORT, type Running } from "../../src/server/start.
 import { addVersion } from "../../src/core/project.js";
 import { lockPath, hereKey } from "../../src/server/lock.js";
 import { sizedProbe } from "../helpers/probe.js";
+import { resetTools } from "../../src/tools/ffmpeg.js";
 
 function io(cwd: string) {
   const out: string[] = [];
@@ -1197,5 +1198,38 @@ describe("the folder, port and harness a command is given", () => {
       expect(await main(["setup", "--only", only, "--dry-run"], a.x), only).toBe(2);
       expect(a.err.join("\n"), only).toContain("claude-code, codex, cursor, claude-desktop, gemini");
     }
+  });
+});
+
+describe("cli: ffmpeg that has to be fetched (§43.8)", () => {
+  afterEach(() => resetTools());
+  const failing = () => vi.fn(async () => { throw new Error("Couldn't download ffmpeg: GitHub answered 503. Or install ffmpeg 5.1 or newer yourself."); });
+
+  it("balance with a failing fetch says why, then the 'isn't on PATH' answer", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rushes-balance-"));
+    const path = process.env.PATH;
+    process.env.PATH = dir; // an empty folder: no ffmpeg for the bare-name fallback to find either
+    resetTools({ find: () => null, run: async () => ({ code: null, out: "" }), base: join(dir, "cache"), platform: "darwin", arch: "arm64" });
+    try {
+      const a = io(dir);
+      const ffmpeg = failing();
+      a.x.fetchTools = { env: {}, ffmpeg };
+      expect(await main(["balance", "--voice", join(dir, "v.wav")], a.x)).toBe(1);
+      expect(ffmpeg).toHaveBeenCalledOnce();
+      expect(a.err[0]).toMatch(/^Getting ffmpeg ready, one time, about \d+ MB$/);
+      expect(a.err[1]).toBe("Couldn't download ffmpeg: GitHub answered 503. Or install ffmpeg 5.1 or newer yourself.");
+      expect(a.err[2]).toMatch(/^ffmpeg isn't on PATH/);
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+  it("demo with a failing fetch prints the reason and exits 1", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rushes-demo-fetch-"));
+    resetTools({ find: () => null, run: async () => ({ code: null, out: "" }), base: join(dir, "cache"), platform: "darwin", arch: "arm64" });
+    const a = io(dir);
+    a.x.fetchTools = { env: {}, ffmpeg: failing() };
+    expect(await main(["demo", "--no-browser"], a.x)).toBe(1);
+    expect(a.err.at(-1)).toMatch(/^Couldn't download ffmpeg: GitHub answered 503/);
   });
 });

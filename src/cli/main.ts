@@ -24,6 +24,7 @@ import { detectAgents } from "../server/agent/detect.js";
 import { connectorStatus, ensureConnector } from "../server/agent/connectors.js";
 import { HARNESS_IDS, type HarnessId } from "../setup/harnesses.js";
 import { runDoctor, realDoctorEnv, type DoctorEnv } from "./doctor.js";
+import type { ensureFfmpeg } from "../tools/ffmpeg.js";
 import { readyFfmpeg, setupTools } from "../tools/prepare.js";
 import { balanceFiles } from "../server/balance.js";
 import { ffmpegAvailable } from "../server/loudness.js";
@@ -41,6 +42,8 @@ export interface Io {
   setupEnv?: SetupEnv;
   /** Environment for `rushes doctor`. Tests pass a fake Node version, PATH and home. */
   doctorEnv?: DoctorEnv;
+  /** Tests: stand in for the ffmpeg fetch of `demo`, `balance` and `setup` (never a real download). */
+  fetchTools?: { env?: NodeJS.ProcessEnv; ffmpeg?: typeof ensureFfmpeg };
 }
 
 export const HELP = `rushes ${VERSION}: a local review desk for video made with AI agents
@@ -346,7 +349,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
       case "demo": {
         const target = resolve(io.cwd, rest[0] ?? "rushes-demo");
         const say = (await sayAvailable(sayRunner)) ? sayRunner : null;
-        const notReady = await readyFfmpeg(io.err);
+        const notReady = await readyFfmpeg(io.err, io.fetchTools);
         if (notReady) {
           io.err(notReady);
           return 1;
@@ -376,7 +379,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
         // pass a fake setupEnv) and never on a dry run. A failure here isn't setup's: opening a project tries again.
         if (!io.setupEnv && !o["dry-run"]) {
           // §43.8: ffmpeg and ffprobe, before the connectors: Rushes' own copy when the search path has no good one.
-          const lines = await setupTools();
+          const lines = await setupTools({ say: io.err, ffmpeg: io.fetchTools?.ffmpeg });
           io.out("");
           for (const l of lines) io.out(`${l.ok ? "=" : "!"} ${l.text}`);
           await fetchConnectors(io);
@@ -502,7 +505,9 @@ export async function main(argv: string[], io: Io): Promise<number> {
         // §29: the same rule the desk's Balance runs, on files, with no server: for the agent that makes the sound.
         const files = Object.fromEntries((["voice", "music", "sfx"] as const).filter((k) => o[k]).map((k) => [k, resolve(io.cwd, o[k]!)]));
         if (Object.keys(files).length === 0) return usage(io, "rushes balance [--voice FILE] [--music FILE] [--sfx FILE] [--json]");
-        await readyFfmpeg(io.err);
+        // A failed fetch says why, then the answer below stands: ffmpeg isn't available.
+        const why = await readyFfmpeg(io.err, io.fetchTools);
+        if (why) io.err(why);
         if (!(await ffmpegAvailable())) {
           io.err("ffmpeg isn't on PATH: install it to measure loudness.");
           return 1;

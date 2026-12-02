@@ -37,6 +37,17 @@ describe("setupTools", () => {
     expect(lines.every((l) => !l.ok)).toBe(true);
   });
 
+  it("prints one 'Getting ffmpeg ready' line only when a fetch starts", async () => {
+    const said: string[] = [];
+    const fetchingEnsure = vi.fn(async (o?: { onStart?: (mb: number) => void }) => { o?.onStart?.(41); return [info("ffmpeg", "rushes"), info("ffprobe", "rushes")]; });
+    resetTools({ find: () => null, run: good, base: "/nowhere/rushes-test" });
+    await setupTools({ ffmpeg: fetchingEnsure, say: (l) => said.push(l) });
+    expect(said).toEqual(["Getting ffmpeg ready, one time, about 41 MB"]);
+    said.length = 0;
+    await setupTools({ ffmpeg: vi.fn(async () => [info("ffmpeg", "path"), info("ffprobe", "path")]), say: (l) => said.push(l) });
+    expect(said).toEqual([]);
+  });
+
   it("both on the search path: nothing is fetched and both say so", async () => {
     resetTools({ find: (t) => `/usr/bin/${t}`, run: good, base: "/nowhere/rushes-test" });
     const lines = await setupTools();

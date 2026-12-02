@@ -127,6 +127,8 @@ describe("runDoctor", () => {
     expect(await line({ state: "fetching" })).toMatchObject({ ok: false, required: false, detail: "Rushes is fetching its own copy." });
     const failed = await line({ state: "failed", error: "GitHub answered 503" });
     expect(failed).toMatchObject({ ok: false, detail: "Rushes couldn't fetch its own copy: GitHub answered 503." });
+    const ends = await line({ state: "failed", error: "GitHub answered 503. Or install ffmpeg 5.1 or newer yourself." });
+    expect(ends.detail).toBe("Rushes couldn't fetch its own copy: GitHub answered 503. Or install ffmpeg 5.1 or newer yourself.");
     expect(failed.fix).toBe("Run rushes setup, or install ffmpeg 5.1 or newer: brew install ffmpeg");
     const unsupported = await line({ state: "unsupported" });
     expect(unsupported.detail).toBe(`Rushes has no copy of its own for darwin ${process.arch}.`);
