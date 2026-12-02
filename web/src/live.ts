@@ -13,7 +13,7 @@
 // BroadcastChannel, every tab opens its own stream.
 
 /** The events the server sends that the page acts on. */
-export const RELAYED = ["change", "proxy", "corrupt", "agent"] as const;
+export const RELAYED = ["change", "proxy", "corrupt", "agent", "renders"] as const;
 export type Relayed = (typeof RELAYED)[number];
 
 /** The relay's message format. Tabs from another version of Rushes use other names and are ignored. */
@@ -32,6 +32,8 @@ export interface LiveHandlers {
   corrupt(data: string): void;
   /** §28: the agent's status (AgentStatus as JSON), sent on every change of it. */
   agent(data: string): void;
+  /** §43: the render list ({ renders: RenderRecord[] } as JSON), the whole list on every change. */
+  renders(data: string): void;
   /** The stream (re)connected. */
   open(): void;
   /** The stream failed; the browser retries it. */

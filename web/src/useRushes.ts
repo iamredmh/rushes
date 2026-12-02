@@ -3,6 +3,7 @@ import { api, ApiError, eventsUrl, projectId } from "./api.js";
 import { mergeProxyJob, proxyProgress, settleProxyJobs, testFlags, type ProxyJobs } from "./lib.js";
 import { connectLive, type LiveRole } from "./live.js";
 import type { AgentStatus, Asset, ProxyEvent, ProxyJob, State } from "./types.js";
+import type { RenderRecord } from "../../src/core/renders.js";
 import type { ProxyPreset } from "../../src/core/proxyPresets.js";
 
 export interface Live {
@@ -26,6 +27,9 @@ export interface Live {
   agent: AgentStatus | null;
   /** Folds in a status an agent route just returned (setup, fresh, a rule removed), ahead of any SSE event. */
   noteAgent(status: AgentStatus): void;
+  /** §43: the agent's renders, from GET /api/renders and then the SSE `renders` events (the full list each time).
+   *  Empty until the first answer, and from a server older than render status (404). */
+  renders: RenderRecord[];
 }
 
 declare global {
@@ -44,9 +48,11 @@ export function useRushes(): Live {
   const [wrongProject, setWrongProject] = useState(false);
   const [proxyJobs, setProxyJobs] = useState<ProxyJobs>({});
   const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const [renders, setRenders] = useState<RenderRecord[]>([]);
   const timer = useRef<number | undefined>(undefined);
   // Every status is numbered when asked for or heard, so a slow GET can't overwrite a newer SSE event.
   const agentSeq = useRef(0);
+  const rendersSeq = useRef(0);
   // Number each request so a slow one that lands after a newer one can't overwrite it.
   const seq = useRef(0);
   const applied = useRef(0);
@@ -123,9 +129,21 @@ export function useRushes(): Live {
     }
   };
 
+  // Same for the renders: fetched whenever events may have been missed. A 404 (older server) means none.
+  const loadRenders = async () => {
+    const id = ++rendersSeq.current;
+    try {
+      const { renders: list } = await api.get<{ renders: RenderRecord[] }>("/api/renders");
+      if (id === rendersSeq.current) setRenders(list);
+    } catch (e) {
+      if (id === rendersSeq.current && e instanceof ApiError && e.status === 404) setRenders([]);
+    }
+  };
+
   useEffect(() => {
     void refresh();
     void loadAgent();
+    void loadRenders();
     const live = connectLive(projectId() ?? "", eventsUrl(), {
       change() {
         // Several files often change together; fetch once.
@@ -144,6 +162,17 @@ export function useRushes(): Live {
         agentSeq.current++;
         setAgent(JSON.parse(data) as AgentStatus);
       },
+      renders(data) {
+        let parsed: { renders?: unknown };
+        try {
+          parsed = JSON.parse(data) as { renders?: unknown };
+        } catch {
+          return; // unreadable: keep the list we have
+        }
+        if (!Array.isArray(parsed.renders)) return;
+        rendersSeq.current++;
+        setRenders(parsed.renders as RenderRecord[]);
+      },
       // The stream's state, heard by every tab (relayed from the leader's): a follower notices a
       // server that's gone the same way, and its refresh() failures drive the same backoff.
       error() {
@@ -156,11 +185,13 @@ export function useRushes(): Live {
         refreshingFromError.current = false;
         void refresh();
         void loadAgent();
+        void loadRenders();
       },
       // The leader went quiet (a frozen tab) and this one took over, or this page was frozen.
       resync() {
         void refresh();
         void loadAgent();
+        void loadRenders();
       },
     });
     if (testFlags(location.search).test) window.__rushesLive = { role: () => live.role() };
@@ -178,5 +209,5 @@ export function useRushes(): Live {
     setAgent(status);
   };
 
-  return { state, assets, problem, wrongProject, refresh, proxyJobs, noteProxyJob, agent, noteAgent };
+  return { state, assets, problem, wrongProject, refresh, proxyJobs, noteProxyJob, agent, noteAgent, renders };
 }

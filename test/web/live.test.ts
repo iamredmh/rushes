@@ -82,6 +82,7 @@ function handlers(): LiveHandlers & { seen: string[] } {
     proxy: (d) => seen.push(`proxy ${d}`),
     corrupt: (d) => seen.push(`corrupt ${d}`),
     agent: (d) => seen.push(`agent ${d}`),
+    renders: (d) => seen.push(`renders ${d}`),
     open: () => seen.push("open"),
     error: () => seen.push("error"),
     resync: () => seen.push("resync"),
@@ -155,6 +156,15 @@ describe("connectLive (§19.8)", () => {
     open()[0].emit("agent", status);
     await flush();
     for (const h of hs) expect(h.seen).toEqual([`agent ${status}`]);
+  });
+
+  it("relays the render list to the other tabs, as the raw JSON", async () => {
+    const hs = [handlers(), handlers()];
+    hs.forEach((h) => connectLive("abcd2345", "/e", h, deps()));
+    await flush();
+    open()[0].emit("renders", '{"renders":[]}');
+    await flush();
+    for (const h of hs) expect(h.seen).toEqual(['renders {"renders":[]}']);
   });
 
   it("hands the stream to another tab when the leader closes", async () => {
