@@ -5,13 +5,25 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpProject } from "../helpers/tmp.js";
 import { main, type Io } from "../../src/cli/main.js";
-import { defaultOut, lastErrorLine, parseRenderArgs, readyLine, runRender, type RenderDeps } from "../../src/cli/render.js";
+import { createServer } from "node:http";
+import { defaultPrepare, defaultOut, lastErrorLine, parseRenderArgs, readyLine, runRender, type RenderDeps } from "../../src/cli/render.js";
 import { ensureServer } from "../../src/mcp/ensure.js";
 import { ApiError } from "../../src/mcp/client.js";
 import { startServer, type Running } from "../../src/server/start.js";
 
 const running: Running[] = [];
+const pids: number[] = [];
+const pidOf = (out: string[]): number | null => {
+  const l = out.find((x) => /^\d+$/.test(x));
+  if (!l) return null;
+  if (!pids.includes(Number(l))) pids.push(Number(l));
+  return Number(l);
+};
+const alive = (pid: number): boolean => {
+  try { process.kill(pid, 0); return true; } catch { return false; }
+};
 afterEach(async () => {
+  for (const pid of pids.splice(0)) { try { process.kill(pid, "SIGKILL"); } catch { /* gone */ } }
   while (running.length) await running.pop()!.close();
 });
 
@@ -94,7 +106,7 @@ describe("rushes render: command mode", () => {
     const chunks: string[] = [];
     d.io.raw = { out: (c) => chunks.push(c), err: () => undefined };
     await runRender([...d.base, "--", process.execPath, "-e", "process.stdout.write('half a line')"], d.io);
-    expect(chunks.join("")).toBe("half a line");
+    expect(chunks.join("")).toBe("half a line\n"); // a fresh line before ours
   });
 
   it("an argument with a space arrives as one argument", async () => {
@@ -186,6 +198,59 @@ describe("rushes render: command mode", () => {
   });
 });
 
+describe("rushes render: prepare, help, throttle", () => {
+  const calls: string[] = [];
+  const tools = (o: { ffNeeded?: boolean; browser?: boolean; ffPath?: string | null; failFf?: string; failBr?: string } = {}) => ({
+    needsFfmpegFetch: async () => ({ needed: o.ffNeeded ?? true, mb: 39 }),
+    ensureFfmpeg: async () => { calls.push("ffmpeg"); if (o.failFf) throw new Error(o.failFf); return []; },
+    ensureBrowser: async () => { calls.push("browser"); if (o.failBr) throw new Error(o.failBr); return {} as never; },
+    browserInfo: () => ({ source: o.browser === false ? ("chrome" as const) : null }),
+    toolPath: async () => (o.ffPath === undefined ? "/c/ffmpeg" : o.ffPath),
+    platform: "darwin" as const,
+  });
+
+  it("prepare: the one-time line comes first, then ffmpeg, then the browser, even under NODE_ENV=test", async () => {
+    calls.length = 0;
+    const say = (l: string) => calls.push(`say:${l}`);
+    expect(await defaultPrepare({ browser: true }, say, tools())).toEqual({ ffmpeg: "/c/ffmpeg" });
+    expect(calls).toEqual(["say:Getting the renderer ready, one time, about 139 MB", "ffmpeg", "browser"]);
+  });
+  it("prepare: no line when nothing is needed", async () => {
+    calls.length = 0;
+    await defaultPrepare({ browser: true }, (l) => calls.push(l), tools({ ffNeeded: false, browser: false }));
+    expect(calls).toEqual(["ffmpeg", "browser"]);
+  });
+  it("prepare: a fetch failure's message passes through as is, and no ffmpeg path has its own words", async () => {
+    await expect(defaultPrepare({ browser: true }, () => undefined, tools({ failFf: "Couldn't download ffmpeg: offline" }))).rejects.toThrow("Couldn't download ffmpeg: offline");
+    await expect(defaultPrepare({ browser: true }, () => undefined, tools({ failBr: "Couldn't download a headless Chromium: offline" }))).rejects.toThrow("Couldn't download a headless Chromium: offline");
+    await expect(defaultPrepare({ browser: true }, () => undefined, tools({ ffPath: null }))).rejects.toThrow("Rushes has no ffmpeg to render with: install ffmpeg 5.1 or newer yourself");
+  });
+
+  it("--help prints the usage line and exits 0", async () => {
+    const d = await desk();
+    expect(await runRender(["--help"], d.io)).toBe(0);
+    expect(d.out).toEqual(["Usage: rushes render --film NAME --label TEXT (--page FILE --duration S | -- COMMAND ...)"]);
+    expect(await runRender(["-h"], d.io)).toBe(0);
+  });
+
+  it("the 2 s window: values inside it make one report, then the held one goes out when it ends", async () => {
+    const d = await desk();
+    const bodies: { progress?: number }[] = [];
+    const hook = createServer((req, res) => {
+      let t = "";
+      req.on("data", (c) => (t += c));
+      req.on("end", () => { bodies.push(JSON.parse(t)); res.end("{}"); });
+    });
+    await new Promise<void>((r) => hook.listen(0, "127.0.0.1", r));
+    const port = (hook.address() as { port: number }).port;
+    const client = async () => ({ post: async (path: string) => (path === "/api/renders" ? { id: "r1", expected: "v1", reportUrl: `http://127.0.0.1:${port}/x`, header: {} } : { video: { name: "Hero" }, version: { id: "v1" } }) }) as never;
+    await runRender([...d.base, "--", process.execPath, "-e",
+      "console.log('10%'); setTimeout(() => console.log('20%'), 100); setTimeout(() => console.log('30%'), 200); setTimeout(() => {}, 2800)"], d.io, { client });
+    hook.close();
+    expect(bodies.map((b) => b.progress)).toEqual([0.1, 0.3]);
+  }, 15000);
+});
+
 describe("rushes render: signals", () => {
   it("SIGTERM stops the command (really gone), ends the record as stopped, and exits 143", async () => {
     const d = await desk();
@@ -214,6 +279,63 @@ describe("rushes render: signals", () => {
     signals.emit("SIGINT");
     expect(exits).toEqual([130]);
     await p;
+  });
+});
+
+describe("rushes render: stubborn commands and early signals", () => {
+  const stubborn = "console.log(process.pid); process.on('SIGTERM', () => {}); process.on('SIGINT', () => {}); setTimeout(() => {}, 60000)";
+  const emitter = () => new EventEmitter() as unknown as Pick<NodeJS.Process, "on" | "off"> & EventEmitter;
+
+  it("one signal to a command that ignores SIGTERM: SIGKILL follows after the grace period", async () => {
+    const d = await desk();
+    const signals = emitter();
+    const p = runRender([...d.base, "--", process.execPath, "-e", stubborn], d.io, { signals });
+    await wait(async () => pidOf(d.out) !== null);
+    const pid = pidOf(d.out)!;
+    await new Promise((r) => setTimeout(r, 300)); // the child has installed its handler
+    signals.emit("SIGTERM");
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(alive(pid)).toBe(true); // still ignoring it
+    expect(await p).toBe(143);
+    expect(alive(pid)).toBe(false);
+  }, 15000);
+
+  it("a second signal kills the tree outright, then exits", async () => {
+    const d = await desk();
+    const signals = emitter();
+    const exits: number[] = [];
+    const exit = ((c: number) => { exits.push(c); }) as unknown as RenderDeps["exit"];
+    const p = runRender([...d.base, "--", process.execPath, "-e", stubborn], d.io, { signals, exit });
+    await wait(async () => pidOf(d.out) !== null);
+    const pid = pidOf(d.out)!;
+    await new Promise((r) => setTimeout(r, 300));
+    signals.emit("SIGTERM");
+    signals.emit("SIGINT");
+    expect(exits).toEqual([130]);
+    await wait(async () => !alive(pid));
+    expect(alive(pid)).toBe(false);
+    await p;
+  }, 15000);
+
+  it("a signal while preparing exits at once, and the prepare's own failure is not printed", async () => {
+    const d = await desk();
+    const signals = emitter();
+    const exits: number[] = [];
+    const exit = ((c: number) => { exits.push(c); }) as unknown as RenderDeps["exit"];
+    let release!: () => void;
+    const p = runRender(["--film", "Hero", "--label", "x", "--page", "scene.html", "--duration", "2"], d.io, {
+      signals,
+      exit,
+      prepare: () => new Promise((_r, rej) => { release = () => rej(new Error("Couldn't download ffmpeg: interrupted")); }),
+    });
+    await wait(async () => release !== undefined);
+    signals.emit("SIGTERM");
+    expect(exits).toEqual([143]);
+    release();
+    expect(await p).toBe(143);
+    expect(d.err).toEqual([]);
+    expect((await d.get("/api/renders")).renders).toEqual([]);
+    expect(signals.listenerCount("SIGTERM")).toBe(0);
   });
 });
 

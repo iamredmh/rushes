@@ -472,8 +472,10 @@ describe("cli", () => {
     await writeFile(join(root, "a.mp4"), "x");
     const a = io(root);
     expect(await main(["add", "version", "a.mp4", "--video", "Hero", "--render", r.id], a.x)).toBe(0);
-    await new Promise((res) => setTimeout(res, 700));
-    const list = await (await fetch(`${s.url}/api/renders`)).json() as { renders: { state: string; version: string }[] };
+    type L = { renders: { state: string; version: string }[] };
+    const read = async () => (await (await fetch(`${s.url}/api/renders`)).json()) as L;
+    for (let i = 0; i < 100 && (await read()).renders[0]?.state !== "done"; i++) await new Promise((res) => setTimeout(res, 50));
+    const list = await read();
     expect(list.renders[0]).toMatchObject({ state: "done", version: "v1" });
     await s.close();
   });

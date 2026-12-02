@@ -1,6 +1,7 @@
 // §43.7: `rushes render`. Renders an HTML page with Rushes' own renderer, or runs any render command, shows the
 // progress on the desk and adds the finished cut as a new version.
 import { parseArgs } from "node:util";
+import type { BrowserInfo } from "../tools/browser.js";
 import { existsSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { join, resolve } from "node:path";
@@ -15,7 +16,6 @@ import { progressReader } from "../core/renderProgress.js";
 import { renderPage } from "../render/page.js";
 import { BROWSER_MB, browserInfo, ensureBrowser, launchBrowser } from "../tools/browser.js";
 import { ensureFfmpeg, needsFfmpegFetch, toolPath } from "../tools/ffmpeg.js";
-import { fetchAllowed } from "../tools/prepare.js";
 import { findOnPath, killTree, spawnProgram } from "../server/agent/spawn.js";
 
 export interface RenderArgs {
@@ -36,7 +36,8 @@ export interface RenderArgs {
 const USAGE = "rushes render --film NAME --label TEXT (--page FILE --duration S | -- COMMAND ...)";
 const STOPPED = "The render was stopped";
 const REPORT_MS = 2000;
-const ERROR_MAX = 200;
+const ERROR_MAX = 200; // UTF-16 code units, as the desk counts
+const GRACE_MS = 5000;
 
 const OPTIONS = {
   film: { type: "string" },
@@ -117,7 +118,7 @@ const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 export function lastErrorLine(stderr: string, stdout: string): string | null {
   for (const text of [stderr, stdout]) {
     const line = text.replace(ANSI, "").split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean).at(-1);
-    if (line) return Array.from(line).slice(0, ERROR_MAX).join("");
+    if (line) return line.slice(0, ERROR_MAX);
   }
   return null;
 }
@@ -136,18 +137,31 @@ export interface RenderDeps {
   exit: (code: number) => never;
 }
 
-async function defaultPrepare(needs: { browser: boolean }, say: (l: string) => void): Promise<{ ffmpeg: string }> {
-  const allowed = fetchAllowed();
-  const ff = allowed ? await needsFfmpegFetch() : { needed: false, mb: 0 };
+export interface PrepareTools {
+  needsFfmpegFetch: typeof needsFfmpegFetch;
+  ensureFfmpeg: typeof ensureFfmpeg;
+  ensureBrowser: typeof ensureBrowser;
+  browserInfo: () => Pick<BrowserInfo, "source">;
+  toolPath: typeof toolPath;
+  platform: NodeJS.Platform;
+}
+
+/**
+ * A foreground `rushes render` asks for its tools as plainly as `rushes setup` does, so nothing here consults
+ * fetchAllowed. Everything is fetched before the record starts: the one-time line first, then ffmpeg, then the browser.
+ */
+export async function defaultPrepare(needs: { browser: boolean }, say: (l: string) => void, t: Partial<PrepareTools> = {}): Promise<{ ffmpeg: string }> {
+  const tools: PrepareTools = { needsFfmpegFetch, ensureFfmpeg, ensureBrowser, browserInfo: () => browserInfo(), toolPath, platform: process.platform, ...t };
+  const ff = await tools.needsFfmpegFetch();
   const ffMb = ff.needed ? ff.mb : 0;
-  const platform = process.platform === "win32" ? "win32" : process.platform === "darwin" ? "darwin" : "linux";
-  const brMb = allowed && needs.browser && browserInfo().source === null ? BROWSER_MB[platform] : 0;
+  const platform = tools.platform === "win32" ? "win32" : tools.platform === "darwin" ? "darwin" : "linux";
+  const brMb = needs.browser && tools.browserInfo().source === null ? BROWSER_MB[platform] : 0;
   const line = readyLine(ffMb, brMb);
   if (line) say(line);
-  if (allowed) await ensureFfmpeg();
-  const ffmpeg = await toolPath("ffmpeg");
+  await tools.ensureFfmpeg();
+  const ffmpeg = await tools.toolPath("ffmpeg");
   if (!ffmpeg) throw new Error("Rushes has no ffmpeg to render with: install ffmpeg 5.1 or newer yourself");
-  if (allowed && needs.browser) await ensureBrowser();
+  if (needs.browser) await tools.ensureBrowser();
   return { ffmpeg };
 }
 
@@ -155,6 +169,11 @@ const tail = (s: string, add: string): string => (s + add).slice(-8192);
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export async function runRender(argv: string[], io: Io, deps: Partial<RenderDeps> = {}): Promise<number> {
+  const split = argv.indexOf("--");
+  if ((split >= 0 ? argv.slice(0, split) : argv).some((x) => x === "--help" || x === "-h")) {
+    io.out(`Usage: ${USAGE}`);
+    return 0;
+  }
   const parsed = parseRenderArgs(argv, io.cwd);
   if ("usage" in parsed) {
     io.err(parsed.usage);
@@ -171,24 +190,46 @@ export async function runRender(argv: string[], io: Io, deps: Partial<RenderDeps
     ...deps,
   };
 
-  // Signals: the first stops the work, a second ends us at once.
+  // Signals: while preparing there is no record, so a signal ends us at once. After that the first stops the work
+  // (and SIGKILLs the command's tree after a grace period), a second kills it outright and ends us.
   const abort = new AbortController();
   let stopSignal: NodeJS.Signals | null = null;
+  let preparing = a.page !== undefined;
   let child: ChildProcess | undefined;
+  let grace: NodeJS.Timeout | undefined;
+  const clearGrace = (): void => {
+    if (grace) clearTimeout(grace);
+    grace = undefined;
+  };
   const signalCode = (s: NodeJS.Signals): number => 128 + (osConstants.signals[s] ?? 0);
   const onSignal = (s: NodeJS.Signals): void => {
-    if (stopSignal) return void d.exit(signalCode(s));
+    if (preparing) {
+      stopSignal = s;
+      abort.abort();
+      return void d.exit(signalCode(s));
+    }
+    if (stopSignal) {
+      clearGrace();
+      if (child) killTree(child, "SIGKILL");
+      return void d.exit(signalCode(s));
+    }
     stopSignal = s;
     abort.abort();
-    if (child) killTree(child, s);
+    if (child) {
+      const c = child;
+      killTree(c, s);
+      grace = setTimeout(() => killTree(c, "SIGKILL"), GRACE_MS);
+      c.once("close", clearGrace);
+    }
   };
   const onInt = (): void => onSignal("SIGINT");
   const onTerm = (): void => onSignal("SIGTERM");
   d.signals.on("SIGINT", onInt);
   d.signals.on("SIGTERM", onTerm);
   try {
-    return await run(a, io, d, abort, () => stopSignal, (c) => (child = c), signalCode);
+    return await run(a, io, d, abort, () => stopSignal, (c) => (child = c), signalCode, () => (preparing = false));
   } finally {
+    clearGrace();
     d.signals.off("SIGINT", onInt);
     d.signals.off("SIGTERM", onTerm);
   }
@@ -202,14 +243,19 @@ async function run(
   stopped: () => NodeJS.Signals | null,
   setChild: (c: ChildProcess) => void,
   signalCode: (s: NodeJS.Signals) => number,
+  donePreparing: () => void,
 ): Promise<number> {
   let ffmpeg = "";
   if (a.page !== undefined) {
     try {
       ffmpeg = (await d.prepare({ browser: true }, io.err)).ffmpeg;
     } catch (e) {
+      const s = stopped();
+      if (s) return signalCode(s);
       io.err(message(e));
       return 1;
+    } finally {
+      donePreparing();
     }
     const s = stopped();
     if (s) return signalCode(s);
@@ -230,16 +276,24 @@ async function run(
   }
   io.err(`Rendering ${a.film} ${expected} (render ${id})`);
 
-  // Reports: at most one every 2 s, only when progress moved; a failed one never fails the render.
+  // Reports: at most one every 2 s, only when progress moved (a held-back value goes out when the window ends);
+  // a failed one never fails the render.
   let latest: number | null = null;
   let sent: number | null = null;
   let lastAt = 0;
   let warned = false;
+  let trailing: NodeJS.Timeout | undefined;
   const inFlight = new Set<Promise<void>>();
   const send = (body: unknown): Promise<void> => {
     const p = (async () => {
       try {
-        const res = await fetch(reportUrl, { method: "POST", headers: { ...header, "content-type": "application/json" }, body: JSON.stringify(body) });
+        const res = await fetch(reportUrl, {
+          method: "POST",
+          headers: { ...header, "content-type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(10_000),
+        });
+        await res.body?.cancel().catch(() => undefined);
         if (res.status >= 400 && res.status < 500 && !warned) {
           warned = true;
           io.err(`The desk refused a progress report (${res.status}): the render goes on`);
@@ -251,16 +305,26 @@ async function run(
     inFlight.add(p);
     return p;
   };
+  const clearTrailing = (): void => {
+    if (trailing) clearTimeout(trailing);
+    trailing = undefined;
+  };
+  const sendLatest = (): void => {
+    clearTrailing();
+    if (latest === null || latest === sent) return;
+    sent = latest;
+    lastAt = Date.now();
+    void send({ progress: latest });
+  };
   const progress = (p: number): void => {
     latest = p;
-    const now = Date.now();
-    if (p !== sent && now - lastAt >= REPORT_MS) {
-      sent = p;
-      lastAt = now;
-      void send({ progress: p });
-    }
+    if (p === sent) return;
+    const wait = lastAt + REPORT_MS - Date.now();
+    if (wait <= 0) sendLatest();
+    else if (!trailing) trailing = setTimeout(sendLatest, wait);
   };
   const flush = async (): Promise<void> => {
+    clearTrailing();
     await Promise.all([...inFlight]);
     if (latest !== null && latest !== sent) {
       sent = latest;
@@ -268,8 +332,15 @@ async function run(
     }
   };
   const fail = async (why: string): Promise<void> => {
+    clearTrailing();
     await Promise.all([...inFlight]);
-    await send({ state: "failed", error: Array.from(why).slice(0, ERROR_MAX).join("") });
+    await send({ state: "failed", error: why.slice(0, ERROR_MAX) });
+  };
+  // A command's output may end mid-line: the next line of ours starts on a fresh one.
+  let lastOutChar = "";
+  const ownLine = (): void => {
+    if (io.raw && lastOutChar && lastOutChar !== "\n") io.raw.out("\n");
+    lastOutChar = "";
   };
 
   // Registers the cut; a refusal ends the record failed.
@@ -277,6 +348,7 @@ async function run(
     await flush();
     try {
       const r = await client.post("/api/versions", { video: a.film, file, label: a.label, render: id });
+      ownLine();
       io.out(`Added ${r.video?.name ?? a.film} ${r.version.id}`);
       if (r.warning) io.err(`Warning: ${r.warning}`);
       return 0;
@@ -317,11 +389,14 @@ async function run(
     }
     let errText = "";
     let outText = "";
-    const reader = progressReader({ duration: a.duration ?? null });
+    const readers = { out: progressReader({ duration: a.duration ?? null }), err: progressReader({ duration: a.duration ?? null }) };
     // The command's own output goes straight on; without a raw writer it goes a line at a time.
     const pending = { out: "", err: "" };
     const pass = (which: "out" | "err", chunk: string): void => {
-      if (io.raw) return io.raw[which](chunk);
+      if (io.raw) {
+        if (which === "out" && chunk) lastOutChar = chunk.slice(-1);
+        return io.raw[which](chunk);
+      }
       const parts = (pending[which] + chunk).split(/\r?\n/);
       pending[which] = parts.pop() ?? "";
       for (const l of parts) io[which](l);
@@ -339,12 +414,13 @@ async function run(
         return res({ code: null, signal: null, error: e as Error });
       }
       setChild(c);
-      const onData = (which: "out" | "err") => (b: Buffer) => {
-        const text = b.toString("utf8");
+      c.stdout?.setEncoding("utf8");
+      c.stderr?.setEncoding("utf8");
+      const onData = (which: "out" | "err") => (text: string) => {
         if (which === "out") outText = tail(outText, text);
         else errText = tail(errText, text);
         pass(which, text);
-        const p = reader.push(text);
+        const p = readers[which].push(text);
         if (p !== null) progress(p);
       };
       c.stdout?.on("data", onData("out"));
@@ -374,6 +450,7 @@ async function run(
     }
     if (a.out === undefined) {
       await flush();
+      ownLine();
       io.out(`Render ${id} is done: register the cut with rushes add version <file> --video "${a.film}" --render ${id}`);
       return 0;
     }

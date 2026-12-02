@@ -68,10 +68,6 @@ Usage
   rushes doctor [dir] [--json]                      check Node, ffmpeg, agent harnesses and this project
   rushes add version <file> --video NAME [--label TEXT] [--note TEXT]
                                                     --label: the cut's short label in the version list (48 characters)
-  rushes render --film NAME --label TEXT --page FILE --duration S [--fps 30] [--size 1920x1080] [--scale 1|2]
-                [--workers auto] [--ready SELECTOR] [--out FILE.mp4]
-  rushes render --film NAME --label TEXT [--out FILE] [--duration S] -- COMMAND [ARGS...]
-                                                    render (an HTML page, or any command), showing it in Rushes, and add the cut
   rushes add format <file> [--video NAME] [--version V] [--label RATIO]
                                                     register another shape (aspect ratio) of a cut;
                                                     --label here is only a ratio hint such as 2.39:1, not the cut's label
@@ -79,6 +75,10 @@ Usage
   rushes add shots <file.json> --video NAME [--version V]
   rushes add file <path> --kind K [--name NAME] [--note TEXT] [--video V]
                                                     register a doc, image, caption, export, delivery or edit file
+  rushes render --film NAME --label TEXT --page FILE --duration S [--fps 30] [--size 1920x1080] [--scale 1|2]
+                [--workers auto] [--ready SELECTOR] [--out FILE.mp4]
+  rushes render --film NAME --label TEXT [--out FILE] [--duration S] -- COMMAND [ARGS...]
+                                                    render (an HTML page, or any command), showing it in Rushes, and add the cut
   rushes lock <video> <version>                     lock the picture at a cut
   rushes unlock <video>                             unlock the picture
   rushes notes [--stage S] [--status todo|done] [--batch ID] [--include-shelved] [--json]
