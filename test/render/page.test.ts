@@ -1,8 +1,8 @@
 // §43.7: Rushes' own HTML renderer. The pure parts are checked directly; the real-browser tests launch only an installed
 // Chrome or Edge and use the ffmpeg on PATH, so nothing here fetches anything or touches Rushes' cache.
 import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -30,10 +30,14 @@ describe("the pure parts", () => {
   it("the stitch is render.mjs's: libx264 CRF 16, BT.709, faststart, Lanczos at 2x", () => {
     expect(stitchArgs({ fps: 30, frameDir: "/f", scale: 2, width: 1920, height: 1080, out: "/o.mp4" })).toEqual([
       "-hide_banner", "-v", "error", "-y", "-framerate", "30", "-start_number", "0", "-i", "/f/%05d.png",
-      "-vf", "scale=1920:1080:flags=lanczos,format=yuv420p",
+      "-vf", "scale=1920:1080:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p",
       "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
     ]);
-    expect(stitchArgs({ fps: 24, frameDir: "/f", scale: 1, width: 64, height: 36, out: "/o.mp4" }).slice(10, 12)).toEqual(["-pix_fmt", "yuv420p"]);
+    expect(stitchArgs({ fps: 24, frameDir: "/f", scale: 1, width: 64, height: 36, out: "/o.mp4" })).toEqual([
+      "-hide_banner", "-v", "error", "-y", "-framerate", "24", "-start_number", "0", "-i", "/f/%05d.png",
+      "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+      "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
+    ]);
   });
   it("a page waits 60 s to be ready", () => expect(PAGE_READY_MS).toBe(60_000));
 });
@@ -100,10 +104,31 @@ describe.skipIf(real)("real browser and ffmpeg", () => {
     const ac = new AbortController();
     let ticks = 0;
     await expect(
-      renderPage(opts({ duration: 12, fps: 10, workers: 1 }), deps({ signal: ac.signal, onProgress: () => { ticks++; ac.abort(); } })),
+      renderPage(opts({ page: "test/fixtures/render/slow.html", duration: 10, fps: 10, workers: 1 }), deps({ signal: ac.signal, onProgress: () => { ticks++; ac.abort(); } })),
     ).rejects.toThrow("The render was stopped");
     expect(ticks).toBeGreaterThan(0);
     expect(closed).toBe(1);
     expect(leaked()).toEqual([]);
+    expect(Date.now() - start).toBeLessThan(10_000);
   }, 30_000);
+  it("a throwing progress callback does not break the render", async () => {
+    await expect(renderPage(opts({ page: "test/fixtures/render/slow.html", duration: 3, fps: 10, workers: 1 }), deps({ onProgress: () => { throw new Error("boom"); } }))).resolves.toMatchObject({ frames: 30 });
+  }, 30_000);
+  it.skipIf(process.platform === "win32")("an ffmpeg that fails says why and leaves no partial file", async () => {
+    const fake = join(dir, "fake-ffmpeg.sh");
+    await writeFile(fake, '#!/bin/sh\nfor a; do last="$a"; done\necho partial > "$last"\necho "no such encoder" >&2\nexit 1\n');
+    await chmod(fake, 0o755);
+    const o = opts();
+    await expect(renderPage(o, deps({ ffmpeg: fake }))).rejects.toThrow("ffmpeg stopped: no such encoder");
+    expect(existsSync(o.out)).toBe(false);
+    expect(leaked()).toEqual([]);
+  });
+  it("the stitch converts with BT.709: a solid #2B69F6 decodes back to itself", async () => {
+    const o = opts({ page: "test/fixtures/render/blue.html", duration: 0.1, workers: 1 });
+    const r = await renderPage(o, deps());
+    const d = spawnSync(ffmpeg, ["-v", "error", "-i", r.out, "-vf", "scale=in_color_matrix=bt709:in_range=tv,format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-"], { encoding: "buffer" });
+    const px = d.stdout; // 64x36 rgb24
+    const i = (18 * 64 + 32) * 3;
+    for (const [k, want] of [[0, 0x2b], [1, 0x69], [2, 0xf6]] as const) expect(Math.abs(px[i + k] - want)).toBeLessThanOrEqual(4);
+  });
 });

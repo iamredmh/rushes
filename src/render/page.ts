@@ -49,7 +49,8 @@ export function planRuns(frames: number, workers: number): [number, number][] {
 export function stitchArgs(o: { fps: number; frameDir: string; scale: 1 | 2; width: number; height: number; out: string }): string[] {
   return [
     "-hide_banner", "-v", "error", "-y", "-framerate", String(o.fps), "-start_number", "0", "-i", join(o.frameDir, "%05d.png"),
-    ...(o.scale === 2 ? ["-vf", `scale=${o.width}:${o.height}:flags=lanczos,format=yuv420p`] : ["-pix_fmt", "yuv420p"]),
+    // RGB to YUV is converted as BT.709 on purpose: ffmpeg's default is BT.601, and the tags below only label the file.
+    "-vf", o.scale === 2 ? `scale=${o.width}:${o.height}:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p` : "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
     "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", o.out,
   ];
@@ -93,6 +94,7 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
   let ticker: NodeJS.Timeout | undefined;
   let ffmpegChild: ReturnType<typeof spawn> | undefined;
   let stopped = false;
+  let stitching = false;
   const stop = () => {
     stopped = true;
     ffmpegChild?.kill();
@@ -100,12 +102,13 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
   };
   deps.signal?.addEventListener("abort", stop);
   let done = 0;
+  const progress = (p: number) => { try { deps.onProgress(p); } catch {} }; // a throwing callback must not end the render
   try {
     if (deps.signal?.aborted) stopped = true;
     if (!stopped) browser = await deps.launch();
     if (stopped) throw new Error(STOPPED);
     const b = browser!;
-    ticker = setInterval(() => deps.onProgress(Math.min(0.95, (done / frames) * 0.95)), 2000);
+    ticker = setInterval(() => progress(Math.min(0.95, (done / frames) * 0.95)), 2000);
 
     const runs = planRuns(frames, workerCount(o.workers, cpus().length, frames));
     const runOne = async ([a, z]: [number, number]) => {
@@ -144,8 +147,9 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
     await b.close();
     if (stopped) throw new Error(STOPPED);
 
-    deps.onProgress(0.95);
+    progress(0.95);
     let last = "";
+    stitching = true;
     const code = await new Promise<number | null>((res, rej) => {
       ffmpegChild = spawn(deps.ffmpeg, stitchArgs({ fps: o.fps, frameDir, scale: o.scale, width: o.width, height: o.height, out }), { stdio: ["ignore", "ignore", "pipe"] });
       ffmpegChild.stderr!.on("data", (d: Buffer) => { last = String(d).trim().split(/\r?\n/).filter(Boolean).at(-1) ?? last; });
@@ -156,6 +160,7 @@ export async function renderPage(o: PageRenderOptions, deps: PageRenderDeps): Pr
     if (code !== 0) throw new Error(`ffmpeg stopped: ${last || `exit ${code}`}`);
     return { out, frames, seconds: (Date.now() - started) / 1000 };
   } catch (e) {
+    if (stitching) rmSync(out, { force: true }); // ffmpeg may have left a partial file this run wrote
     if (stopped) throw new Error(STOPPED);
     throw e;
   } finally {
