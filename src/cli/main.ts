@@ -30,11 +30,14 @@ import { readyFfmpeg, setupTools } from "../tools/prepare.js";
 import { balanceFiles } from "../server/balance.js";
 import { ffmpegAvailable } from "../server/loudness.js";
 import { balanceSummary } from "../core/balance.js";
+import { runRender } from "./render.js";
 
 export interface Io {
   out(line: string): void;
   err(line: string): void;
   cwd: string;
+  /** `rushes render` passes a command's own output through as it arrives (chunks, not lines). Without it, a line at a time through out/err. */
+  raw?: { out(chunk: string): void; err(chunk: string): void };
   ensure?: EnsureOptions;
   openBrowser?: (url: string) => void;
   /** Receives the server started by open/serve. When set, main does not install signal handlers (tests close it). */
@@ -65,6 +68,10 @@ Usage
   rushes doctor [dir] [--json]                      check Node, ffmpeg, agent harnesses and this project
   rushes add version <file> --video NAME [--label TEXT] [--note TEXT]
                                                     --label: the cut's short label in the version list (48 characters)
+  rushes render --film NAME --label TEXT --page FILE --duration S [--fps 30] [--size 1920x1080] [--scale 1|2]
+                [--workers auto] [--ready SELECTOR] [--out FILE.mp4]
+  rushes render --film NAME --label TEXT [--out FILE] [--duration S] -- COMMAND [ARGS...]
+                                                    render (an HTML page, or any command), showing it in Rushes, and add the cut
   rushes add format <file> [--video NAME] [--version V] [--label RATIO]
                                                     register another shape (aspect ratio) of a cut;
                                                     --label here is only a ratio hint such as 2.39:1, not the cut's label
@@ -106,6 +113,8 @@ const OPTIONS = {
   // Two meanings by command: `add version --label` is the cut's short label (§22.4);
   // `add format --label` is a name for the ratio, such as 9:16 (§21.4). One option, read per command.
   label: { type: "string" },
+  // `add version --render <id>`: the render this cut ends (§43.3).
+  render: { type: "string" },
   lane: { type: "string" },
   round: { type: "string" },
   description: { type: "string" },
@@ -240,6 +249,16 @@ export async function main(argv: string[], io: Io): Promise<number> {
     if (extracted.missing) return usage(io, "--version needs a value, e.g. --version v2");
     addVersion = extracted.value;
     argv = [...argv.slice(0, addAt + 1), ...extracted.rest];
+  }
+  // `render` takes everything after it as its own flags and a command to run after `--`, so it is handed off whole.
+  if (addAt >= 0 && argv[addAt] === "render") {
+    let dir: string | undefined;
+    try {
+      dir = parseArgs({ args: argv.slice(0, addAt), options: OPTIONS, allowPositionals: true }).values.dir;
+    } catch {
+      /* a bad flag ahead of the command: the usual parse below explains it */
+    }
+    return runRender([...(dir ? ["--dir", dir] : []), ...argv.slice(addAt + 1)], io);
   }
   let parsed;
   try {
@@ -439,7 +458,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
             io.err(`label is ${LABEL_MAX} characters at most: put the detail in note`);
             return 2;
           }
-          const r = await (await client()).post("/api/versions", { video: o.video, file: resolve(io.cwd, a), note: o.note, label: o.label });
+          const r = await (await client()).post("/api/versions", { video: o.video, file: resolve(io.cwd, a), note: o.note, label: o.label, render: o.render });
           io.out(`Added ${r.video.name} ${r.version.id}${r.restored ? " (it was shelved: restored)" : ""}`);
           // A Rushes started by an older version ignores `label` and its reply has none.
           if (o.label?.trim() && r.version.label === undefined) io.err("An older Rushes is running and dropped the label: the cut was added without it. Run `rushes stop`, then open again.");

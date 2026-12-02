@@ -35,6 +35,8 @@ describe("cli", () => {
     expect(a.out.join("\n")).toContain("rushes lock");
     expect(a.out.join("\n")).toContain("rushes unlock");
     expect(a.out.join("\n")).toContain("rushes new <folder>");
+    expect(a.out.join("\n")).toContain("rushes render --film NAME --label TEXT --page FILE --duration S");
+    expect(a.out.join("\n")).toContain("-- COMMAND [ARGS...]");
     // The description column lines up across every usage line, including "unlock".
     const lines = a.out.join("\n").split("\n");
     const lockLine = lines.find((l) => l.includes("rushes lock "))!;
@@ -460,6 +462,19 @@ describe("cli", () => {
     const a = io(root);
     expect(await main(["notes", "--stage", "picture"], a.x)).toBe(0);
     expect(a.out[0]).toContain("1:00.00");
+    await s.close();
+  });
+
+  it("add version --render ends that render", async () => {
+    const { root } = await tmpProject();
+    const s = await startServer(root, { port: 0 });
+    const r = await (await fetch(`${s.url}/api/renders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ film: "Hero", label: "x" }) })).json() as { id: string };
+    await writeFile(join(root, "a.mp4"), "x");
+    const a = io(root);
+    expect(await main(["add", "version", "a.mp4", "--video", "Hero", "--render", r.id], a.x)).toBe(0);
+    await new Promise((res) => setTimeout(res, 700));
+    const list = await (await fetch(`${s.url}/api/renders`)).json() as { renders: { state: string; version: string }[] };
+    expect(list.renders[0]).toMatchObject({ state: "done", version: "v1" });
     await s.close();
   });
 
