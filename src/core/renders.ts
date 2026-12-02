@@ -1,10 +1,9 @@
-import { slugify } from "./ids.js";
+import { slugify } from "./slug.js";
 
 /**
  * Render records (§43.2): what Rushes knows about a render the agent is making - which film, which
  * version it will become, progress, ETA, stalled or failed. Pure functions over a RendersFile; the
- * server owns storage and broadcasting. NOTE: it imports slugify from ids.ts, which pulls in node:crypto;
- * split slugify out before the web app imports this module.
+ * server owns storage and broadcasting. Free of Node imports so the web app can use it.
  */
 
 export type RenderState = "running" | "done" | "failed";
