@@ -42,6 +42,7 @@ import { ReviewTabs, type ReviewTabRow } from "./desk/ReviewTabs.js";
 import { StatusBar } from "./desk/StatusBar.js";
 import { TopBar } from "./desk/TopBar.js";
 import { AgentChip } from "./agent/AgentChip.js";
+import { RenderChip } from "./agent/RenderChip.js";
 import { useNewCut, usePlaying } from "./agent/useNewCut.js";
 import { actOnSend, askNotificationsOnce, planLead, useFirstSend, WhyLine } from "./agent/FirstSend.js";
 import { useAskNotify } from "../notify.js";
@@ -177,7 +178,7 @@ const readFlag = (key: string): boolean => recall(localStore(), key) === "1";
 const writeFlag = (key: string, on: boolean): void => remember(localStore(), key, on ? "1" : null);
 
 export function App() {
-  const { state, assets, problem, wrongProject, refresh, proxyJobs, noteProxyJob, agent, noteAgent } = useRushes();
+  const { state, assets, problem, wrongProject, refresh, proxyJobs, noteProxyJob, agent, noteAgent, renders } = useRushes();
   // §28: the agent menu's opener, which the Send to AI row puts here.
   const agentMenu = useRef<(() => void) | null>(null);
   const [stage, setStage] = useState<View | null>(null);
@@ -957,6 +958,15 @@ export function App() {
           />
         }
         agent={
+          <>
+          <RenderChip
+            renders={renders}
+            films={state.project.videos}
+            onOpen={(filmId, version) => {
+              switchFilm(filmId);
+              pickCut(version);
+            }}
+          />
           <AgentChip
             status={agent}
             notes={state.notes.notes}
@@ -969,6 +979,7 @@ export function App() {
             }}
             onStop={() => void api.post("/api/agent/stop", {}).catch((e) => toast((e as Error).message))}
           />
+          </>
         }
         share={<ShareMenu video={video} toast={(m) => toast(m)} />}
         notesToggle={panelHere ? <PanelToggle shown={panel.shown} onToggle={panel.toggle} buttonRef={panelToggle} /> : null}

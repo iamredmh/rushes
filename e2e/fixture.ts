@@ -97,9 +97,9 @@ export interface Rushes {
   base: string;
   root: string;
   /** Call the server's API the way an agent would. */
-  api<T = any>(method: string, path: string, body?: unknown): Promise<T>;
+  api<T = any>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
   /** Register the 4-second test clip as a new cut of `video` (default "Hero"). */
-  addCut(note?: string, video?: string): Promise<{ version: { id: string } }>;
+  addCut(note?: string, video?: string, extra?: Record<string, unknown>): Promise<{ version: { id: string } }>;
   /** Register the 9:16 test clip (360x640, 2 s) as a new cut of "Hero". */
   addVerticalCut(note?: string): Promise<{ version: { id: string } }>;
   /** Generate a ProRes test pattern (640x360, 6 s by default) into the project and register it as a new cut of "Hero". Needs ffmpeg. */
@@ -295,24 +295,24 @@ export async function openRushes({ noFfmpeg, browserName, port = 0, env = {} }: 
   // Counted per video, so cuts to different films never collide on the same render filename.
   const cutsByVideo = new Map<string, number>();
 
-  const api = async (method: string, path: string, body?: unknown) => {
+  const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await fetch(origin + path, {
       method,
-      headers: body === undefined ? {} : { "content-type": "application/json" },
+      headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const json = await res.json();
     if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${JSON.stringify(json)}`);
     return json;
   };
-  const addCut = async (note?: string, video = "Hero") => {
+  const addCut = async (note?: string, video = "Hero", extra: Record<string, unknown> = {}) => {
     needsH264(browserName);
     const slug = video.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const n = (cutsByVideo.get(slug) ?? 0) + 1;
     cutsByVideo.set(slug, n);
     const file = `renders/${slug}_v${n}.mp4`;
     await copyFile(CLIP, join(root, file));
-    return api("POST", "/api/versions", { video, file, note });
+    return api("POST", "/api/versions", { video, file, note, ...extra });
   };
   const addVerticalCut = async (note?: string) => {
     needsH264(browserName);
