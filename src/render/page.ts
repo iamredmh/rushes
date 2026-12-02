@@ -50,7 +50,7 @@ export function stitchArgs(o: { fps: number; frameDir: string; scale: 1 | 2; wid
   return [
     "-hide_banner", "-v", "error", "-y", "-framerate", String(o.fps), "-start_number", "0", "-i", join(o.frameDir, "%05d.png"),
     ...(o.scale === 2 ? ["-vf", `scale=${o.width}:${o.height}:flags=lanczos,format=yuv420p`] : ["-pix_fmt", "yuv420p"]),
-    "-c:v", "libx264", "-crf", "16", "-preset", "medium",
+    "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709",
     "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", o.out,
   ];
 }

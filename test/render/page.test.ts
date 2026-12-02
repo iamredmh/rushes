@@ -31,7 +31,7 @@ describe("the pure parts", () => {
     expect(stitchArgs({ fps: 30, frameDir: "/f", scale: 2, width: 1920, height: 1080, out: "/o.mp4" })).toEqual([
       "-hide_banner", "-v", "error", "-y", "-framerate", "30", "-start_number", "0", "-i", "/f/%05d.png",
       "-vf", "scale=1920:1080:flags=lanczos,format=yuv420p",
-      "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
+      "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
     ]);
     expect(stitchArgs({ fps: 24, frameDir: "/f", scale: 1, width: 64, height: 36, out: "/o.mp4" }).slice(10, 12)).toEqual(["-pix_fmt", "yuv420p"]);
   });
@@ -73,9 +73,9 @@ describe.skipIf(real)("real browser and ffmpeg", () => {
     const r = await renderPage(opts(), deps({ onProgress: (p) => seen.push(p) }));
     expect(r.frames).toBe(5);
     expect(r.out).toBe(join(dir, "sub folder", "out.mp4"));
-    const p = spawnSync(ffprobe, ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,nb_read_frames,color_space", "-of", "json", r.out], { encoding: "utf8" });
+    const p = spawnSync(ffprobe, ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,nb_read_frames,color_space,color_primaries,color_transfer", "-of", "json", r.out], { encoding: "utf8" });
     const s = JSON.parse(p.stdout).streams[0];
-    expect(s).toMatchObject({ codec_name: "h264", width: 64, height: 36, nb_read_frames: "5", color_space: "bt709" });
+    expect(s).toMatchObject({ codec_name: "h264", width: 64, height: 36, nb_read_frames: "5", color_space: "bt709", color_primaries: "bt709", color_transfer: "bt709" });
     expect(seen.at(-1)).toBe(0.95);
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
     expect(leaked()).toEqual([]);
