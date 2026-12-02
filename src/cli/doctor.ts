@@ -144,15 +144,17 @@ export function toolChecks(infos: ToolInfo[], platform: NodeJS.Platform): Check[
     }
     const install = installFix(platform);
     const fix = `Run rushes setup, or install ffmpeg 5.1 or newer: ${install}`;
+    // A copy on the search path that was passed over leads, with the resolver's reason: it is there, just not good enough.
+    const lead = i.pathProblem ? `The ${i.tool} on the search path ${WHY_PASSED_OVER[i.pathProblem]}. ` : "";
     switch (i.own.state) {
       case "fetching":
-        return { ...base, ok: false, detail: "Rushes is fetching its own copy." };
+        return { ...base, ok: false, detail: `${lead}Rushes is fetching its own copy.` };
       case "failed":
-        return { ...base, ok: false, detail: `Rushes couldn't fetch its own copy: ${(i.own.error ?? "it didn't finish").replace(/\.+$/, "")}.`, fix };
+        return { ...base, ok: false, detail: `${lead}Rushes couldn't fetch its own copy: ${(i.own.error ?? "it didn't finish").replace(/\.+$/, "")}.`, fix };
       case "unsupported":
-        return { ...base, ok: false, detail: `Rushes has no copy of its own for ${platform} ${process.arch}.`, fix: `Install ffmpeg 5.1 or newer: ${install}` };
+        return { ...base, ok: false, detail: `${lead}Rushes has no copy of its own for ${platform} ${process.arch}.`, fix: `Install ffmpeg 5.1 or newer: ${install}` };
       default:
-        return { ...base, ok: false, detail: "Not on the search path, and Rushes hasn't fetched its own copy yet.", fix };
+        return { ...base, ok: false, detail: lead ? `${lead}Rushes hasn't fetched its own copy yet.` : "Not on the search path, and Rushes hasn't fetched its own copy yet.", fix };
     }
   });
 }

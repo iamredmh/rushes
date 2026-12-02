@@ -134,6 +134,23 @@ describe("runDoctor", () => {
     expect((await why(null)).detail).toMatch(/^Rushes' own copy, ffmpeg 6\.1 \(.+\)\.$/);
   });
 
+  it("a copy on the search path passed over with no own copy yet: doctor says why, never 'Not on the search path'", async () => {
+    const home = await tmpHome();
+    const line = async (pathProblem: ToolInfo["pathProblem"], own: ToolInfo["own"], platform: NodeJS.Platform = "linux") =>
+      find(await runDoctor(fakeEnv(home, home, { platform, tools: async () => [tool("ffmpeg", { pathProblem, own }), path("ffprobe", "4.4")] })), "ffmpeg")!;
+    expect(await line("older than 5.1", { state: "missing" })).toMatchObject({
+      ok: false, required: false, detail: "The ffmpeg on the search path is older than 5.1. Rushes hasn't fetched its own copy yet.",
+      fix: "Run rushes setup, or install ffmpeg 5.1 or newer: sudo apt install ffmpeg, or your distribution's package manager",
+    });
+    expect((await line("built without libx264", { state: "failed", error: "GitHub answered 503." })).detail)
+      .toBe("The ffmpeg on the search path was built without libx264. Rushes couldn't fetch its own copy: GitHub answered 503.");
+    expect((await line("didn't run", { state: "fetching" })).detail).toBe("The ffmpeg on the search path didn't run. Rushes is fetching its own copy.");
+    expect((await line("older than 5.1", { state: "unsupported" })).detail).toBe(`The ffmpeg on the search path is older than 5.1. Rushes has no copy of its own for linux ${process.arch}.`);
+    for (const state of ["missing", "failed", "fetching", "unsupported"] as const) {
+      expect((await line("older than 5.1", { state, error: "x" })).detail).not.toContain("Not on the search path");
+    }
+  });
+
   it("a fetch in progress, a failed one and an unsupported computer each read plainly", async () => {
     const home = await tmpHome();
     const line = async (state: ToolInfo["own"]) =>
