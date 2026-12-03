@@ -5,6 +5,7 @@
 import type { Browser } from "playwright-core";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join, posix, win32 } from "node:path";
 import { renameRetry } from "../core/fsRetry.js";
@@ -224,11 +225,18 @@ export function missingLibraries(ldd: string): string[] {
   return [...ldd.matchAll(/^\s*(\S+)\s*=>\s*not found/gm)].map((m) => m[1]!);
 }
 
+const MISSING_LIBS = `This Linux is missing libraries the browser needs. Ask an administrator to run: ${INSTALL_DEPS}`;
+
+/** The libraries `ldd` can't find for `file` (doctor's check); none when ldd can't be run or says nothing missing. */
+export function lddMissing(file: string): Promise<string[]> {
+  return new Promise((resolve) => {
+    execFile("ldd", [file], { timeout: 10_000, windowsHide: true }, (_err, stdout) => resolve(missingLibraries(String(stdout ?? ""))));
+  });
+}
+
 /** What a failed launch says, in plain words. */
 export function launchError(message: string): string {
-  if (/Host system is missing dependencies/i.test(message)) {
-    return `This Linux is missing libraries the browser needs. Ask an administrator to run: ${INSTALL_DEPS}`;
-  }
+  if (/Host system is missing dependencies/i.test(message)) return MISSING_LIBS;
   return message.split(/\r?\n/)[0]!.trim() || "the browser would not start";
 }
 
@@ -240,7 +248,14 @@ type Launch = (opts: { channel?: string; executablePath?: string }) => Promise<B
  * loaded only here, so the desk and the MCP server never pay for it.
  */
 export async function launchBrowser(
-  o: { base?: string; launch?: Launch; installed?: () => Installed | null; platform?: NodeJS.Platform } = {},
+  o: {
+    base?: string;
+    launch?: Launch;
+    installed?: () => Installed | null;
+    platform?: NodeJS.Platform;
+    /** Linux: the libraries Rushes' own shell can't find (lddMissing unless a test gives one). */
+    missingLibs?: (file: string) => Promise<string[]>;
+  } = {},
 ): Promise<Browser> {
   const platform = o.platform ?? process.platform;
   const launch: Launch =
@@ -256,7 +271,14 @@ export async function launchBrowser(
   try {
     const info = await ensureBrowser({ base: o.base, installed: () => null, platform });
     if (!info.path) throw new Error("Rushes has no browser of its own yet");
-    return await launch({ executablePath: info.path });
+    try {
+      return await launch({ executablePath: info.path });
+    } catch (e) {
+      // A Linux without the shell's libraries doesn't always say "missing dependencies" (a slim container says "Target
+      // page, context or browser has been closed"): ask ldd, as doctor does, and say what to run.
+      if (platform === "linux" && (await (o.missingLibs ?? lddMissing)(info.path).catch(() => [])).length) throw new Error(MISSING_LIBS);
+      throw e;
+    }
   } catch (e) {
     throw new Error(launchError(e instanceof Error ? e.message : String(e)));
   }

@@ -45,6 +45,7 @@ async function desk() {
   await writeFile(mp4, "not really a video");
   // A render writes a new file: the command makes `out`, which isn't there before it runs.
   const outFile = join(root, "out.mp4");
+  await writeFile(join(root, "scene.html"), "<!doctype html><title>scene</title>"); // the page the page-mode tests name
   const base = ["--film", "Hero", "--label", "title up", "--out", outFile];
   return { root, s, io, out, err, get, mp4, outFile, base };
 }
@@ -549,6 +550,31 @@ describe("rushes render: page mode", () => {
     expect(rendered).toBe(false);
     expect(await readFile(d.mp4, "utf8")).toBe("not really a video");
     expect((await d.get("/api/renders")).renders).toEqual([]);
+  });
+
+  it("a --page file that isn't there is refused before preparing, naming the path it looked for", async () => {
+    const d = await desk();
+    const log: string[] = [];
+    let rendered = false;
+    const code = await runRender(["--film", "Hero", "--label", "x", "--page", "film.html", "--duration", "2"], d.io, fakes(d, log, async () => {
+      rendered = true;
+      throw new Error("never");
+    }));
+    expect(code).toBe(2);
+    expect(d.err).toEqual([`film.html isn't there (looked for ${join(d.root, "film.html")})`]);
+    expect(log).toEqual([]);
+    expect(rendered).toBe(false);
+    expect((await d.get("/api/renders")).renders).toEqual([]);
+  });
+
+  it("a --page URL is never looked for on disk", async () => {
+    const d = await desk();
+    const code = await runRender(["--film", "Hero", "--label", "x", "--page", "http://127.0.0.1:1/film.html", "--duration", "2"], d.io, fakes(d, [], async (o) => {
+      expect(o.page).toBe("http://127.0.0.1:1/film.html");
+      throw new Error("The page is not served");
+    }));
+    expect(code).toBe(1);
+    expect(d.err).toContain("The page is not served");
   });
 
   it("a failed prepare prints its message, exits 1 and starts no record", async () => {

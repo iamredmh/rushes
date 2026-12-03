@@ -135,6 +135,41 @@ describe("launchBrowser", () => {
   });
 });
 
+describe("launchBrowser on Linux without the browser's libraries", () => {
+  const PLAIN = "This Linux is missing libraries the browser needs. Ask an administrator to run: sudo npx playwright-core@1.63.0 install-deps chromium-headless-shell";
+  const ready = async () => {
+    await layout(browsersDir(base));
+    await writeFile(join(browsersDir(base), ".rushes-ready"), `playwright-core@${PLAYWRIGHT_VERSION}\n`);
+  };
+  // What a slim container's Playwright says: not "Host system is missing dependencies".
+  const launch = async () => { throw new Error("browserType.launch: Target page, context or browser has been closed\nBrowser logs: …"); };
+
+  it("Rushes' own shell that won't launch, with libraries missing: the plain words, within a render error's 200", async () => {
+    await ready();
+    const asked: string[] = [];
+    const missingLibs = async (path: string) => { asked.push(path); return ["libnss3.so", "libatk-1.0.so.0"]; };
+    const err = await launchBrowser({ base, launch, installed: () => null, platform: "linux", missingLibs }).catch((e: Error) => e);
+    expect((err as Error).message).toBe(PLAIN);
+    expect((err as Error).message.length).toBeLessThanOrEqual(200);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/chrome-headless-shell$/);
+  });
+
+  it("with no library missing, the launch's own first line", async () => {
+    await ready();
+    await expect(launchBrowser({ base, launch, installed: () => null, platform: "linux", missingLibs: async () => [] }))
+      .rejects.toThrow(/^browserType\.launch: Target page, context or browser has been closed$/);
+  });
+
+  it("only Linux is checked", async () => {
+    await ready();
+    let asked = 0;
+    await expect(launchBrowser({ base, launch, installed: () => null, platform: "darwin", missingLibs: async () => { asked++; return ["x"]; } }))
+      .rejects.toThrow(/^browserType\.launch: Target page/);
+    expect(asked).toBe(0);
+  });
+});
+
 describe("launchError", () => {
   it("a Linux without the browser's libraries says what to run", () => {
     expect(launchError("browserType.launch: Host system is missing dependencies to run browsers.\n…")).toBe(

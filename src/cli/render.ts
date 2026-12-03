@@ -13,7 +13,7 @@ import { ensureServer } from "../mcp/ensure.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import { slugify } from "../core/slug.js";
 import { progressReader } from "../core/renderProgress.js";
-import { outTaken, renderPage } from "../render/page.js";
+import { isUrl, outTaken, renderPage } from "../render/page.js";
 import { BROWSER_MB, browserInfo, ensureBrowser, launchBrowser } from "../tools/browser.js";
 import { ensureFfmpeg, needsFfmpegFetch, toolPath } from "../tools/ffmpeg.js";
 import { findOnPath, killTree, spawnProgram } from "../server/agent/spawn.js";
@@ -190,6 +190,12 @@ export async function runRender(argv: string[], io: Io, deps: Partial<RenderDeps
   // Cuts are added where they are: writing over a file that's there could change an earlier cut. Before any work.
   if (a.out !== undefined && existsSync(a.out)) {
     io.err(outTaken(a.out));
+    return 2;
+  }
+  // A page path is taken from the shell's folder, as a command's arguments are; one that isn't there is said now, not
+  // after the record has started.
+  if (a.page !== undefined && !isUrl(a.page) && !existsSync(resolve(io.cwd, a.page))) {
+    io.err(`${a.page} isn't there (looked for ${resolve(io.cwd, a.page)})`);
     return 2;
   }
   const d: RenderDeps = {

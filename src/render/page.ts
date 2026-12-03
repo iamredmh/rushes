@@ -31,9 +31,14 @@ export interface PageRenderDeps {
   rename?(from: string, to: string): Promise<void>;
 }
 
+/** Whether `--page` is a URL (`http://…`, `file://…`) rather than a path. */
+export function isUrl(page: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(page);
+}
+
 /** A URL as given; a path is taken from `cwd` and becomes a file URL (spaces and all). */
 export function pageUrl(page: string, cwd: string): string {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(page) ? page : pathToFileURL(resolve(cwd, page)).href;
+  return isUrl(page) ? page : pathToFileURL(resolve(cwd, page)).href;
 }
 
 /** Browsers at once: "auto" is 4, at most a third of the cores, never more than the frames, never fewer than one. */
