@@ -1,2 +1,2 @@
 /** The Rushes version. A leaf module so any server file can import it without a cycle. */
-export const VERSION = "0.24.3";
+export const VERSION = "0.24.4";
