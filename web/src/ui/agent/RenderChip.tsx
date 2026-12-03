@@ -4,7 +4,7 @@
 // It opens a list of the renders with a bar for each running one. It shows while anything renders and for ten minutes
 // after the newest ends; a minute's tick lets it go on its own. Proxy jobs never come through here: the list is the
 // agent's own reports.
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { matchesFilm, type RenderRecord } from "../../../../src/core/renders.js";
 import { projectId } from "../../api.js";
 import { chipLook, rowText } from "../../renders.js";
@@ -19,6 +19,21 @@ export interface RenderChipProps {
 }
 
 const EDGE = 16;
+/** The list's width, as .rchipmenu sets it: min(380px, 100vw - 32px). */
+const listWidth = () => Math.min(380, window.innerWidth - 2 * EDGE);
+
+/**
+ * How far left the list moves to stay inside the window's right edge (and never past its left one). Worked out from the
+ * chip before the list opens, not measured from the open list: laid out past the edge and pulled back after every
+ * render, it left about one reload in seven unable to finish in Chromium under load. It moves by `left`, not a
+ * transform: the opening animation (vmenu-in) animates transform, so a transform shift made the list slide in sideways
+ * from past the edge.
+ */
+function placeFor(chip: HTMLElement | null): number {
+  if (!chip) return 0;
+  const left = chip.getBoundingClientRect().left;
+  return Math.max(0, Math.min(left + listWidth() - (document.documentElement.clientWidth - EDGE), left - EDGE));
+}
 const seenKey = () => `rushes-renders-seen-${projectId() ?? ""}`;
 
 /** When the drop-down was last opened, from storage; null = never (or no storage). */
@@ -45,7 +60,6 @@ export function RenderChip({ renders, films, onOpen }: RenderChipProps) {
   const [shift, setShift] = useState(0);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(t);
@@ -54,14 +68,13 @@ export function RenderChip({ renders, films, onOpen }: RenderChipProps) {
     setOpen(false);
     if (focusButton) button.current?.focus();
   });
-  // Keep the list inside the window's right edge.
-  useLayoutEffect(() => {
+  // Keep the list inside the window's right edge, again if the window is resized while it's open.
+  useEffect(() => {
     if (!open) return;
-    const w = wrap.current?.getBoundingClientRect();
-    const m = menu.current?.getBoundingClientRect();
-    if (!w || !m) return;
-    setShift(Math.max(0, Math.min(w.left + m.width - (document.documentElement.clientWidth - EDGE), w.left - EDGE)));
-  });
+    const onResize = () => setShift(placeFor(wrap.current));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [open]);
 
   const now = Date.now();
   const look = chipLook(renders, now, seen);
@@ -72,6 +85,7 @@ export function RenderChip({ renders, films, onOpen }: RenderChipProps) {
       const at = Date.now();
       writeSeen(at);
       setSeen(at);
+      setShift(placeFor(wrap.current)); // placed before it opens, so it is laid out inside the window the first time
     }
     setOpen(!open);
   };
@@ -90,7 +104,7 @@ export function RenderChip({ renders, films, onOpen }: RenderChipProps) {
         )}
       </button>
       {open && (
-        <div class="rchipmenu" ref={menu} style={shift ? { transform: `translateX(-${shift}px)` } : undefined}>
+        <div class="rchipmenu" style={shift ? { left: `-${shift}px` } : undefined}>
           {rows.map((r) => {
             const film = filmOf(r);
             const t = rowText(r, now);

@@ -70,8 +70,8 @@ test("a failed render turns the chip red, and the drop-down shows its error", as
   await expect(page.locator(".rchipmenu")).toContainText("ffmpeg exited 1");
   const key = `rushes-renders-seen-${projectOf(rushes)}`;
   expect(await page.evaluate((k) => localStorage.getItem(k), key)).not.toBeNull();
-  // Reload only once the cut's video has loaded: a second goto while it was still loading was aborted (ERR_ABORTED)
-  // twice on CI's Chromium. reload(), like the other reload tests, and waiting for the video first, settle the page.
+  // Reloaded with the drop-down still open: when the list was pulled inside the window after every render, about one
+  // reload in seven never finished in Chromium under load (ERR_ABORTED). It is placed before it opens now.
   await videoReady(page);
   await page.reload();
   await expect(page.locator(".renderchip")).toContainText("Render failed"); // ended under 10 min ago
@@ -87,6 +87,25 @@ test("two renders show Rendering 2", async ({ page, rushes }) => {
   await expect(page.locator(".rchipmenu .rrow")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await expect(page.locator(".rchipmenu")).toHaveCount(0);
+});
+
+test("the drop-down opens inside the window's edges, and stays inside when the window narrows", async ({ page, rushes }) => {
+  await page.goto(rushes.url);
+  await rushes.api("POST", "/api/renders", { film: "Hero", label: "a long label that runs on and on past the edge" });
+  const inside = async () => {
+    const r = await page.locator(".rchipmenu").evaluate((m) => {
+      const b = m.getBoundingClientRect();
+      return { left: b.left, right: b.right, edge: document.documentElement.clientWidth };
+    });
+    expect(r.left).toBeGreaterThanOrEqual(16 - 0.5);
+    expect(r.right).toBeLessThanOrEqual(r.edge - 16 + 0.5);
+  };
+  await page.locator(".renderchip button").first().click();
+  await expect(page.locator(".rchipmenu")).toBeVisible();
+  await inside();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect.poll(async () => (await page.locator(".rchipmenu").boundingBox())!.x + (await page.locator(".rchipmenu").boundingBox())!.width).toBeLessThanOrEqual(900 - 16 + 0.5);
+  await inside();
 });
 
 test("a render that stops reporting turns the chip into an amber alert icon, its words on hover", async ({ page, rushes }) => {
