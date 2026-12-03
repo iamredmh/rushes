@@ -70,7 +70,10 @@ test("a failed render turns the chip red, and the drop-down shows its error", as
   await expect(page.locator(".rchipmenu")).toContainText("ffmpeg exited 1");
   const key = `rushes-renders-seen-${projectOf(rushes)}`;
   expect(await page.evaluate((k) => localStorage.getItem(k), key)).not.toBeNull();
-  await page.goto(rushes.url);
+  // Reload only once the cut's video has loaded: a second goto while it was still loading was aborted (ERR_ABORTED)
+  // twice on CI's Chromium. reload(), like the other reload tests, and waiting for the video first, settle the page.
+  await videoReady(page);
+  await page.reload();
   await expect(page.locator(".renderchip")).toContainText("Render failed"); // ended under 10 min ago
   await page.keyboard.press("Escape");
 });
