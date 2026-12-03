@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { tmpProject } from "../helpers/tmp.js";
 import { main, type Io } from "../../src/cli/main.js";
 import { createServer } from "node:http";
-import { defaultPrepare, defaultOut, lastErrorLine, parseRenderArgs, readyLine, runRender, type RenderDeps } from "../../src/cli/render.js";
+import { defaultPrepare, defaultOut, lastErrorLine, parseRenderArgs, readyLine, runRender, stoppedExit, type RenderDeps } from "../../src/cli/render.js";
 import { ensureServer } from "../../src/mcp/ensure.js";
 import { ApiError, RushesClient } from "../../src/mcp/client.js";
 import { startServer, type Running } from "../../src/server/start.js";
@@ -328,6 +328,19 @@ describe("rushes render: prepare, help, throttle", () => {
   }, 15000);
 });
 
+describe("rushes render: the exit code of a stopped command", () => {
+  it("is the command's own code where it has one, else 128 + the signal", () => {
+    expect(stoppedExit(0, "SIGTERM", "linux")).toBe(0);
+    expect(stoppedExit(null, "SIGTERM", "darwin")).toBe(143);
+    expect(stoppedExit(null, "SIGINT", "linux")).toBe(130);
+  });
+  it("on Windows is always 128 + the signal: taskkill /F leaves every killed command exiting 1", () => {
+    expect(stoppedExit(1, "SIGTERM", "win32")).toBe(143);
+    expect(stoppedExit(1, "SIGINT", "win32")).toBe(130);
+    expect(stoppedExit(1, "SIGHUP", "win32")).toBe(129);
+  });
+});
+
 describe("rushes render: signals", () => {
   it("SIGTERM stops the command (really gone), ends the record as stopped, and exits 143", async () => {
     const d = await desk();
@@ -402,7 +415,8 @@ describe("rushes render: stubborn commands and early signals", () => {
   const stubborn = "console.log(process.pid); process.on('SIGTERM', () => {}); process.on('SIGINT', () => {}); setTimeout(() => {}, 60000)";
   const emitter = () => new EventEmitter() as unknown as Pick<NodeJS.Process, "on" | "off"> & EventEmitter;
 
-  it("one signal to a command that ignores SIGTERM: SIGKILL follows after the grace period", async () => {
+  // Windows has no SIGTERM a program can ignore: a stop there is taskkill /F, which ends the tree at once.
+  it.skipIf(process.platform === "win32")("one signal to a command that ignores SIGTERM: SIGKILL follows after the grace period", async () => {
     const d = await desk();
     const signals = emitter();
     const p = runRender([...d.base, "--", process.execPath, "-e", stubborn], d.io, { signals });

@@ -18,7 +18,8 @@ const real = !chrome || !ffmpeg;
 
 describe("the pure parts", () => {
   it("pageUrl: a path with spaces becomes a file URL; a URL is kept", () => {
-    expect(pageUrl("film.html", "/tmp/My Films")).toBe("file:///tmp/My%20Films/film.html");
+    if (process.platform === "win32") expect(pageUrl("film.html", "C:\\My Films")).toBe("file:///C:/My%20Films/film.html");
+    else expect(pageUrl("film.html", "/tmp/My Films")).toBe("file:///tmp/My%20Films/film.html");
     expect(pageUrl("http://127.0.0.1:5173/film.html", "/x")).toBe("http://127.0.0.1:5173/film.html");
   });
   it("workers: auto is 4, at most a third of the cores, never more than the frames", () => {
@@ -29,13 +30,14 @@ describe("the pure parts", () => {
     expect(planRuns(10, 3)).toEqual([[0, 4], [4, 8], [8, 10]]);
   });
   it("the stitch is render.mjs's: libx264 CRF 16, BT.709, faststart, Lanczos at 2x", () => {
+    const frames = join("/f", "%05d.png"); // \f\%05d.png on Windows, which ffmpeg reads there
     expect(stitchArgs({ fps: 30, frameDir: "/f", scale: 2, width: 1920, height: 1080, out: "/o.mp4" })).toEqual([
-      "-hide_banner", "-v", "error", "-n", "-framerate", "30", "-start_number", "0", "-i", "/f/%05d.png",
+      "-hide_banner", "-v", "error", "-n", "-framerate", "30", "-start_number", "0", "-i", frames,
       "-vf", "scale=1920:1080:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p",
       "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
     ]);
     expect(stitchArgs({ fps: 24, frameDir: "/f", scale: 1, width: 64, height: 36, out: "/o.mp4" })).toEqual([
-      "-hide_banner", "-v", "error", "-n", "-framerate", "24", "-start_number", "0", "-i", "/f/%05d.png",
+      "-hide_banner", "-v", "error", "-n", "-framerate", "24", "-start_number", "0", "-i", frames,
       "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
       "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-x264-params", "colorprim=bt709:transfer=bt709:colormatrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "/o.mp4",
     ]);
@@ -107,7 +109,7 @@ describe.skipIf(real)("real browser and ffmpeg", () => {
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
     expect(leaked()).toEqual([]);
     expect(closed).toBe(1);
-  });
+  }, 60_000); // the file's first render: on a Windows runner the first browser and ffmpeg start took over 15 s
   it("a page with no seek hook is refused in plain words, and no frames are left", async () => {
     await expect(renderPage(opts({ page: "test/fixtures/render/no-seek.html" }), deps())).rejects.toThrow("The page has no window.rushesSeek(t) and no HyperFrames player, so Rushes can't draw it at a given time");
     expect(leaked()).toEqual([]);

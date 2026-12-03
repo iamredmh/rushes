@@ -118,6 +118,15 @@ export function defaultOut(root: string, film: string, expected: string, exists:
 
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 
+/**
+ * What a stopped command-mode render exits with: the command's own code where it has one, else 128 + the signal. On
+ * Windows a stop is taskkill /F, which leaves every command exiting 1, so the signal's code is used there instead.
+ */
+export function stoppedExit(code: number | null, s: NodeJS.Signals, platform: NodeJS.Platform = process.platform): number {
+  const bySignal = 128 + (osConstants.signals[s] ?? 0);
+  return platform === "win32" ? bySignal : (code ?? bySignal);
+}
+
 /** The last non-empty line of the command's output, stderr first, for the record's error. */
 export function lastErrorLine(stderr: string, stdout: string): string | null {
   for (const text of [stderr, stdout]) {
@@ -508,7 +517,7 @@ async function run(a: RenderArgs, io: Io, d: RenderDeps, abort: AbortController,
     if (s) {
       await fail(STOPPED);
       io.err(STOPPED);
-      return code.code ?? signalCode(s);
+      return stoppedExit(code.code, s);
     }
     if (code.error) {
       const why = `Couldn't start ${cmd[0]}: ${code.error.message}`;

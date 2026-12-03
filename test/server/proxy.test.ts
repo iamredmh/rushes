@@ -749,7 +749,7 @@ describe("makeFfmpegRunner: the kill", () => {
       // Rushes' own copy lands: the ready marker is written last, as a real fetch does.
       const dir = ownDir(base);
       await mkdir(dir, { recursive: true });
-      for (const t of ["ffmpeg", "ffprobe"]) await writeFile(ownPath(t as "ffmpeg", base), "x");
+      for (const t of ["ffmpeg", "ffprobe"]) await writeFile(ownPath(t as "ffmpeg", base, "darwin"), "x"); // as the resolver is told, on any runner
       await writeFile(join(dir, READY), "ok\n");
       expect(await jobs.available()).toBe(true);
     } finally {

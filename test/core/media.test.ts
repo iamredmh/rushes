@@ -311,7 +311,7 @@ describe("hasFfprobe follows the resolver (§43.8)", () => {
       resetTools({ base, find: () => null, run, platform: "darwin", arch: "arm64" });
       expect(await hasFfprobe()).toBe(false);
       await mkdir(ownDir(base), { recursive: true });
-      await writeFile(ownPath("ffprobe", base), "x");
+      await writeFile(ownPath("ffprobe", base, "darwin"), "x"); // spelt as the resolver above is told to, on any runner
       await writeFile(join(ownDir(base), READY), "ok\n");
       expect(await hasFfprobe()).toBe(true);
     } finally {
