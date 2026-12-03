@@ -1984,6 +1984,9 @@ test("notes copied while Send to AI was off are offered to the agent once it is 
   // That first note is done (the fake agent's turn doesn't answer it), so nothing else waits for Send again.
   await expect.poll(async () => (await rushes.api("GET", "/api/agent")).status.phase, { timeout: 10_000 }).not.toBe("working");
   for (const n of (await rushes.api("GET", "/api/notes")).notes) await rushes.api("PATCH", `/api/notes/${n.id}`, { status: "done" });
+  // With nothing sent left, the Send again row goes and the switch's row drops into its place (67 px). Clicking before
+  // the desk has drawn that lands where the switch was, and the click is lost (seen on WebKit in CI).
+  await expect(foot(page).locator(".sendagain")).toHaveCount(0);
   // The user switches Send to AI off, writes two notes and sends: the prompt is copied, nothing goes to the agent.
   await toggle(page).click();
   await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
