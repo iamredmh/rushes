@@ -1,0 +1,12 @@
+{
+  "name": "rushes",
+  "version": "0.24.2",
+  "description": "Review desk for AI-made video: pin a note to the exact frame and your agent fixes it.",
+  "mcpServers": {
+    "rushes": {
+      "command": "npx",
+      "args": ["-y", "rushes", "mcp"]
+    }
+  },
+  "contextFileName": "skills/rushes/SKILL.md"
+}

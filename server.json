@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.iamredmh/rushes",
+  "title": "Rushes",
+  "description": "Review desk for AI-made video: pin a note to the exact frame and your agent fixes it.",
+  "websiteUrl": "https://tryrushes.com",
+  "repository": {
+    "url": "https://github.com/iamredmh/rushes",
+    "source": "github",
+    "id": "1402105550"
+  },
+  "version": "0.24.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "rushes",
+      "version": "0.24.2",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 {
   "name": "rushes",
   "description": "A local review desk for video made with AI agents: timecoded notes, script edits and audio picks your agent reads and acts on.",
-  "version": "0.24.1",
+  "version": "0.24.2",
   "author": { "name": "Red Morley Hewitt" },
-  "homepage": "https://github.com/iamredmh/rushes",
+  "homepage": "https://tryrushes.com",
   "repository": "https://github.com/iamredmh/rushes",
   "license": "MIT",
   "keywords": ["video", "review", "voiceover", "music", "mcp"]

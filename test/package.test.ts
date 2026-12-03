@@ -30,8 +30,8 @@ describe("package.json, §19.7", () => {
     expect(PLAYWRIGHT_VERSION).toBe(JSON.parse(readFileSync("node_modules/@playwright/test/package.json", "utf8")).version);
   });
 
-  it("is at 0.24.1", () => {
-    expect(pkg.version).toBe("0.24.1");
+  it("is at 0.24.2", () => {
+    expect(pkg.version).toBe("0.24.2");
   });
 
   it("the runtime VERSION constant (the CLI's --version and help banner) matches package.json, so they can't drift apart", () => {
@@ -41,6 +41,25 @@ describe("package.json, §19.7", () => {
   it("the Claude Code plugin's version matches package.json, so plugin users get the new skill (the plugin cache is keyed on it)", () => {
     const plugin = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")) as { version: string };
     expect(plugin.version).toBe(pkg.version);
+  });
+
+  it("the MCP registry entry (server.json) names this package at this version, so the registry's npm check passes", () => {
+    const server = JSON.parse(readFileSync(new URL("../server.json", import.meta.url), "utf8")) as {
+      name: string; version: string; packages: { registryType: string; identifier: string; version: string }[];
+    };
+    expect((pkg as unknown as { mcpName: string }).mcpName).toBe(server.name);
+    expect(server.version).toBe(pkg.version);
+    expect(server.packages).toEqual([expect.objectContaining({ registryType: "npm", identifier: "rushes", version: pkg.version })]);
+  });
+
+  it("the Gemini CLI extension is at this version (the gallery matches it to the release tag) and launches the MCP server", () => {
+    const ext = JSON.parse(readFileSync(new URL("../gemini-extension.json", import.meta.url), "utf8")) as {
+      name: string; version: string; contextFileName: string; mcpServers: Record<string, { command: string; args: string[] }>;
+    };
+    expect(ext.name).toBe("rushes");
+    expect(ext.version).toBe(pkg.version);
+    expect(ext.mcpServers.rushes).toEqual({ command: "npx", args: ["-y", "rushes", "mcp"] });
+    expect(readFileSync(new URL(`../${ext.contextFileName}`, import.meta.url), "utf8")).toMatch(/^---\nname: rushes/);
   });
 
   it("package-lock.json is at the same version, so the next npm install doesn't rewrite it in an unrelated change", () => {
