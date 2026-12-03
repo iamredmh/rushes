@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { VERSION } from "../src/server/app.js";
 import { SOURCE } from "../src/setup/harnesses.js";
@@ -30,8 +30,8 @@ describe("package.json, §19.7", () => {
     expect(PLAYWRIGHT_VERSION).toBe(JSON.parse(readFileSync("node_modules/@playwright/test/package.json", "utf8")).version);
   });
 
-  it("is at 0.24.2", () => {
-    expect(pkg.version).toBe("0.24.2");
+  it("is at 0.24.3", () => {
+    expect(pkg.version).toBe("0.24.3");
   });
 
   it("the runtime VERSION constant (the CLI's --version and help banner) matches package.json, so they can't drift apart", () => {
@@ -60,6 +60,17 @@ describe("package.json, §19.7", () => {
     expect(ext.version).toBe(pkg.version);
     expect(ext.mcpServers.rushes).toEqual({ command: "npx", args: ["-y", "rushes", "mcp"] });
     expect(readFileSync(new URL(`../${ext.contextFileName}`, import.meta.url), "utf8")).toMatch(/^---\nname: rushes/);
+  });
+
+  it("the Cursor plugin is at this version and points at files that exist (the MCP config, the skills, the logo)", () => {
+    const plugin = JSON.parse(readFileSync(new URL("../.cursor-plugin/plugin.json", import.meta.url), "utf8")) as {
+      name: string; version: string; mcpServers: string; skills: string; logo: string;
+    };
+    expect(plugin.name).toBe("rushes");
+    expect(plugin.version).toBe(pkg.version);
+    for (const path of [plugin.mcpServers, `${plugin.skills}rushes/SKILL.md`, plugin.logo]) {
+      expect(existsSync(new URL(`../${path}`, import.meta.url)), path).toBe(true);
+    }
   });
 
   it("package-lock.json is at the same version, so the next npm install doesn't rewrite it in an unrelated change", () => {

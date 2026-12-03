@@ -1,6 +1,6 @@
 {
   "name": "rushes",
-  "version": "0.24.2",
+  "version": "0.24.3",
   "mcpName": "io.github.iamredmh/rushes",
   "description": "A local review desk for video made with AI agents: timecoded notes, script edits and audio picks your agent can read and act on.",
   "keywords": [
@@ -53,6 +53,7 @@
     "rushes": "tsx src/cli/index.ts",
     "prepare": "npm run build",
     "test:e2e": "npm run build && playwright test",
+    "mcpb": "node scripts/build-mcpb.mjs",
     "prepublishOnly": "npm run build && npm run typecheck && npx vitest run"
   },
   "dependencies": {

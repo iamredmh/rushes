@@ -217,6 +217,7 @@ If you can't run commands, give the user the matching line from **Manual setup**
 |---|---|
 | **Claude Code**: plugin, which includes the skill | `/plugin marketplace add iamredmh/rushes` then `/plugin install rushes@iamredmh` |
 | **Claude Code**: MCP only | `claude mcp add --scope user rushes -- npx -y rushes mcp` |
+| **Claude Desktop**: extension | download `rushes-<version>.mcpb` from the [latest release](https://github.com/iamredmh/rushes/releases/latest) and open it |
 | **Gemini CLI**: extension, which includes the skill | `gemini extensions install https://github.com/iamredmh/rushes` |
 | **Codex** | add to `~/.codex/config.toml`:<br>`[mcp_servers.rushes]`<br>`command = "npx"`<br>`args = ["-y", "rushes", "mcp"]` |
 | **Cursor** (`~/.cursor/mcp.json`), **Claude Desktop** (`claude_desktop_config.json`), **Gemini CLI** (`~/.gemini/settings.json`) | `{ "mcpServers": { "rushes": { "command": "npx", "args": ["-y", "rushes", "mcp"] } } }` |

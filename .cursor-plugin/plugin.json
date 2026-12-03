@@ -1,0 +1,17 @@
+{
+  "name": "rushes",
+  "displayName": "Rushes",
+  "version": "0.24.3",
+  "description": "Review desk for AI-made video: pin a note to the exact frame and your agent fixes it. Runs on your machine.",
+  "author": {
+    "name": "Red Morley Hewitt",
+    "email": "hello@tryrushes.com"
+  },
+  "homepage": "https://tryrushes.com",
+  "repository": "https://github.com/iamredmh/rushes",
+  "license": "MIT",
+  "keywords": ["video", "video-review", "review", "voiceover", "music", "sound-effects", "mcp", "remotion", "hyperframes"],
+  "logo": "docs/brand/app-icon.svg",
+  "mcpServers": ".mcp.json",
+  "skills": "skills/"
+}

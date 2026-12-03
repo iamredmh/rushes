@@ -7,3 +7,4 @@ coverage/
 web-dist/
 test-results/
 playwright-report/
+/dist-mcpb/
