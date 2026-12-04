@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampView, followView, fullView, isFull, panView, viewPct, viewTime, zoomView } from "../../web/src/desk.js";
-import { addStroke, DRAWING_MAX_STROKES, isPenColor, penColorsUsed } from "../../web/src/desk.js";
+import { addStroke, DRAWING_MAX_STROKES, dropStroke, isPenColor, penColorsUsed, WAITING_UNDO } from "../../web/src/desk.js";
 import { defaultTake, deskPlace, markHint, markNumbers, simplifyStroke, strokePath, STROKE_MAX_POINTS, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
 import type { Batch, Lane, Note, Variant } from "../../web/src/types.js";
 
@@ -465,8 +465,8 @@ describe("the timeline's zoom (Red, 16 Nov)", () => {
   });
 });
 
-// Red, 4 Dec 2026: pen colours.
-describe("a waiting drawing's strokes and their colours", () => {
+// Red, 4 Dec 2026: pen colours, and Undo taking back the last stroke of a waiting drawing.
+describe("a waiting drawing's strokes, their colours and undo", () => {
   const a: [number, number][] = [[0.1, 0.1], [0.2, 0.2]];
   const b: [number, number][] = [[0.5, 0.5], [0.6, 0.6]];
   it("adds strokes with the colour each was drawn in, and keeps no more than the schema allows", () => {
@@ -477,10 +477,18 @@ describe("a waiting drawing's strokes and their colours", () => {
     expect(many!.strokes).toHaveLength(DRAWING_MAX_STROKES);
     expect(many!.colors).toHaveLength(DRAWING_MAX_STROKES);
   });
+  it("drops the last stroke and its colour, then the drawing itself", () => {
+    const d = addStroke(addStroke(null, a, "green"), b, "blue");
+    const one = dropStroke(d);
+    expect(one).toEqual({ strokes: [a], colors: ["green"] });
+    expect(dropStroke(one)).toBeNull();
+    expect(dropStroke(null)).toBeNull();
+  });
   it("names the colours used once each, in the pen's order, and knows a pen colour", () => {
     expect(penColorsUsed(["blue", "green", "blue"])).toEqual(["green", "blue"]);
     expect(penColorsUsed(undefined)).toEqual([]);
     expect(isPenColor("red")).toBe(true);
     expect(isPenColor("purple")).toBe(false);
+    expect(WAITING_UNDO.stroke).toBe("Undo stroke");
   });
 });

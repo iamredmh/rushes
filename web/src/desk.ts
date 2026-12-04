@@ -520,6 +520,18 @@ export function addStroke(d: PenDrawing | null, stroke: StrokePoint[], color: Pe
   return { strokes: [...(d?.strokes ?? []).slice(-keep), stroke], colors: [...(d?.colors ?? []).slice(-keep), color] };
 }
 
+/**
+ * Red, 4 Dec 2026 ("there should be a way to undo if I've just drawn on screen with the pen tool"): the drawing without its
+ * last stroke; null once the last one is gone, so the waiting drawing goes too.
+ */
+export function dropStroke(d: PenDrawing | null): PenDrawing | null {
+  if (!d || d.strokes.length <= 1) return null;
+  return { strokes: d.strokes.slice(0, -1), colors: d.colors.slice(0, -1) };
+}
+
 /** The colours a drawing uses, each once, in the pen's order (the Drawing chip's dots). Older drawings have none. */
 export const penColorsUsed = (colors: readonly PenColor[] | undefined): PenColor[] => PEN_COLORS.filter((c) => colors?.includes(c));
 
+/** A mark waiting on the note being written, which Undo takes back before any change to notes (Red, 4 Dec 2026). */
+export type WaitingMark = "stroke" | "box" | "pin";
+export const WAITING_UNDO: Record<WaitingMark, string> = { stroke: "Undo stroke", box: "Undo box", pin: "Undo point" };

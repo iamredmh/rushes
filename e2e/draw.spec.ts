@@ -152,9 +152,10 @@ test("in Theatre, Draw and Point see through a panel to the picture", async ({ p
   }
 });
 
-// Round 3 fixes (Red, 4 Dec 2026): the pen's three colours, picked from a flyout on Draw.
+// Round 3 fixes (Red, 4 Dec 2026): the pen's three colours, picked from a flyout on Draw, and Undo for a waiting stroke.
 const swatch = (page: Page, name: "Green" | "Red" | "Blue") => toolStrip(page).getByRole("group", { name: "Pen colour" }).getByRole("button", { name, exact: true });
 const waitingPaths = (page: Page) => page.locator(".pic .mkdraw:not(.saved) path");
+const undo = (page: Page) => toolStrip(page).locator(".undotool");
 /** Picks a colour from Draw's flyout, which opens on hover. */
 async function pickPen(page: Page, name: "Green" | "Red" | "Blue") {
   await toolButton(page, "Draw").hover();
@@ -218,4 +219,47 @@ test("two strokes in two colours save with the note, and the selected note draws
   await expect(saved.nth(0)).toHaveClass(/pen-green/);
   await expect(saved.nth(1)).toHaveClass(/pen-blue/);
   expect(await saved.nth(0).evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(34, 224, 107)");
+});
+
+test("Cmd/Ctrl+Z and Undo take back the last waiting stroke, then the drawing; in the note field Cmd+Z stays the field's", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await expect(undo(page)).toHaveAttribute("data-tip", /^Nothing to undo · (⌘|Ctrl\+)Z$/);
+  await pickPen(page, "Green");
+  await stroke(page, 0.1, 0.2, 0.4, 0.4);
+  await pickPen(page, "Blue");
+  await stroke(page, 0.5, 0.5, 0.9, 0.7);
+  await expect(waitingPaths(page)).toHaveCount(2);
+  await expect(undo(page)).toHaveAttribute("data-tip", /^Undo stroke · (⌘|Ctrl\+)Z$/);
+
+  // In the note field, Cmd/Ctrl+Z is the field's own undo: the strokes stay.
+  await newNote(page).click();
+  await page.keyboard.type("x");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(waitingPaths(page)).toHaveCount(2);
+  await newNote(page).fill("");
+  await newNote(page).blur();
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(waitingPaths(page)).toHaveCount(1);
+  await expect(waitingPaths(page)).toHaveClass(/pen-green/);
+  await expect(page.locator(".chipx .pendot")).toHaveCount(1);
+  await undo(page).click();
+  await expect(page.locator(".pic .mkdraw")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove drawing" })).toHaveCount(0);
+  await expect(undo(page)).toHaveAttribute("data-tip", /^Nothing to undo · (⌘|Ctrl\+)Z$/);
+
+  // A waiting box goes the same way.
+  await toolButton(page, "Box").click();
+  const p = await pic(page);
+  await page.mouse.move(p.x + p.width * 0.2, p.y + p.height * 0.2);
+  await page.mouse.down();
+  await page.mouse.move(p.x + p.width * 0.5, p.y + p.height * 0.5, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: "Remove box" })).toBeVisible();
+  await expect(undo(page)).toHaveAttribute("data-tip", /^Undo box · /);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.getByRole("button", { name: "Remove box" })).toHaveCount(0);
 });

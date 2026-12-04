@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupNotes, markKind, markLabels, NOTE_GROUP_LABEL, noteAuthor, noteGroup } from "../../web/src/noteCards.js";
-import { clearUndo, nextUndo, recordUndo, shortText, statusUndo, undoLast, writesNotes } from "../../web/src/undo.js";
+import { clearUndo, nextUndo, recordUndo, setWaitingUndo, shortText, statusUndo, undoLast, writesNotes } from "../../web/src/undo.js";
 import { api } from "../../web/src/api.js";
 import type { Note } from "../../web/src/types.js";
 
@@ -97,6 +97,38 @@ describe("undo", () => {
     await api.put("/api/picks", {});
     expect(nextUndo()).not.toBeNull();
     await api.post("/api/notes/n_4/keep", {});
+    expect(nextUndo()).toBeNull();
+  });
+
+  // Red, 4 Dec 2026: "there should be a way to undo if I've just drawn on screen with the pen tool".
+  it("takes back a waiting mark first, before any change to notes, and leaves the notes' list as it was", async () => {
+    const noted = statusUndo(note("n_5"), () => undefined, () => undefined)!;
+    recordUndo(noted);
+    let strokes = 2;
+    const clear: (() => void)[] = [];
+    const wait = () => {
+      if (strokes === 0) return;
+      clear.push(setWaitingUndo({ project: "abcdefgh", label: "Undo stroke", run: async () => { strokes--; clear.pop()!(); wait(); } }));
+    };
+    wait();
+    expect(nextUndo()?.label).toBe("Undo stroke");
+    expect(nextUndo("zzzzzzzz")).toBeNull();
+    await undoLast();
+    expect(strokes).toBe(1);
+    expect(nextUndo()?.label).toBe("Undo stroke");
+    await undoLast();
+    expect(strokes).toBe(0);
+    expect(calls).toEqual([]);
+    // The drawing gone, Undo is back to the notes.
+    expect(nextUndo()).toBe(noted);
+  });
+
+  it("clears a waiting mark only while it is still the one waiting", () => {
+    const first = setWaitingUndo({ project: "abcdefgh", label: "Undo box", run: async () => undefined });
+    const second = setWaitingUndo({ project: "abcdefgh", label: "Undo point", run: async () => undefined });
+    first();
+    expect(nextUndo()?.label).toBe("Undo point");
+    second();
     expect(nextUndo()).toBeNull();
   });
 

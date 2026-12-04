@@ -16,6 +16,10 @@ export interface UndoStep {
 }
 
 const steps: UndoStep[] = [];
+// Red, 4 Dec 2026 ("there should be a way to undo if I've just drawn on screen with the pen tool"): a mark waiting on the
+// note being written (a drawing's last stroke, a box, a pin) comes off first, before any change to notes. Set by the
+// picture while one waits; it is not a change to notes, so it never ends the list.
+let waiting: UndoStep | null = null;
 const listeners = new Set<() => void>();
 // Undo's own request is in flight: the write it makes is not a new change.
 let undoing = false;
@@ -34,6 +38,17 @@ export function recordUndo(step: UndoStep): void {
   changed();
 }
 
+/** The mark waiting on the note being written, which Undo takes back first; returns what clears it (only if it is still this one). */
+export function setWaitingUndo(step: UndoStep): () => void {
+  waiting = step;
+  changed();
+  return () => {
+    if (waiting !== step) return;
+    waiting = null;
+    changed();
+  };
+}
+
 /** Every change to notes through the API lands here first (api.ts): a change nothing records ends what can be undone. */
 export function noteWritten(): void {
   if (undoing || steps.length === 0) return;
@@ -50,6 +65,7 @@ watchWrites((method, path) => {
 
 /** The step Undo would take back now in this project, or null. */
 export function nextUndo(project: string | null = projectId()): UndoStep | null {
+  if (waiting && waiting.project === project) return waiting;
   const top = steps.at(-1);
   return top && top.project === project ? top : null;
 }
@@ -58,6 +74,11 @@ export function nextUndo(project: string | null = projectId()): UndoStep | null 
 export async function undoLast(project: string | null = projectId()): Promise<boolean> {
   const step = nextUndo(project);
   if (!step) return false;
+  if (step === waiting) {
+    // The picture puts the next waiting step (the stroke before) once this one has run.
+    await step.run();
+    return true;
+  }
   steps.pop();
   changed();
   undoing = true;
@@ -72,6 +93,7 @@ export async function undoLast(project: string | null = projectId()): Promise<bo
 /** Empties the list (tests). */
 export function clearUndo(): void {
   steps.length = 0;
+  waiting = null;
   changed();
 }
 

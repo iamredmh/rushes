@@ -3,13 +3,14 @@ import { typing } from "../lib.js";
 import { grabRefusal, liveFallbackText, type LiveFallback } from "../agent.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame, projectId } from "../api.js";
-import { addStroke, markHint, markNumbers, noteTarget, type PenDrawing, penColorsUsed, PEN_NAME, rulerMarks, type Selection, simplifyStroke, strokePath, type StrokePoint, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
+import { addStroke, dropStroke, markHint, markNumbers, noteTarget, type PenDrawing, penColorsUsed, PEN_NAME, rulerMarks, type Selection, simplifyStroke, strokePath, type StrokePoint, toCheck, type Tool, viewPct, viewTime, WAITING_UNDO, type WaitingMark, zoomView } from "../desk.js";
 import {
   BOX_REASON, boxFrom, boxShowsOn, contentRect, fixPair, fixSideLabel, type FixSide, fmt, frameAt, noteFormatTag, noteTime, otherFormatNotes, placeNote, RESHAPE_MS, reshapeKeyframes, scopeHint, shotAt,
   shotLabel, shotSeek, snap, spacePressesButton, stepFrame, testFlags, versionFormats, visibleNotes, proxiesTip, stallsSayHint, STALL_MIN_MS, choosePlaying, stepDown, playingLabel, LADDER_TOP, type LadderState,
   type FormatView, type ProxyProgress,
 } from "../lib.js";
 import type { Asset, Note, PenColor, ProxyJob, State, Video, Version } from "../types.js";
+import { setWaitingUndo } from "../undo.js";
 import { FormatScope } from "./FormatScope.js";
 import { Icon } from "./Icon.js";
 import { inFilter, keepFix } from "./Notes.js";
@@ -249,6 +250,22 @@ export function Picture({
     setPin(null);
     setDrawing(null);
   };
+  // Red, 4 Dec 2026 ("there should be a way to undo if I've just drawn on screen with the pen tool"): while a mark waits on
+  // the note being written, Undo (the strip's button, or Cmd/Ctrl+Z outside a field) takes it back before any change to
+  // notes: a drawing's last stroke, then the drawing; a box or a pin.
+  useEffect(() => {
+    const kind: WaitingMark | null = readOnly ? null : drawing ? "stroke" : box ? "box" : pin ? "pin" : null;
+    if (!kind) return;
+    return setWaitingUndo({
+      project: projectId(),
+      label: WAITING_UNDO[kind],
+      run: async () => {
+        if (kind === "stroke") setDrawing((d) => dropStroke(d));
+        else if (kind === "box") setBox(null);
+        else setPin(null);
+      },
+    });
+  }, [drawing, box, pin, readOnly]);
   // R6: the note last clicked in the list. Its box shows on the frame, and it stays selected
   // across a format switch (the frame shows its box only on the cut it was drawn on).
   const [selectedId, setSelectedId] = useState<string | null>(null);

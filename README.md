@@ -319,7 +319,7 @@ Anywhere:
 - **[ / ]** previous/next film in play
 - **Shift+S** shelve the current film, or restore it if it is shelved
 - **Alt+←/→** previous/next format (Timeline)
-- **Cmd+Z** (Ctrl+Z on Windows and Linux) undo your last change to notes
+- **Cmd+Z** (Ctrl+Z on Windows and Linux) undo the last stroke, box or point waiting on your note, else your last change to notes
 - **?** shortcuts
 - **Esc** close
 

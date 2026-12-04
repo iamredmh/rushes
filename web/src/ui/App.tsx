@@ -1211,7 +1211,7 @@ export function App() {
           <div class="keys">
             <span><kbd>A</kbd></span><span>Before or after, on a fixed note</span>
             <span><kbd>K</kbd> <kbd>X</kbd></span><span>Keep or send back a fix</span>
-            <span><kbd>{undoKeys(navigator.platform)}</kbd></span><span>Undo your last change to notes</span>
+            <span><kbd>{undoKeys(navigator.platform)}</kbd></span><span>Undo the last stroke or mark, or your last change to notes</span>
             <span><kbd>Shift</kbd> <kbd>P</kbd></span><span>Proxies on or off</span>
             <span><kbd>Shift</kbd> <kbd>1</kbd></span><span>Plan</span>
             <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>5</kbd></span><span>Review: Timeline, Voice, Music, Effects</span>
