@@ -130,6 +130,41 @@ export function applyUserEdit(file: NotesFile, e: UserEdit, check?: (next: Note,
   return n;
 }
 
+/**
+ * Red, 4 Dec 2026 ("Add a little cross that removes it"): how many removed notes the file keeps, newest last, for Undo.
+ * An older one is gone for good once more than this many are removed after it.
+ */
+export const REMOVED_KEEP = 50;
+
+/**
+ * Takes a note out of the list, whatever its state (a note the agent has in an open batch too: the batch's own list of
+ * ids keeps it, and every reader of a batch skips a note that isn't there). Kept whole in `removed`, with its place in the
+ * list, so restoreNote can put it back exactly. Its thread goes with it (the replies are part of the note).
+ */
+export function removeNote(file: NotesFile, id: string, now = new Date()): Note {
+  const i = file.notes.findIndex((x) => x.id === id);
+  if (i === -1) throw new NotFoundError("note", id);
+  const [n] = file.notes.splice(i, 1);
+  file.removed = [...(file.removed ?? []).filter((r) => r.note.id !== id), { note: n, at: now.toISOString(), index: i }].slice(-REMOVED_KEEP);
+  return n;
+}
+
+/** Undo of removeNote: the note as it was removed, same id and fields, back at its place in the list (or the end). */
+export function restoreNote(file: NotesFile, id: string): Note {
+  if (file.notes.some((x) => x.id === id)) throw new RushesError("That note is already there.", 409, "note_exists");
+  const removed = file.removed ?? [];
+  const k = removed.findIndex((r) => r.note.id === id);
+  if (k === -1) throw new NotFoundError("removed note", id);
+  const [r] = removed.splice(k, 1);
+  if (removed.length > 0) file.removed = removed;
+  else delete file.removed;
+  file.notes.splice(Math.min(r.index, file.notes.length), 0, r.note);
+  return r.note;
+}
+
+/** Whether `id` is a note the user removed (and could still put back): a reply to it is skipped, not refused. */
+export const wasRemoved = (file: NotesFile, id: string): boolean => !file.notes.some((n) => n.id === id) && (file.removed ?? []).some((r) => r.note.id === id);
+
 /** The fix check's Keep: the user checked the agent's fix and keeps it. A note with nothing to check is refused. */
 export function keepFix(file: NotesFile, id: string): Note {
   const n = find(file, id);

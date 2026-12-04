@@ -491,10 +491,22 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
 export type Note = z.infer<typeof NoteSchema>;
 export type Guest = z.infer<typeof GuestSchema>;
 
+// Red, 4 Dec 2026 ("Add a little cross that removes it"): a note the user removed, kept whole with where it stood in the
+// list, so Undo puts back exactly that note (same id, same fields) at the same place. Only the newest few are kept
+// (REMOVED_KEEP, notes.ts). Never served to the desk or the agent: to them a removed note is simply not there.
+export const RemovedNoteSchema = fileObject({
+  note: NoteSchema,
+  at: z.string(),
+  index: z.number().int().nonnegative(),
+});
+export type RemovedNote = z.infer<typeof RemovedNoteSchema>;
+
 export const NotesFileSchema = fileObject({
   schema: z.literal(1),
   rev: z.number().int().nonnegative(),
   notes: z.array(NoteSchema).default([]),
+  // Absent until the first note is removed, and on every older file.
+  removed: z.array(RemovedNoteSchema).optional(),
 });
 export type NotesFile = z.infer<typeof NotesFileSchema>;
 
