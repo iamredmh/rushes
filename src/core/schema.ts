@@ -324,11 +324,21 @@ export const BoxSchema = fileObject({
   h: z.number().min(0).max(1),
 });
 
-// §25.4: a point on an image, as fractions of it. Only a note on a visual has one.
+// §25.4: a point on an image, as fractions of it. A note on a visual or a storyboard shot has one, and (Red, 4 Dec 2026:
+// Point) a note on a cut, as a box is.
 export const PinSchema = fileObject({
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
 });
+
+/** Red, 4 Dec 2026 (Draw): the most strokes in one drawing, and the most points in one stroke (the desk simplifies them). */
+export const DRAWING_MAX_STROKES = 24;
+export const STROKE_MAX_POINTS = 400;
+// Red, 4 Dec 2026: freehand strokes on a cut's frame, as fractions of the picture: [x, y] points, several strokes one drawing.
+export const DrawingSchema = fileObject({
+  strokes: z.array(z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(1).max(STROKE_MAX_POINTS)).min(1).max(DRAWING_MAX_STROKES),
+});
+export type Drawing = z.infer<typeof DrawingSchema>;
 
 // §14.5/§17.1: a range note on an audio tab can carry up to four quick marks. Louder/quieter
 // need a dB amount (chosen from 1, 2, 3, 6 or 9 in the UI, 3 the default); rise/fall never carry
@@ -392,8 +402,10 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
     text: z.string().trim().min(1).max(4000),
     box: BoxSchema.nullable().default(null),
     pin: PinSchema.nullable().default(null),
+    // Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame. Absent on notes from before, and on every other kind of note.
+    drawing: DrawingSchema.nullable().optional(),
     grab: z.string().nullable().default(null),
-    // §42.2: the frame a Picture note was made on, with its box outlined, saved by Rushes for the agent (never shown on
+    // §42.2: the frame a Picture note was made on, with its box (pin or drawing) marked, saved by Rushes for the agent (never shown on
     // the card or in Assets): ".rushes/frames/<note>.png". Absent until it is saved, and on notes from before.
     markedFrame: z.string().nullable().optional(),
     // §42.3: made while the Live preview was on screen, ahead of the note's version (the newest cut then). Moves to the
@@ -430,8 +442,12 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
       ctx.addIssue({ code: "custom", path: ["scope"], message: "a whole-track note has no t or tOut" });
 
     // §25.4: an image has no time, and a note on one is a region, a point or the whole image.
-    if (n.pin !== null && n.stage !== "visuals" && n.stage !== "storyboard") ctx.addIssue({ code: "custom", path: ["pin"], message: "a point on an image belongs to a note on a visual or a storyboard shot" });
+    // Red, 4 Dec 2026 (Point): a pin goes on a cut's frame too.
+    if (n.pin !== null && n.stage !== "visuals" && n.stage !== "storyboard" && n.stage !== "picture") ctx.addIssue({ code: "custom", path: ["pin"], message: "a point belongs to a note on a cut, a visual or a storyboard shot" });
     if (n.pin !== null && n.box !== null) ctx.addIssue({ code: "custom", path: ["pin"], message: "a note is a region or a point, not both" });
+    // Red, 4 Dec 2026 (Draw): a drawing is on a cut's frame, and a note has one mark at most: a box, a pin or a drawing.
+    if (n.drawing != null && n.stage !== "picture") ctx.addIssue({ code: "custom", path: ["drawing"], message: "a drawing belongs to a note on a cut" });
+    if (n.drawing != null && (n.box !== null || n.pin !== null)) ctx.addIssue({ code: "custom", path: ["drawing"], message: "a note has one mark: a box, a pin or a drawing" });
     if (n.stage === "visuals" && n.scope !== "whole") ctx.addIssue({ code: "custom", path: ["scope"], message: "a note on a visual has no time" });
     if (n.stage === "storyboard" && n.scope !== "whole") ctx.addIssue({ code: "custom", path: ["scope"], message: "a note on a storyboard shot has no time" });
     if (n.marks.length > 0 && !MARK_STAGES.includes(n.stage)) {

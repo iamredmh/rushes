@@ -358,14 +358,15 @@ test("first run: when the clipboard refuses the agent's prompt, the prompt shows
 
 // ---- §27, 5.4 to 5.6: the Timeline tab. The monitor with its tool strip, the transport, the ruler and the Picture track ----
 
-test("the tool strip has five tools, Select first and active, and B makes Box the active one", async ({ page, rushes }) => {
+test("the tool strip has seven tools, Select first and active, and B makes Box the active one", async ({ page, rushes }) => {
   await rushes.addCut();
   await page.goto(rushes.url);
   await videoReady(page);
   const tools = toolStrip(page).getByRole("button");
-  // The five tools, then (§36.7) the Proxies on/off after a gap, where there's ffmpeg to make proxies.
-  await expect(tools).toHaveCount(hasFfmpeg ? 6 : 5);
-  if (hasFfmpeg) await expect(tools.nth(5)).toHaveAccessibleName("Proxies");
+  // The seven tools (Red, 4 Dec 2026: Point and Draw after Box), then (§36.7) the Proxies on/off after a gap, where
+  // there's ffmpeg to make proxies.
+  await expect(tools).toHaveCount(hasFfmpeg ? 8 : 7);
+  if (hasFfmpeg) await expect(tools.nth(7)).toHaveAccessibleName("Proxies");
   for (const [i, tip] of Object.values(TOOL_TIPS).entries()) {
     await expect(tools.nth(i)).toHaveAttribute("data-tip", tip);
     await expect(tools.nth(i)).toHaveAttribute("aria-label", tip);

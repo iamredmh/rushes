@@ -166,16 +166,16 @@ test("the note box: in Theatre's dock; at the foot of the notes in Cutting room 
   await page.keyboard.press("Enter");
   await expect(notesPanel(page).locator(".list > .note .nx")).toHaveText(["Hold the title a beat longer."]);
   await expect(dockBox(page)).toHaveValue("");
-  // What the note is on: The whole mix from the dock's menu, and Draw is the box tool.
+  // What the note is on: The whole mix from the dock's menu, and the pen is Draw (Red, 4 Dec 2026; Box keeps its own tool).
   const aim = dock(page).getByRole("combobox", { name: "Aim the note at" });
   await aim.selectOption({ label: "The whole mix" });
   await expect(aim).toHaveValue("mix");
   await dock(page).getByRole("button", { name: "Clear the selection · Esc" }).click();
   await expect(aim).toHaveValue("frame");
-  const draw = dock(page).getByRole("button", { name: "Draw a box · B" });
+  const draw = dock(page).getByRole("button", { name: "Draw on the picture" });
   await draw.click();
   await expect(draw).toHaveAttribute("aria-pressed", "true");
-  await expect(toolButton(page, "Box")).toHaveAttribute("aria-pressed", "true");
+  await expect(toolButton(page, "Draw")).toHaveAttribute("aria-pressed", "true");
   await draw.click();
   await expect(draw).toHaveAttribute("aria-pressed", "false");
 

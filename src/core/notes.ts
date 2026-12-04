@@ -19,8 +19,10 @@ export interface NewNote {
   frame?: number | null;
   text: string;
   box?: Note["box"];
-  /** §25.4: a point on a visual's image, as fractions of it. */
+  /** §25.4: a point on a visual's image, as fractions of it (and, Red 4 Dec 2026, on a cut's frame). */
   pin?: Note["pin"];
+  /** Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame. */
+  drawing?: Note["drawing"];
   /** §39: who left it on a share link, when a guest did. */
   guest?: Note["guest"];
   grab?: string | null;
@@ -96,8 +98,10 @@ export interface UserEdit {
   id: string;
   text?: string;
   box?: Note["box"];
-  /** §25.4: a point on a visual's image. */
+  /** §25.4: a point on a visual's image (and, Red 4 Dec 2026, on a cut's frame). */
   pin?: Note["pin"];
+  /** Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame. */
+  drawing?: Note["drawing"];
   grab?: string | null;
   scope?: Note["scope"];
   t?: number | null;
@@ -112,7 +116,7 @@ export interface UserEdit {
 export function applyUserEdit(file: NotesFile, e: UserEdit, check?: (next: Note, prev: Note) => void): Note {
   const n = find(file, e.id);
   const next = { ...n };
-  for (const k of ["text", "box", "pin", "grab", "scope", "t", "tOut", "marks", "status", "format"] as const) {
+  for (const k of ["text", "box", "pin", "drawing", "grab", "scope", "t", "tOut", "marks", "status", "format"] as const) {
     if (e[k] !== undefined) (next as Record<string, unknown>)[k] = e[k];
   }
   const parsed = NoteSchema.safeParse(next);
@@ -146,9 +150,9 @@ export function sendBackFix(file: NotesFile, id: string, text: string, now = new
 }
 
 export interface NoteFormatCheck {
-  next: Pick<Note, "stage" | "video" | "version" | "format" | "box">;
+  next: Pick<Note, "stage" | "video" | "version" | "format" | "box"> & Partial<Pick<Note, "pin" | "drawing">>;
   /** The note as it was, for an edit. */
-  prev?: Pick<Note, "format" | "box">;
+  prev?: Pick<Note, "format" | "box"> & Partial<Pick<Note, "pin" | "drawing">>;
   /** The edit draws the box again (so it belongs to the format it's drawn on now). */
   boxRedrawn?: boolean;
 }
@@ -166,9 +170,11 @@ export function checkNoteFormat({ next, prev, boxRedrawn = false }: NoteFormatCh
   if (next.format !== null && !shapes.some((f) => f.id === next.format)) {
     throw new RushesError(`${next.version ?? "That cut"} has no ${labelOfId(next.format)} format.`, 400, "unknown_format", { format: next.format });
   }
-  if (!next.box || !version || version.formats.length === 0) return;
+  // Red, 4 Dec 2026: a pin or a drawing is on one frame as a box is, so the same rules hold for each mark.
+  const marked = (n: NoteFormatCheck["prev"]) => !!n && (!!n.box || !!n.pin || !!n.drawing);
+  if (!marked(next) || !version || version.formats.length === 0) return;
   if (next.format === null) throw new RushesError("A drawn box belongs to one frame, so this note stays on one format.", 400, "box_needs_format");
-  if (prev?.box && !boxRedrawn) {
+  if (prev && marked(prev) && !boxRedrawn) {
     // An older note drew its box on the primary. If the primary's size isn't stored, nobody can say
     // which format that is, so the box isn't judged (and no primary is invented).
     const drawnOn = prev.format ?? shapes.find((f) => f.primary)?.id;

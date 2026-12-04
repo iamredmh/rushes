@@ -279,7 +279,8 @@ const NoteCard = memo(function NoteCard({ n, atT, atTOut, atFrom, label, tag, se
   const c = ctx.current!;
   return (
     // Keyed (review M3): a card that shows on the next format keeps its node, and its focus.
-    <div class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}`} data-note={n.id} aria-current={selected ? "true" : undefined}>
+    // Red, 4 Dec 2026: clicking the card (not one of its controls, nor to select its words) selects it as its time does.
+    <div class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}`} data-note={n.id} aria-current={selected ? "true" : undefined} onClick={(e) => atT !== null && n.stage !== "storyboard" && !(e.target as Element).closest("button, a, input, textarea, select, label, [role=group], [role=menu]") && !window.getSelection()?.toString() && ctx.current!.onSeek?.(atT, n)}>
       <button class="chk" aria-label={dotName(n)} data-tip={dotName(n)} onClick={() => ctx.current!.toggle(n)}>
         <Icon name="check" />
       </button>

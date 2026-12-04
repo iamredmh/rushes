@@ -39,7 +39,8 @@ describe("a note on a visual", () => {
     expect(NoteSchema.safeParse({ ...base, scope: "point", t: 1, format: null }).success).toBe(false);
     expect(NoteSchema.safeParse({ ...base, scope: "range", t: 1, tOut: 2, format: null }).success).toBe(false);
   });
-  it("is the only kind of note that can have a point", () => {
-    expect(NoteSchema.safeParse({ id: "n_3", stage: "picture", scope: "point", t: 1, pin: { x: 0.5, y: 0.5 }, text: "x", createdAt: base.createdAt }).success).toBe(false);
+  it("shares points only with a cut's notes (Red, 4 Dec 2026: Point), never a sound's", () => {
+    expect(NoteSchema.safeParse({ id: "n_3", stage: "picture", scope: "point", t: 1, pin: { x: 0.5, y: 0.5 }, text: "x", createdAt: base.createdAt }).success).toBe(true);
+    expect(NoteSchema.safeParse({ id: "n_4", stage: "voice", scope: "point", t: 1, pin: { x: 0.5, y: 0.5 }, text: "x", createdAt: base.createdAt }).success).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampView, followView, fullView, isFull, panView, viewPct, viewTime, zoomView } from "../../web/src/desk.js";
-import { defaultTake, deskPlace, markNumbers, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
+import { defaultTake, deskPlace, markNumbers, simplifyStroke, strokePath, STROKE_MAX_POINTS, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
 import type { Batch, Lane, Note, Variant } from "../../web/src/types.js";
 
 describe("deskPlace", () => {
@@ -207,6 +207,25 @@ describe("markNumbers", () => {
   });
   it("counts a drawing as a mark", () => {
     expect(markNumbers([{ ...note("d", 2, null), drawing: { strokes: [] } } as Note]).get("d")).toBe(1);
+  });
+});
+
+// Red, 4 Dec 2026 (Draw): a stroke is saved small.
+describe("simplifyStroke and strokePath", () => {
+  it("keeps a straight line's ends only, keeps a corner, clamps to the picture and rounds", () => {
+    const line = Array.from({ length: 50 }, (_, i) => [i / 49, 0.5] as [number, number]);
+    expect(simplifyStroke(line)).toEqual([[0, 0.5], [1, 0.5]]);
+    expect(simplifyStroke([[0.1, 0.1], [0.3, 0.3], [0.5, 0.5], [0.7, 0.3], [0.9, 0.1]])).toEqual([[0.1, 0.1], [0.5, 0.5], [0.9, 0.1]]);
+    expect(simplifyStroke([[-0.2, 1.4], [0.123456, 0.5]])).toEqual([[0, 1], [0.1235, 0.5]]);
+    // A tap is one point.
+    expect(simplifyStroke([[0.4, 0.4], [0.4, 0.4]])).toEqual([[0.4, 0.4]]);
+  });
+  it("never keeps more points than a stroke may have", () => {
+    const scribble = Array.from({ length: 3000 }, (_, i) => [(i % 100) / 100, (i % 2) * 0.9] as [number, number]);
+    expect(simplifyStroke(scribble).length).toBeLessThanOrEqual(STROKE_MAX_POINTS);
+  });
+  it("draws each stroke as its own run in the picture's 0-100 box", () => {
+    expect(strokePath([[[0.1, 0.2], [0.3, 0.4]], [[0.5, 0.5]]])).toBe("M10 20L30 40M50 50h0");
   });
 });
 

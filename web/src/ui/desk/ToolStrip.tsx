@@ -12,8 +12,11 @@ export interface ToolStripProps {
   onNote(): void;
   onRange(): void;
   onBox(): void;
+  /** Red, 4 Dec 2026: Point and Draw, where the view has them (the Timeline's picture). */
+  onPin?(): void;
+  onPen?(): void;
   onGrab(): void;
-  /** The tools this view offers (a sound's tab has no Box or Grab). Defaults to all five. */
+  /** The tools this view offers (a sound's tab has no Box or Grab). Defaults to all seven. */
   tools?: Tool[];
   /** §36.7: the Proxies on/off, below the tools. Left out where proxies don't apply (no ffmpeg, a sound's tab). */
   proxies?: { on: boolean; tip: string; onToggle(): void };
@@ -24,15 +27,19 @@ const TOOLS: { tool: Tool; icon: string; tip: string; marks: boolean }[] = [
   { tool: "note", icon: "note", tip: "Note at the playhead · N", marks: true },
   { tool: "range", icon: "range", tip: "Mark a range · I and O", marks: true },
   { tool: "box", icon: "box", tip: "Box on the picture · B", marks: true },
+  // Red, 4 Dec 2026: no keys for Point and Draw until the key map is settled.
+  { tool: "pin", icon: "pin", tip: "Point on the picture", marks: true },
+  { tool: "pen", icon: "pen", tip: "Draw on the picture", marks: true },
   { tool: "grab", icon: "camera", tip: "Grab this frame · G", marks: true },
 ];
 
 /** §27, 5.4: the monitor's tools, down its left edge. Each runs the player's own handler for its key. */
-export function ToolStrip({ active, readOnly, grabbing, onSelect, onNote, onRange, onBox, onGrab, tools, proxies }: ToolStripProps) {
-  const run: Record<Tool, () => void> = { select: onSelect, note: onNote, range: onRange, box: onBox, grab: onGrab };
+export function ToolStrip({ active, readOnly, grabbing, onSelect, onNote, onRange, onBox, onPin, onPen, onGrab, tools, proxies }: ToolStripProps) {
+  const none = () => undefined;
+  const run: Record<Tool, () => void> = { select: onSelect, note: onNote, range: onRange, box: onBox, pin: onPin ?? none, pen: onPen ?? none, grab: onGrab };
   return (
     <div class="tools" role="toolbar" aria-label="Tools" aria-orientation="vertical">
-      {TOOLS.filter(({ tool }) => !tools || tools.includes(tool)).map(({ tool, icon, tip, marks }) => (
+      {TOOLS.filter(({ tool }) => (tools ? tools.includes(tool) : (tool !== "pin" || !!onPin) && (tool !== "pen" || !!onPen))).map(({ tool, icon, tip, marks }) => (
         <button
           key={tool}
           type="button"
