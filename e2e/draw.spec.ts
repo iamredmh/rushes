@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, videoReady, notesPanel, toolButton } from "./fixture.js";
+import { expect, test, videoReady, notesPanel, toolButton, toolStrip } from "./fixture.js";
 
 // Red, 4 Dec 2026: Draw and Point. Point drops a pin with one click; Draw draws freehand strokes, several to a drawing.
 // Each waits on the note being written, as a box does, and saves with it. Only the selected note's mark is ever drawn on
@@ -55,7 +55,9 @@ test("Draw takes several strokes as one drawing, ends when the note is written, 
   await expect(toolButton(page, "Draw")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Remove drawing" })).toBeVisible();
   await stroke(page, 0.2, 0.6, 0.8, 0.7);
-  await expect(page.locator(".pic .mkdraw:not(.saved) path")).toHaveAttribute("d", /^M[^M]+M[^M]+$/);
+  // One path a stroke (each in its own colour, Red, 4 Dec 2026).
+  await expect(page.locator(".pic .mkdraw:not(.saved) path")).toHaveCount(2);
+  await expect(page.locator(".pic .mkdraw:not(.saved) path").first()).toHaveAttribute("d", /^M[^M]+$/);
   // Writing the note ends the drawing: the tool goes back.
   await newNote(page).click();
   await expect(toolButton(page, "Draw")).toHaveAttribute("aria-pressed", "false");
@@ -148,4 +150,72 @@ test("in Theatre, Draw and Point see through a panel to the picture", async ({ p
       await expect(notesPanel(page)).not.toHaveClass(/dvghost/);
     }
   }
+});
+
+// Round 3 fixes (Red, 4 Dec 2026): the pen's three colours, picked from a flyout on Draw.
+const swatch = (page: Page, name: "Green" | "Red" | "Blue") => toolStrip(page).getByRole("group", { name: "Pen colour" }).getByRole("button", { name, exact: true });
+const waitingPaths = (page: Page) => page.locator(".pic .mkdraw:not(.saved) path");
+/** Picks a colour from Draw's flyout, which opens on hover. */
+async function pickPen(page: Page, name: "Green" | "Red" | "Blue") {
+  await toolButton(page, "Draw").hover();
+  await swatch(page, name).click();
+}
+
+test("hovering Draw offers green, red and blue; a colour picked turns Draw on, and the stroke is drawn in it", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await expect(swatch(page, "Blue")).toBeHidden();
+  await toolButton(page, "Draw").hover();
+  for (const name of ["Green", "Red", "Blue"] as const) {
+    await expect(swatch(page, name)).toBeVisible();
+    await expect(swatch(page, name)).toHaveAttribute("data-tip", name);
+  }
+  // Red is the pen's colour until another is picked.
+  await expect(swatch(page, "Red")).toHaveAttribute("aria-pressed", "true");
+  await swatch(page, "Blue").click();
+  await expect(toolButton(page, "Draw")).toHaveAttribute("aria-pressed", "true");
+  await stroke(page, 0.2, 0.3, 0.7, 0.4);
+  await expect(waitingPaths(page)).toHaveCount(1);
+  await expect(waitingPaths(page)).toHaveClass(/pen-blue/);
+  expect(await waitingPaths(page).evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(47, 128, 255)");
+  // The note field's Drawing chip shows the colour used.
+  await expect(page.locator(".chipx .pendot")).toHaveCount(1);
+  await expect(page.locator(".chipx .pendot")).toHaveClass(/pen-blue/);
+  // Remembered for the project: D turns Draw on in blue after a reload.
+  await page.reload();
+  await videoReady(page);
+  await toolButton(page, "Draw").hover();
+  await expect(swatch(page, "Blue")).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(5, 450);
+  await page.keyboard.press("d");
+  await stroke(page, 0.2, 0.6, 0.7, 0.7);
+  await expect(waitingPaths(page)).toHaveClass(/pen-blue/);
+});
+
+test("two strokes in two colours save with the note, and the selected note draws each in its colour", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await pickPen(page, "Green");
+  await stroke(page, 0.1, 0.2, 0.4, 0.4);
+  await pickPen(page, "Blue");
+  await stroke(page, 0.5, 0.5, 0.9, 0.7);
+  await expect(page.locator(".chipx .pendot")).toHaveCount(2);
+  await newNote(page).click();
+  await page.keyboard.type("In the green circle tighten; in the blue one brighten");
+  await page.keyboard.press("Enter");
+  await expect(cards(page)).toHaveCount(1);
+  const { notes } = await rushes.api("GET", "/api/notes?stage=picture");
+  expect(notes[0].drawing.colors).toEqual(["green", "blue"]);
+  expect(notes[0].drawing.strokes).toHaveLength(2);
+
+  await cards(page).first().locator(".nx").click();
+  const saved = page.locator(".pic .mkdraw.saved path");
+  await expect(saved).toHaveCount(2);
+  await expect(saved.nth(0)).toHaveClass(/pen-green/);
+  await expect(saved.nth(1)).toHaveClass(/pen-blue/);
+  expect(await saved.nth(0).evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(34, 224, 107)");
 });

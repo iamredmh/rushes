@@ -70,6 +70,11 @@
   --g-field: rgba(255, 255, 255, 0.1);
   /* Round 3: the playhead in Cutting room and Tracks, and Theatre's shade at the picture's top and foot. */
   --ph: #ff4d4d;
+  /* Red, 4 Dec 2026: the pen's three colours, strong enough to read on any picture (the same in both themes: they are drawn
+     on the picture), and the same values as the agent's marked frame (src/server/proxy.ts PEN_HEX). */
+  --pen-green: #22e06b;
+  --pen-red: #ff3b30;
+  --pen-blue: #2f80ff;
   --g-shade: rgba(0, 0, 0, 0.45);
   --g-shade-2: rgba(0, 0, 0, 0.55);
   --shadow: rgba(0, 0, 0, 0.6);
@@ -150,6 +155,11 @@
   --g-field: rgba(255, 255, 255, 0.1);
   /* Round 3: the playhead in Cutting room and Tracks, and Theatre's shade at the picture's top and foot. */
   --ph: #e5383b;
+  /* Red, 4 Dec 2026: the pen's three colours, strong enough to read on any picture (the same in both themes: they are drawn
+     on the picture), and the same values as the agent's marked frame (src/server/proxy.ts PEN_HEX). */
+  --pen-green: #22e06b;
+  --pen-red: #ff3b30;
+  --pen-blue: #2f80ff;
   --g-shade: rgba(0, 0, 0, 0.45);
   --g-shade-2: rgba(0, 0, 0, 0.55);
   --shadow: rgba(0, 0, 0, 0.2);

@@ -3,7 +3,7 @@
 import { madeForStale, takeState } from "../../src/core/takes.js";
 import { NOTE_STATE_LABEL, noteState, unfinishedLine, type NoteState } from "../../src/core/noteState.js";
 import type { PlanPage } from "./lib.js";
-import type { Batch, InUse, Lane, LaneStage, Note, Stage, Variant, Video } from "./types.js";
+import type { Batch, InUse, Lane, LaneStage, Note, PenColor, Stage, Variant, Video } from "./types.js";
 
 export type Workspace = "plan" | "review" | "visuals" | "assets";
 export type ReviewTab = "timeline" | "voice" | "music" | "sfx";
@@ -500,3 +500,26 @@ export function strokePath(strokes: readonly (readonly StrokePoint[])[]): string
     .map((s) => (s.length === 1 ? `M${n(s[0][0])} ${n(s[0][1])}h0` : s.map(([x, y], i) => `${i === 0 ? "M" : "L"}${n(x)} ${n(y)}`).join("")))
     .join("");
 }
+
+/** Red, 4 Dec 2026 (pen colours): the pen's three colours, as src/core/schema.ts allows, in the order the flyout shows them. */
+export const PEN_COLORS: readonly PenColor[] = ["green", "red", "blue"];
+/** Red's default. */
+export const PEN_DEFAULT: PenColor = "red";
+export const PEN_NAME: Record<PenColor, string> = { green: "Green", red: "Red", blue: "Blue" };
+export const isPenColor = (v: unknown): v is PenColor => typeof v === "string" && (PEN_COLORS as readonly string[]).includes(v);
+
+/** A drawing waiting on the note being written: its strokes, and the colour each was drawn in. */
+export interface PenDrawing {
+  strokes: StrokePoint[][];
+  colors: PenColor[];
+}
+
+/** The drawing with one more stroke in `color`; past DRAWING_MAX_STROKES the oldest stroke goes. */
+export function addStroke(d: PenDrawing | null, stroke: StrokePoint[], color: PenColor): PenDrawing {
+  const keep = DRAWING_MAX_STROKES - 1;
+  return { strokes: [...(d?.strokes ?? []).slice(-keep), stroke], colors: [...(d?.colors ?? []).slice(-keep), color] };
+}
+
+/** The colours a drawing uses, each once, in the pen's order (the Drawing chip's dots). Older drawings have none. */
+export const penColorsUsed = (colors: readonly PenColor[] | undefined): PenColor[] => PEN_COLORS.filter((c) => colors?.includes(c));
+

@@ -1086,3 +1086,26 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .monbar [data-tip] { --tip-size: small; --tip-side: below; }
 .monbar .mbmeta { flex: none; }
 
+
+/* Round 3 fixes (Red, 4 Dec 2026): pen colours. Hovering or focusing Draw opens three colours beside it, the one in use
+   ringed; each stroke is drawn in the colour it was drawn in, waiting or saved, so the note's words can name them. */
+.pen-green { --sw: var(--pen-green); }
+.pen-red { --sw: var(--pen-red); }
+.pen-blue { --sw: var(--pen-blue); }
+.tools .penwrap { position: relative; display: grid; place-items: center; }
+.tools .penwrap > .tool { --tip-side: above; }
+.tool.penc { position: relative; }
+.tool.penc::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1.5px var(--app); }
+.tools .penfly { position: absolute; z-index: 40; left: 100%; top: 50%; display: none; align-items: center; gap: 8px; margin-left: 6px; padding: 7px 10px; transform: translateY(-50%); border: 1px solid var(--line); border-radius: 999px; background: var(--raised); box-shadow: 0 6px 18px var(--shadow); }
+/* The gap between Draw and its flyout still counts as hovering, so the pointer can cross it. */
+.tools .penfly::before { content: ""; position: absolute; right: 100%; top: -6px; bottom: -6px; width: 10px; }
+.tools .penwrap:hover > .penfly, .tools .penwrap:focus-within > .penfly { display: flex; }
+.tools .pensw { --tip-side: above; flex: none; width: 20px; height: 20px; padding: 0; border: 2px solid var(--raised); border-radius: 50%; background: var(--sw); cursor: pointer; }
+.tools .pensw:hover { transform: scale(1.12); }
+.tools .pensw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+.tools .pensw:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* A thin dark edge, so a stroke reads on a picture of its own colour. */
+.frame .mkdraw { filter: drop-shadow(0 0 1px var(--g-shadow)) drop-shadow(0 0 1px var(--g-shadow)); }
+.frame .mkdraw path.pen-green, .frame .mkdraw path.pen-red, .frame .mkdraw path.pen-blue { stroke: var(--sw); stroke-width: 3.5px; }
+.chipx .pendots { display: inline-flex; gap: 3px; }
+.chipx .pendot { width: 8px; height: 8px; border-radius: 50%; background: var(--sw); }

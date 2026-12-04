@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampView, followView, fullView, isFull, panView, viewPct, viewTime, zoomView } from "../../web/src/desk.js";
+import { addStroke, DRAWING_MAX_STROKES, isPenColor, penColorsUsed } from "../../web/src/desk.js";
 import { defaultTake, deskPlace, markHint, markNumbers, simplifyStroke, strokePath, STROKE_MAX_POINTS, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
 import type { Batch, Lane, Note, Variant } from "../../web/src/types.js";
 
@@ -461,5 +462,25 @@ describe("the timeline's zoom (Red, 16 Nov)", () => {
     expect(followView(v, 100, 10.5)).toEqual({ start: 10.5, end: 20.5 });
     expect(followView(v, 100, 96)).toEqual({ start: 90, end: 100 });
     expect(followView({ start: 50, end: 60 }, 100, 20)).toEqual({ start: 19, end: 29 });
+  });
+});
+
+// Red, 4 Dec 2026: pen colours.
+describe("a waiting drawing's strokes and their colours", () => {
+  const a: [number, number][] = [[0.1, 0.1], [0.2, 0.2]];
+  const b: [number, number][] = [[0.5, 0.5], [0.6, 0.6]];
+  it("adds strokes with the colour each was drawn in, and keeps no more than the schema allows", () => {
+    const d = addStroke(addStroke(null, a, "green"), b, "blue");
+    expect(d).toEqual({ strokes: [a, b], colors: ["green", "blue"] });
+    let many = null as ReturnType<typeof addStroke> | null;
+    for (let i = 0; i < DRAWING_MAX_STROKES + 3; i++) many = addStroke(many, a, i % 2 ? "red" : "green");
+    expect(many!.strokes).toHaveLength(DRAWING_MAX_STROKES);
+    expect(many!.colors).toHaveLength(DRAWING_MAX_STROKES);
+  });
+  it("names the colours used once each, in the pen's order, and knows a pen colour", () => {
+    expect(penColorsUsed(["blue", "green", "blue"])).toEqual(["green", "blue"]);
+    expect(penColorsUsed(undefined)).toEqual([]);
+    expect(isPenColor("red")).toBe(true);
+    expect(isPenColor("purple")).toBe(false);
   });
 });

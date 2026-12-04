@@ -3,13 +3,13 @@ import { typing } from "../lib.js";
 import { grabRefusal, liveFallbackText, type LiveFallback } from "../agent.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame, projectId } from "../api.js";
-import { DRAWING_MAX_STROKES, markHint, markNumbers, noteTarget, rulerMarks, type Selection, simplifyStroke, strokePath, type StrokePoint, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
+import { addStroke, markHint, markNumbers, noteTarget, type PenDrawing, penColorsUsed, PEN_NAME, rulerMarks, type Selection, simplifyStroke, strokePath, type StrokePoint, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
 import {
   BOX_REASON, boxFrom, boxShowsOn, contentRect, fixPair, fixSideLabel, type FixSide, fmt, frameAt, noteFormatTag, noteTime, otherFormatNotes, placeNote, RESHAPE_MS, reshapeKeyframes, scopeHint, shotAt,
   shotLabel, shotSeek, snap, spacePressesButton, stepFrame, testFlags, versionFormats, visibleNotes, proxiesTip, stallsSayHint, STALL_MIN_MS, choosePlaying, stepDown, playingLabel, LADDER_TOP, type LadderState,
   type FormatView, type ProxyProgress,
 } from "../lib.js";
-import type { Asset, Note, ProxyJob, State, Video, Version } from "../types.js";
+import type { Asset, Note, PenColor, ProxyJob, State, Video, Version } from "../types.js";
 import { FormatScope } from "./FormatScope.js";
 import { Icon } from "./Icon.js";
 import { inFilter, keepFix } from "./Notes.js";
@@ -25,7 +25,7 @@ import { PictureTrack } from "./desk/PictureTrack.js";
 import { Ruler, type RulerMarker } from "./desk/Ruler.js";
 import { LoudnessReadout, SoundTracks } from "./desk/SoundTracks.js";
 import { type MixView, useMix } from "./desk/useMix.js";
-import { ToolStrip } from "./desk/ToolStrip.js";
+import { ToolStrip, usePenColor } from "./desk/ToolStrip.js";
 import { Transport } from "./desk/Transport.js";
 import { useTimeView, useTrackHeights } from "./desk/tracks.js";
 import { RowSizer, timelineWheel, ZoomRow } from "./desk/ZoomBar.js";
@@ -56,6 +56,20 @@ function CompareFrame({ src, t, shown, version }: { src: string; t: number; show
 }
 
 /** Before | After, on the selected fixed note's card and over the picture while comparing. */
+/**
+ * A drawing's strokes on the picture, each in the colour it was drawn in (Red, 4 Dec 2026: "in the green circle do this, in
+ * the blue one do that"). A drawing from before the pen had colours is in the desk's mark colour.
+ */
+function Strokes({ strokes, colors, class: cls }: { strokes: readonly (readonly StrokePoint[])[]; colors?: readonly PenColor[]; class?: string }) {
+  return (
+    <svg class={`mkdraw${cls ? ` ${cls}` : ""}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {strokes.map((st, i) => (
+        <path key={i} class={colors?.[i] ? `pen-${colors[i]}` : undefined} d={strokePath([st])} />
+      ))}
+    </svg>
+  );
+}
+
 function CompareSwitch({ side, onSide }: { side: FixSide | null; onSide(to: FixSide): void }) {
   return (
     <div class="seg cmpseg" role="group" aria-label="Before or after the fix">
@@ -224,7 +238,9 @@ export function Picture({
   const [box, setBox] = useState<Box | null>(null);
   // Red, 4 Dec 2026: a pin, or a drawing's strokes, waiting on the note being written as a box does. A note has one mark.
   const [pin, setPin] = useState<{ x: number; y: number } | null>(null);
-  const [drawing, setDrawing] = useState<StrokePoint[][] | null>(null);
+  // Red, 4 Dec 2026 (pen colours): each stroke keeps the colour it was drawn in.
+  const [drawing, setDrawing] = useState<PenDrawing | null>(null);
+  const [penColor, setPenColor] = usePenColor(projectId() ?? "");
   // The stroke being drawn now, as fractions of the picture.
   const [stroke, setStroke] = useState<StrokePoint[] | null>(null);
   const marked = box !== null || pin !== null || drawing !== null;
@@ -709,7 +725,7 @@ export function Picture({
       box,
       // Red, 4 Dec 2026: Point and Draw. Sent only when there is one, so a plain note reads as before.
       ...(pin ? { pin } : {}),
-      ...(drawing ? { drawing: { strokes: drawing } } : {}),
+      ...(drawing ? { drawing: { strokes: drawing.strokes, colors: drawing.colors } } : {}),
       grab,
       // §42.3: made on the Live page: it moves to the next cut when that lands.
       ...(showLive ? { live: true } : {}),
@@ -843,7 +859,7 @@ export function Picture({
       justDrew.current = true;
       setBox(null);
       setPin(null);
-      setDrawing((d) => [...(d ?? []).slice(-(DRAWING_MAX_STROKES - 1)), done]);
+      setDrawing((d) => addStroke(d, done, penColor));
       return;
     }
     if (!drag) return;
@@ -1046,6 +1062,13 @@ export function Picture({
             onBox={() => pickMark("box")}
             onPin={() => pickMark("pin")}
             onPen={() => pickMark("pen")}
+            pen={{
+              color: penColor,
+              onPick: (c) => {
+                setPenColor(c);
+                if (markMode !== "pen") pickMark("pen");
+              },
+            }}
             onGrab={() => void grabFrame()}
             proxies={ffmpeg && onProxiesChange ? { on: proxiesOn, tip: proxiesTip(proxiesOn, onPrimary ? quality : null), onToggle: () => onProxiesChange(!proxiesOn) } : undefined}
           />
@@ -1116,9 +1139,7 @@ export function Picture({
                     {shownBox && <div class="bx saved" style={style(shownBox)} />}
                     {/* Red, 4 Dec 2026: the selected note's pin or drawing, as its box is, and its number from markNumbers. */}
                     {shownPin && <div class="mkpin saved" style={{ left: `${shownPin.x * 100}%`, top: `${shownPin.y * 100}%` }} />}
-                    {shownDrawing && (
-                      <svg class="mkdraw saved" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={strokePath(shownDrawing.strokes)} /></svg>
-                    )}
+                    {shownDrawing && <Strokes class="saved" strokes={shownDrawing.strokes} colors={shownDrawing.colors} />}
                     {shownNo !== null && (
                       <span class="mkno" style={{ left: `${shownNo.at[0] * 100}%`, top: `${shownNo.at[1] * 100}%` }}>{shownNo.n}</span>
                     )}
@@ -1126,9 +1147,10 @@ export function Picture({
                     {live && <div class="bx" style={style(live)} />}
                     {pin && <div class="mkpin" style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }} />}
                     {(drawing || stroke) && (
-                      <svg class="mkdraw" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                        <path d={strokePath([...(drawing ?? []), ...(stroke ? [stroke] : [])])} />
-                      </svg>
+                      <Strokes
+                        strokes={[...(drawing?.strokes ?? []), ...(stroke ? [stroke] : [])]}
+                        colors={[...(drawing?.colors ?? []), ...(stroke ? [penColor] : [])]}
+                      />
                     )}
                   </div>
                 </div>
@@ -1386,7 +1408,14 @@ export function Picture({
               <span class="chipx"><Icon name="pin" />Point<button aria-label="Remove point" onClick={() => setPin(null)}><Icon name="x" /></button></span>
             )}
             {drawing && (
-              <span class="chipx"><Icon name="pen" />Drawing<button aria-label="Remove drawing" onClick={() => setDrawing(null)}><Icon name="x" /></button></span>
+              <span class="chipx">
+                <Icon name="pen" />Drawing
+                {/* Red, 4 Dec 2026: the colours the drawing uses, so the words can name them. */}
+                <span class="pendots" role="img" aria-label={penColorsUsed(drawing.colors).map((c) => PEN_NAME[c]).join(", ")}>
+                  {penColorsUsed(drawing.colors).map((c) => <i key={c} class={`pendot pen-${c}`} />)}
+                </span>
+                <button aria-label="Remove drawing" onClick={() => setDrawing(null)}><Icon name="x" /></button>
+              </span>
             )}
             {grab && (
               <span class="chipx"><Icon name="image" />Frame {grab.match(/_f(\d+)\.png$/)?.[1]}<button aria-label="Remove frame" onClick={() => onGrabChange(video.id, null)}><Icon name="x" /></button></span>
