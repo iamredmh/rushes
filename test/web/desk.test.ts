@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampView, followView, fullView, isFull, panView, viewPct, viewTime, zoomView } from "../../web/src/desk.js";
-import { defaultTake, deskPlace, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
+import { defaultTake, deskPlace, markNumbers, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
 import type { Batch, Lane, Note, Variant } from "../../web/src/types.js";
 
 describe("deskPlace", () => {
@@ -192,6 +192,21 @@ describe("defaultTake", () => {
     expect(defaultTake(takeGroups(lanes, "music", undefined, hero))?.variant.id).toBe("x");
     expect(defaultTake(takeGroups([lanes[0]], "music", undefined, hero))?.variant.id).toBe("old");
     expect(defaultTake(takeGroups([], "music", undefined, hero))).toBeNull();
+  });
+});
+
+describe("markNumbers", () => {
+  const note = (id: string, t: number | null, mark: "box" | "pin" | null, createdAt = "2026-11-14T10:00:00.000Z"): Note => ({
+    id, stage: "picture", video: "hero", version: "v1", on: null, scope: t === null ? "whole" : "point", t, tOut: null, frame: null, text: "Here.",
+    box: mark === "box" ? { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } : null, pin: mark === "pin" ? { x: 0.5, y: 0.5 } : null, grab: null, shot: null, still: null, guest: null,
+    marks: [], format: null, status: "todo", reply: "", replies: [], fixT: null, fixVersion: null, checked: null, batch: null, createdAt, by: "user",
+  } as Note);
+  it("numbers only the notes with a mark, in time order, the older first at the same time", () => {
+    const n = markNumbers([note("late", 9, "box"), note("plain", 1, null), note("b", 3, "pin", "2026-11-14T11:00:00.000Z"), note("a", 3, "box")]);
+    expect([...n.entries()]).toEqual([["a", 1], ["b", 2], ["late", 3]]);
+  });
+  it("counts a drawing as a mark", () => {
+    expect(markNumbers([{ ...note("d", 2, null), drawing: { strokes: [] } } as Note]).get("d")).toBe(1);
   });
 });
 

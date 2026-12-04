@@ -360,6 +360,20 @@ export function rulerMarks(notes: Note[], length: number, view?: TimeView): Rule
 }
 
 /**
+ * Red, 4 Dec 2026: a mark on the picture (a box, a pin or a drawing) and its note card carry the same number, so "Box 1" on
+ * the card is the 1 on the picture. Numbered in time order (then oldest first) among this cut's notes that have a mark;
+ * notes without a mark get no number. Only the selected note's mark is ever drawn, never all of them at once.
+ */
+export function markNumbers(notes: readonly Note[]): Map<string, number> {
+  const marked = (n: Note) => n.box !== null || n.pin !== null || (n as Note & { drawing?: unknown }).drawing != null;
+  const order = notes
+    .filter(marked)
+    .slice()
+    .sort((a, b) => (a.t ?? -1) - (b.t ?? -1) || a.createdAt.localeCompare(b.createdAt));
+  return new Map(order.map((n, i) => [n.id, i + 1]));
+}
+
+/**
  * The stretch of the cut the timeline shows, in seconds: the whole cut, or less once zoomed in (Red, 16 Nov: Premiere's
  * zoom bar under the timeline). Every lane places its marks with `viewPct`, so they all zoom and scroll together.
  */
