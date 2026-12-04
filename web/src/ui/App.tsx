@@ -1214,12 +1214,12 @@ export function App() {
             <span><kbd>{undoKeys(navigator.platform)}</kbd></span><span>Undo your last change to notes</span>
             <span><kbd>Shift</kbd> <kbd>P</kbd></span><span>Proxies on or off</span>
             <span><kbd>Shift</kbd> <kbd>1</kbd></span><span>Plan</span>
-            <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>6</kbd></span><span>Review: Timeline, Voice, Music, Effects, Timeline</span>
+            <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>5</kbd></span><span>Review: Timeline, Voice, Music, Effects</span>
             <span><kbd>Shift</kbd> <kbd>7</kbd> <kbd>8</kbd></span><span>Visuals, Assets</span>
             <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous or next film</span>
             <span><kbd>Shift</kbd> <kbd>S</kbd></span><span>Shelve or restore the film</span>
             <span><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Previous or next format</span>
-            <span><kbd>\\</kbd></span><span>Hide or show the notes panel</span>
+            <span><kbd>{"\\"}</kbd></span><span>Hide or show the notes panel</span>
             <span><kbd>?</kbd></span><span>Shortcuts</span>
             <span><kbd>Esc</kbd></span><span>Close</span>
           </div>
