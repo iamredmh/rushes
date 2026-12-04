@@ -343,9 +343,20 @@ export const PinSchema = fileObject({
 /** Red, 4 Dec 2026 (Draw): the most strokes in one drawing, and the most points in one stroke (the desk simplifies them). */
 export const DRAWING_MAX_STROKES = 24;
 export const STROKE_MAX_POINTS = 400;
+/** Red, 4 Dec 2026 (pen colours): the pen's three colours, so a note can say "in the green circle do this, in the blue one that". */
+export const PEN_COLORS = ["green", "red", "blue"] as const;
+export const PenColorSchema = z.enum(PEN_COLORS);
+export type PenColor = z.infer<typeof PenColorSchema>;
 // Red, 4 Dec 2026: freehand strokes on a cut's frame, as fractions of the picture: [x, y] points, several strokes one drawing.
+// Each stroke keeps the colour it was drawn in (`colors`, one per stroke); a drawing from before has none and is drawn in
+// the desk's mark colour.
 export const DrawingSchema = fileObject({
   strokes: z.array(z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(1).max(STROKE_MAX_POINTS)).min(1).max(DRAWING_MAX_STROKES),
+  colors: z.array(PenColorSchema).max(DRAWING_MAX_STROKES).optional(),
+}).superRefine((d, ctx) => {
+  if (d.colors !== undefined && d.colors.length !== d.strokes.length) {
+    ctx.addIssue({ code: "custom", path: ["colors"], message: "one colour for each stroke" });
+  }
 });
 export type Drawing = z.infer<typeof DrawingSchema>;
 

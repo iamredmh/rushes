@@ -820,7 +820,7 @@ type FrameBox = { x: number; y: number; w: number; h: number };
 export interface FrameMark {
   box?: FrameBox | null;
   pin?: { x: number; y: number } | null;
-  drawing?: { strokes: [number, number][][] } | null;
+  drawing?: { strokes: [number, number][][]; colors?: ("green" | "red" | "blue")[] } | null;
 }
 
 /** The most dots a drawing is drawn with on the agent's frame: enough to read as lines, few enough for one ffmpeg. */
@@ -828,6 +828,8 @@ export const DRAWING_MAX_DOTS = 1500;
 /** The gap between a stroke's dots, as a fraction of the picture: under a dot's width at any common size, so a line reads. */
 const DOT_STEP = 0.0025;
 const MARK_COLOUR = "0xff8a3d";
+/** Red, 4 Dec 2026 (pen colours): a stroke on the agent's frame in the colour it was drawn in, as the desk's --pen-* tokens. */
+export const PEN_HEX = { green: "0x22e06b", red: "0xff3b30", blue: "0x2f80ff" } as const;
 const frac = (n: number) => Math.min(1, Math.max(0, n)).toFixed(4);
 
 /**
@@ -835,24 +837,29 @@ const frac = (n: number) => Math.min(1, Math.max(0, n)).toFixed(4);
  * the strokes are long, so there are never more than DRAWING_MAX_DOTS). A stroke of one point is one dot.
  */
 export function strokeDots(strokes: readonly (readonly [number, number])[][], max = DRAWING_MAX_DOTS): [number, number][] {
+  return strokeDotsOf(strokes, max).map(([x, y]) => [x, y]);
+}
+
+/** As strokeDots, each dot with the index of the stroke it is on (for its colour). */
+export function strokeDotsOf(strokes: readonly (readonly [number, number])[][], max = DRAWING_MAX_DOTS): [number, number, number][] {
   const span = (a: readonly [number, number], b: readonly [number, number]) => Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
   let length = 0;
   for (const s of strokes) for (let i = 1; i < s.length; i++) length += span(s[i - 1], s[i]);
   const step = Math.max(DOT_STEP, length / Math.max(1, max - strokes.length));
-  const out: [number, number][] = [];
-  const push = (x: number, y: number) => {
-    const last = out[out.length - 1];
-    if (!last || frac(last[0]) !== frac(x) || frac(last[1]) !== frac(y)) out.push([x, y]);
-  };
-  for (const s of strokes) {
-    if (s.length === 0) continue;
+  const out: [number, number, number][] = [];
+  strokes.forEach((s, at) => {
+    const push = (x: number, y: number) => {
+      const last = out[out.length - 1];
+      if (!last || last[2] !== at || frac(last[0]) !== frac(x) || frac(last[1]) !== frac(y)) out.push([x, y, at]);
+    };
+    if (s.length === 0) return;
     push(s[0][0], s[0][1]);
     for (let i = 1; i < s.length; i++) {
       const [a, b] = [s[i - 1], s[i]];
       const n = Math.max(1, Math.ceil(span(a, b) / step));
       for (let k = 1; k <= n; k++) push(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n);
     }
-  }
+  });
   return out.slice(0, max);
 }
 
@@ -868,17 +875,23 @@ function markFilter(mark: FrameMark): string | null {
     return `drawbox=${at}:w=ih/12:h=ih/12:color=${MARK_COLOUR}:t=max(2\\,ih/360),drawbox=${at}:w=max(4\\,ih/90):h=max(4\\,ih/90):color=${MARK_COLOUR}:t=fill`;
   }
   if (mark.drawing) {
-    // ffmpeg draws no lines: each stroke is stamped as dots close enough to read as one, about 6 px at 1080p.
-    const dots = strokeDots(mark.drawing.strokes);
+    // ffmpeg draws no lines: each stroke is stamped as dots close enough to read as one, about 6 px at 1080p. Red, 4 Dec
+    // 2026: each stroke in the colour it was drawn in, so "the green circle" in the note is the green lines on the frame;
+    // a drawing from before the pen had colours is in the mark colour.
+    const colors = mark.drawing.colors;
+    const dots = strokeDotsOf(mark.drawing.strokes);
     if (dots.length === 0) return null;
-    return dots.map(([x, y]) => `drawbox=x=iw*${frac(x)}-w/2:y=ih*${frac(y)}-h/2:w=max(3\\,ih/180):h=max(3\\,ih/180):color=${MARK_COLOUR}:t=fill`).join(",");
+    return dots.map(([x, y, s]) => {
+      const c = colors?.[s];
+      return `drawbox=x=iw*${frac(x)}-w/2:y=ih*${frac(y)}-h/2:w=max(3\\,ih/180):h=max(3\\,ih/180):color=${c ? PEN_HEX[c] : MARK_COLOUR}:t=fill`;
+    }).join(",");
   }
   return null;
 }
 
 /**
- * §42.2: the frame at `seconds` with the note's mark on it in orange: a box outlined (about 3 px at 1080p), a pin ringed,
- * or a drawing's strokes (Red, 4 Dec 2026). A bare box is a box, as before. Same safety as frameArgs; with no mark it is the
+ * §42.2: the frame at `seconds` with the note's mark on it: in orange, a box outlined (about 3 px at 1080p) or a pin ringed;
+ * or a drawing's strokes, each in the colour it was drawn in (Red, 4 Dec 2026). A bare box is a box, as before. Same safety as frameArgs; with no mark it is the
  * plain frame.
  */
 export function markedFrameArgs(orig: string, seconds: number, mark: FrameBox | FrameMark | null): string[] {

@@ -1047,6 +1047,19 @@ describe("Red, 4 Dec 2026: a pin and a drawing on the marked frame", () => {
     expect(dots.length).toBeGreaterThan(DRAWING_MAX_DOTS / 2);
     expect(strokeDots([[[0.4, 0.4]]])).toEqual([[0.4, 0.4]]);
   });
+
+  it("draws each stroke in the colour it was drawn in, and an older drawing in the mark colour (Red, 4 Dec 2026)", async () => {
+    const { markedFrameArgs, PEN_HEX } = await import("../../src/server/proxy.js");
+    const vf = (args: string[]) => args[args.indexOf("-vf") + 1];
+    const strokes: [number, number][][] = [[[0, 0], [0.01, 0]], [[0.5, 0.5], [0.51, 0.5]]];
+    const dots = vf(markedFrameArgs("/a.mp4", 1, { drawing: { strokes, colors: ["green", "blue"] } })).split(",drawbox");
+    // The first stroke's five dots green, then the second's all blue.
+    const colour = dots.map((d) => (d.includes(`color=${PEN_HEX.green}:`) ? "g" : d.includes(`color=${PEN_HEX.blue}:`) ? "b" : "?")).join("");
+    expect(colour).toMatch(/^g{5}b{5,6}$/);
+    const old = vf(markedFrameArgs("/a.mp4", 1, { drawing: { strokes } })).split(",drawbox");
+    expect(old.every((d) => d.includes("color=0xff8a3d:"))).toBe(true);
+    expect(old).toHaveLength(dots.length);
+  });
 });
 
 describe("§42.2 markedFrameArgs", () => {

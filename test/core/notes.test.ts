@@ -100,6 +100,18 @@ describe("NoteSchema", () => {
     expect(NoteSchema.safeParse({ ...base, pin: { x: 0.5, y: 0.5 } }).success).toBe(true);
   });
 
+  // Red, 4 Dec 2026 (pen colours): each stroke keeps the colour it was drawn in, green, red or blue.
+  it("a drawing's strokes carry one colour each, from the pen's three, and older drawings have none", () => {
+    const base = { id: "n_c", stage: "picture", scope: "point", t: 1, text: "Green circle: tighter. Blue one: brighter.", createdAt: "2026-12-04T10:00:00.000Z" };
+    const strokes = [[[0.1, 0.2], [0.3, 0.4]], [[0.5, 0.5], [0.6, 0.6]]];
+    const ok = { strokes, colors: ["green", "blue"] };
+    expect(NoteSchema.parse({ ...base, drawing: ok }).drawing).toEqual(ok);
+    expect(NoteSchema.parse({ ...base, drawing: { strokes } }).drawing?.colors).toBeUndefined();
+    for (const colors of [["green"], ["green", "blue", "red"], ["green", "purple"], ["green", "#ff0000"], []]) {
+      expect(NoteSchema.safeParse({ ...base, drawing: { strokes, colors } }).success, JSON.stringify(colors)).toBe(false);
+    }
+  });
+
   it("a note with no marks (Plan 1-2) still loads, with marks: []", () => {
     const oldFixture = {
       id: "n_abc123",
