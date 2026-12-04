@@ -27,6 +27,7 @@ import { AUDIO_FORMATS, PROBE_TIMEOUT_MS, VIDEO_EXT, giveUpAfter, probe, probeVi
 import { PROXY_PATH, ProxyJobs, type ProxyEvent, type ProxyJob } from "./proxy.js";
 import { ladderOrder, missingPresets, proxyList } from "../core/proxyPresets.js";
 import { PeakJobs } from "./peaks.js";
+import { ShotThumbs, thumbTime } from "./thumbs.js";
 import { lstat, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -556,6 +557,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   const jobs = opts.proxyJobs ?? new ProxyJobs(store);
   const renders = opts.renders ?? new RenderBoard(store);
   const peaks = opts.peakJobs ?? new PeakJobs(store, { run: jobs.run, available: () => jobs.available() });
+  // Desk views, round 3: the shots' thumbnails on the Picture row, made with the proxies' ffmpeg.
+  const thumbs = new ShotThumbs(store.root, jobs);
   const found = opts.found ?? new FoundScanner({ store, probe: ffprobeDuration, announce: foundAnnouncer(store) });
   const briefs = opts.briefs ?? briefRecords(store, opts.brief);
   const storyboards = opts.storyboards ?? storyboardRecords(store, opts.storyboard);
@@ -1888,6 +1891,30 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return new Response(new Uint8Array(png), {
       status: 200,
       headers: { "content-type": "image/png", "cache-control": "no-store", "x-rushes-frame": String(frame), "content-length": String(png.length) },
+    });
+  });
+
+  // Desk views, round 3 (Red, 4 Dec 2026): a frame from the middle of shot `n` for the Picture row, a small JPEG kept in
+  // .rushes/thumbs/. 501 without ffmpeg (the row keeps its numbered blocks), 404 for a shot or file that isn't there.
+  app.get("/api/videos/:video/versions/:version/shots/:n/thumb", async (c) => {
+    const n = Number(c.req.param("n"));
+    if (!Number.isInteger(n) || n < 1) throw new InvalidError("The shot must be a whole number from 1");
+    await jobs.requireFfmpeg();
+    const { project, video, version } = await cutOf(c.req.param("video"), c.req.param("version"));
+    const shots = version.duration !== null ? version.shots.filter((s) => s.start < version.duration!) : version.shots;
+    const at = shots.findIndex((s) => s.n === n);
+    if (at < 0) throw new NotFoundError("shot", String(n));
+    const seconds = thumbTime(shots[at].start, shots[at + 1]?.start ?? version.duration, version.fps ?? project.fps, version.duration);
+    const orig = fromManifestPath(store.root, version.file);
+    const tag = await thumbs.tagOf(orig, seconds);
+    if (!tag) throw new RushesError("The original file is missing", 404, "missing_file", { path: version.file });
+    const headers = { "cache-control": "no-cache", etag: `"${tag}"` };
+    if (c.req.header("if-none-match") === `"${tag}"`) return new Response(null, { status: 304, headers });
+    const thumb = await thumbs.get(video.id, version.id, n, orig, seconds);
+    if (!thumb) throw new RushesError(`ffmpeg couldn't read shot ${n}'s frame`, 422, "no_frame", { shot: n });
+    return new Response(new Uint8Array(thumb.jpg), {
+      status: 200,
+      headers: { ...headers, etag: `"${thumb.tag}"`, "content-type": "image/jpeg", "content-length": String(thumb.jpg.length) },
     });
   });
 
