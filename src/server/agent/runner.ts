@@ -356,7 +356,8 @@ export class AgentRunner {
     const [notes, batches, project] = await Promise.all([this.store.read("notes"), this.store.read("batches"), this.store.read("project")]);
     const filmOf = new Map(notes.notes.map((n) => [n.id, n.video ?? null]));
     const films = (b: Pick<Batch, "noteIds" | "video">): Set<string | null> => {
-      const s = new Set<string | null>(b.noteIds.map((id) => filmOf.get(id) ?? null));
+      // Red, 4 Dec 2026: a note the user removed is skipped (it is on no film now).
+      const s = new Set<string | null>(b.noteIds.filter((id) => filmOf.has(id)).map((id) => filmOf.get(id) ?? null));
       if (s.size === 0) s.add(b.video ?? null);
       return s;
     };
@@ -827,6 +828,8 @@ export class AgentRunner {
       const sinceMs = batch ? Date.parse(batch.sentAt) : 0;
       const replied = (n: Note) => repliedSince(n, sinceMs);
       const notes = await this.store.read("notes");
+      // Red, 4 Dec 2026: a note the user removed during the turn isn't counted as one the agent left unanswered.
+      whole = whole.filter((id) => notes.notes.some((n) => n.id === id));
       if (notes.notes.some((n) => this.leftOver(job, n))) {
         const { result } = await this.store.update("notes", (f) => {
           let moved = 0;
@@ -1188,7 +1191,8 @@ export class AgentRunner {
     const b = (await this.store.read("batches")).batches.find((x) => x.id === job.batchId);
     if (!b) return [];
     const filmOf = new Map(notes.notes.map((n) => [n.id, n.video ?? null]));
-    const groups = byFilm(b.noteIds, (id) => filmOf.get(id));
+    // Red, 4 Dec 2026: a note the user removed since is left out of every film's count.
+    const groups = byFilm(b.noteIds.filter((id) => filmOf.has(id)), (id) => filmOf.get(id));
     if (groups.length === 0 || (b.sectionIds.length > 0 && !groups.some(([f]) => f === null))) groups.push([null, []]);
     return groups.map(([film, ids]) => ({ film, ids, label: batchLabel({ noteIds: ids, sectionIds: film === null ? b.sectionIds : [] }) }));
   }

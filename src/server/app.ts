@@ -10,7 +10,7 @@ import { addTake, allSections, editSection, filmScript, filmScriptDraft, setSect
 import { chooseFilm, filmPlace, firstFilm } from "../core/films.js";
 import { balanceOwned } from "../core/shared.js";
 import { moveToFirstFilmOnce } from "./films.js";
-import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes, keepFix, sendBackFix } from "../core/notes.js";
+import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes, keepFix, removeNote, restoreNote, sendBackFix, wasRemoved } from "../core/notes.js";
 import { FORMAT_ID_RE, MAX_FORMATS, isPictureSize, labelOfId, versionFormats } from "../core/formats.js";
 import { createBatch, latestBatch } from "../core/batches.js";
 import { activeRules, addRule, declineRule, keepRule, offerRule, removeRule, rulesPreamble, setRule, withRules } from "../core/rules.js";
@@ -52,7 +52,7 @@ import type { StoryboardService } from "./storyboard.js";
 import { slugify, uniqueId } from "../core/ids.js";
 import { buildState, planWarning } from "../core/plan.js";
 import {
-  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
+  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, noteRemovedEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
 } from "../core/logEvents.js";
 import { LOG_AREAS, LOG_MAX, changeLogFileName, logText, recentChanges } from "../core/logText.js";
 import { defaultRunner, measureMix, type LoudnessRunner } from "./loudness.js";
@@ -1042,7 +1042,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         versions: await Promise.all(v.versions.map(async (ver) => ({ ...ver, proxyNeed: await jobs.needNow(fromManifestPath(store.root, ver.file)) }))),
       })),
     );
-    return c.json({ version: VERSION, project: { ...project, videos }, script, notes, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: rules.rules });
+    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: rules.rules });
   });
 
   // ---- found: the project's other files (§20) ----
@@ -1234,10 +1234,13 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       const tmp = join(dir, `.${n.id}.${process.pid}.${randomUUID()}.tmp`);
       await writeFile(tmp, png);
       await renameRetry(tmp, join(store.root, rel));
-      await store.update("notes", (f) => {
+      const { result: kept } = await store.update("notes", (f) => {
         const x = f.notes.find((y) => y.id === n.id);
         if (x && !x.grab) x.markedFrame = rel;
+        return !!x;
       });
+      // Red, 4 Dec 2026: removed while its frame was drawn: the frame goes too (Undo draws it again).
+      if (!kept) await rm(join(store.root, rel), { force: true });
     })().catch((e: unknown) => console.error(`Rushes: couldn't save the frame for note ${n.id}: ${e instanceof Error ? e.message : String(e)}`));
     marking.add(work);
     void work.finally(() => marking.delete(work));
@@ -1308,6 +1311,36 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // Sending a fix back is the user's alone (the agent has no tool for it), so the line is theirs.
     await log.add(() => sentBackEvent(result), "user");
     return c.json({ note: withState(result) });
+  });
+
+  // Red, 4 Dec 2026 ("In order to remove a note, we just have a little cross on it… Add a little cross that removes it"):
+  // the user removes a note, whatever its state, and Undo puts it back exactly. The user's alone, as house rules are: the
+  // agent has no tool for either. The note is kept whole in notes.json's `removed` (removeNote), never served; a batch
+  // that sent it keeps its id, and every reader of a batch skips a note that isn't there. Its marked frame goes now and is
+  // drawn again when it comes back; its open Attention items clear.
+  const noteUserOnly = (c: Context, what: string) => {
+    if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a note.`, 403, "user_only");
+  };
+  app.delete("/api/notes/:id", async (c) => {
+    noteUserOnly(c, "remove");
+    const { result } = await store.update("notes", (f) => removeNote(f, c.req.param("id")));
+    if (result.markedFrame) await rm(join(store.root, result.markedFrame), { force: true }).catch(() => undefined);
+    await settleAttention(new Set([result.id]));
+    await log.add(() => noteRemovedEvent(result), "user");
+    return c.json({ removed: result.id });
+  });
+  app.post("/api/notes/:id/restore", async (c) => {
+    noteUserOnly(c, "put back");
+    const { result } = await store.update("notes", (f) => {
+      const n = restoreNote(f, c.req.param("id"));
+      // Its frame was removed with it: drawn again below, so the field never names a file that isn't there.
+      const framed = !!n.markedFrame;
+      delete n.markedFrame;
+      return { n, framed };
+    });
+    if (result.framed) markFrame(result.n);
+    await log.add(() => noteRemovedEvent(result.n, true), "user");
+    return c.json({ note: withState(result.n) });
   });
 
   // ---- §41: house rules ----
@@ -1428,13 +1461,19 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
 
   app.post("/api/replies", async (c) => {
     const b = await body(c, RepliesBody);
-    const { result } = await store.update("notes", (f) => b.replies.map((r) => applyReply(f, r)));
+    // Red, 4 Dec 2026: a note the user removed while the agent had it is skipped, not refused, so the agent's other replies
+    // still land; the answer names it. A note that never was is still refused.
+    const { result: out } = await store.update("notes", (f) => {
+      const removed = b.replies.filter((r) => wasRemoved(f, r.id)).map((r) => r.id);
+      return { notes: b.replies.filter((r) => !removed.includes(r.id)).map((r) => applyReply(f, r)), removed };
+    });
+    const result = out.notes;
     // §30: one line per film, so each film's Activity counts only its own notes.
     for (const [film, notes] of byFilm(result, (n) => n.video)) await log.add(() => repliesEvent(notes, film), by(c));
     // §35.5: a note marked done, or fixed in a version, clears its Attention items.
     const settled = new Set(b.replies.filter(replySettles).map((r) => r.id));
     if (settled.size > 0) await settleAttention(settled);
-    return c.json({ notes: result.map(withState) });
+    return c.json({ notes: result.map(withState), ...(out.removed.length ? { removed: out.removed, note: "The user removed these notes, so there is nothing to answer on them." } : {}) });
   });
 
   // ---- media ----
