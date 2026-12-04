@@ -1006,6 +1006,8 @@ export function App() {
             hasVisuals={!!tab("visuals")?.unlocked}
             assetsUnlocked={assetsUnlocked}
             found={foundUnseen ? { count: foundTotal(state.found?.counts), text: chip! } : null}
+            // Red, 4 Dec 2026: Theatre hides the tab row; the Review tabs open from Review itself.
+            reviewMenu={dv === "theatre" ? { rows: reviewRows, selected: stage, onPick: (v) => show(v as Stage) } : null}
             onPick={(ws) => (ws === "plan" ? planKey() : ws === "assets" ? showAssets() : ws === "visuals" ? show("visuals") : show(reviewLast as Stage))}
           />
         }

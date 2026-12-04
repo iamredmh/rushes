@@ -130,6 +130,8 @@ export function HiddenPill({ onShow }: { onShow(): void }) {
 
 /** The panels a pointer can pass through in Theatre while a drawing tool is on (the covered-corner fix). */
 const SEE_THROUGH = [".shell > .top", ".deskcols > .npanel", ".tl > .dock"];
+/** What never fades with its panel: the note field in the dock, which holds Draw (round 2), so the tool can be put down there. */
+const KEEP = ".tl > .dock .dnote";
 
 /**
  * In Theatre, with the box tool on, a floating panel under the pointer fades to a ghost and lets the drawing through to
@@ -137,16 +139,15 @@ const SEE_THROUGH = [".shell > .top", ".deskcols > .npanel", ".tl > .dock"];
  */
 export function seeThrough(): () => void {
   const els = () => SEE_THROUGH.map((s) => document.querySelector<HTMLElement>(s)).filter((e): e is HTMLElement => !!e);
+  const over = (r: DOMRect, e: PointerEvent, pad: number) => e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad;
   const move = (e: PointerEvent) => {
-    for (const el of els()) {
-      const r = el.getBoundingClientRect();
-      const inside = e.clientX >= r.left - 6 && e.clientX <= r.right + 6 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6;
-      el.classList.toggle("ghost", inside);
-    }
+    const keep = document.querySelector<HTMLElement>(KEEP);
+    const kept = !!keep && over(keep.getBoundingClientRect(), e, 0);
+    for (const el of els()) el.classList.toggle("dvghost", !kept && over(el.getBoundingClientRect(), e, 6));
   };
   window.addEventListener("pointermove", move);
   return () => {
     window.removeEventListener("pointermove", move);
-    for (const el of els()) el.classList.remove("ghost");
+    for (const el of els()) el.classList.remove("dvghost");
   };
 }

@@ -201,6 +201,9 @@ export function Picture({
   // the box through to the picture. Drawing one turns the tool off (up, below), and the panels come back.
   const cutView = useContext(CutViewContext);
   useEffect(() => (cutView.view === "theatre" && boxMode ? seeThrough() : undefined), [cutView.view, boxMode]);
+  // Red, 4 Dec 2026: the note box sits in the dock in Theatre, and in Cutting room and Tracks while the notes are closed,
+  // so there is always somewhere to write; else at the foot of the notes. `dockSlot` is the dock's place for it.
+  const [dockSlot, setDockSlot] = useState<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null);
   // The overlay's size, kept only so the picture's rect (below) follows a resized window.
   const [overlaySize, setOverlaySize] = useState({ w: 0, h: 0 });
@@ -223,6 +226,7 @@ export function Picture({
   const clearSelection = () => setAim("frame");
   const openNoteBox = useNoteBox(input);
   const desk = useContext(PanelContext);
+  const docked = cutView.view === "theatre" || (cutView.view !== null && !!desk && !desk.shown);
   // §27, 5.5: the level and mute, remembered per browser; §27, 5.4: the timeline's share of the column, once dragged.
   const [sound, setSound] = useVolume();
   const split = useSplit();
@@ -1109,6 +1113,7 @@ export function Picture({
           onFullScreen={fullScreen}
           // Red, 4 Dec 2026: loudness and Balance are Cutting room's tools; Theatre and Tracks leave them out.
           loudness={mix.inUse && (cutView.view === null || cutView.view === "cutting") ? <LoudnessReadout loudness={mix.loudness} balance={mix.balance} /> : null}
+          note={docked ? <div class="dnote" ref={setDockSlot} /> : null}
         />
 
         <SplitDivider column={columnRef} split={split} />
@@ -1165,6 +1170,23 @@ export function Picture({
       </div>
 
       <NotesPanel
+        dockAt={docked ? dockSlot : null}
+        // Draw is the Box tool, beside the field in the dock.
+        dockTools={
+          <button
+            type="button"
+            class="btn ghost ib sm dtool"
+            aria-label="Draw a box · B"
+            data-tip="Draw a box · B"
+            aria-pressed={boxMode}
+            onClick={(e) => {
+              if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
+              setBoxMode((m) => !m);
+            }}
+          >
+            <Icon name="box" />
+          </button>
+        }
         readOnly={readOnly}
         notes={listed}
         todoCount={ownTodo}

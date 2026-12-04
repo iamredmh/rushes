@@ -1,5 +1,5 @@
 import type { ComponentChildren, RefObject } from "preact";
-import { memo } from "preact/compat";
+import { createPortal, memo } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl } from "../api.js";
 import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
@@ -153,6 +153,13 @@ export interface NotesProps {
   cardCompare?(n: Note): ComponentChildren;
   /** The fix check: the card whose Send back line is open, when the page holds it (its X key); the list's own otherwise. */
   sendBack?: { id: string | null; set(id: string | null): void };
+  /**
+   * Desk views, round 2 (Red, 4 Dec 2026): the note box goes to the dock under the picture (Theatre always; Cutting room
+   * and Tracks while the notes are closed), drawn there as one field. Null or left out: at the foot of the list.
+   */
+  dockAt?: HTMLElement | null;
+  /** Buttons inside the docked field, before Add (the Timeline's Draw). */
+  dockTools?: ComponentChildren;
 }
 
 const FILTERS: readonly Filter[] = ["all", "todo", "done", "check"];
@@ -315,7 +322,7 @@ const NoteCard = memo(function NoteCard({ n, atT, atTOut, atFrom, label, tag, se
 /** The notes column used on every tab: list, filter, done circles and the note box. */
 export function Notes({
   notes, version, placeholder, attachments, inputRef, toast, onAdd, onSeek, onPick, onChanged, onTextChange, target, marks, onLabel, fixedTimes, selectedId,
-  formatTag, cardExtra, formatScope, listFooter, readOnly, instead, filter: shownFilter, agent, cardCompare, sendBack,
+  formatTag, cardExtra, formatScope, listFooter, readOnly, instead, filter: shownFilter, agent, cardCompare, sendBack, dockAt, dockTools,
 }: NotesProps) {
   const [ownFilter, setFilter] = useState<Filter>("all");
   const filter = shownFilter ?? ownFilter;
@@ -371,6 +378,155 @@ export function Notes({
     }
   };
 
+  // The target menu, its line, the marks, the format switch and the box: at the foot of the list, or (docked) as one field
+  // in the dock, its target menu and attachments inside the field and its marks and format switch beside it.
+  const targetMenu = target?.menu ? (
+    <span class="onwrap">
+      <select
+        class="sel ntsel"
+        aria-label="Aim the note at"
+        value={target.menu.value}
+        onChange={(e) => {
+          const el = e.target as HTMLSelectElement;
+          target.menu!.onChange(el.value);
+          // So the keys go back to the transport rather than the menu.
+          el.blur();
+        }}
+      >
+        {target.menu.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <Icon name="chev" />
+    </span>
+  ) : null;
+  const clearTarget = target?.onClear ? (
+    <button type="button" class="btn ghost ib sm ntclear" aria-label="Clear the selection · Esc" data-tip="Clear the selection · Esc" onClick={target.onClear}>
+      <Icon name="x" />
+    </button>
+  ) : null;
+  const marksRow = marks ? (
+    <div class="row" role="group" aria-label="Marks">
+      {MARK_KINDS.map(({ kind, label }) => {
+        const m = marks.value.find((x) => x.kind === kind);
+        return (
+          <span class="markc">
+            <button type="button" class="chip" aria-pressed={!!m} onClick={() => marks.onChange(toggleMark(marks.value, kind))}>{label}</button>
+            {m?.db !== undefined && (
+              <span class="onwrap">
+                <select
+                  class="sel dbsel"
+                  aria-label={`${label} by`}
+                  value={String(m.db)}
+                  onChange={(e) => {
+                    const el = e.target as HTMLSelectElement;
+                    marks.onChange(setMarkDb(marks.value, kind, Number(el.value)));
+                    el.blur();
+                  }}
+                >
+                  {MARK_DB.map((d) => <option value={String(d)}>{d} dB</option>)}
+                </select>
+                <Icon name="chev" />
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  ) : null;
+  const scope = formatScope ? (
+    <FormatScope
+      name="This note applies to"
+      label={formatScope.label}
+      width={formatScope.width}
+      height={formatScope.height}
+      value={formatScope.value}
+      onChange={formatScope.onChange}
+      lockedReason={formatScope.lockedReason}
+    />
+  ) : null;
+  const textBox = (docked: boolean) => (
+    <textarea
+      ref={box}
+      class="input"
+      rows={docked ? 1 : 2}
+      aria-label="New note"
+      placeholder={docked ? `${placeholder}…` : placeholder}
+      value={text}
+      onInput={(e) => {
+        const value = (e.target as HTMLTextAreaElement).value;
+        setText(value);
+        onTextChange?.(value.trim() !== "");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          void submit();
+        }
+        if (e.key === "Escape") {
+          // An empty box lets go of the selection too (§27, 5.7), so the next note is on this frame again.
+          if (text.trim() === "") target?.onClear?.();
+          (e.target as HTMLTextAreaElement).blur();
+        }
+      }}
+    />
+  );
+  const addButton = (
+    <button class="btn primary ib sm send" data-tip="Add note  ↵" aria-label="Add note" onClick={() => void submit()}>
+      <Icon name="send" />
+    </button>
+  );
+  const composer = (docked: boolean) =>
+    docked ? (
+      <div class="comp dcomp" hidden={readOnly}>
+        <div class="dfield">
+          {target && (targetMenu || clearTarget) && (
+            <span class="dtarget" role="group" aria-label="Note target" data-tip={target.label}>
+              {targetMenu}
+              {clearTarget}
+            </span>
+          )}
+          {attachments && <span class="datt">{attachments}</span>}
+          {textBox(true)}
+          {dockTools}
+          {addButton}
+        </div>
+        {marksRow}
+        {scope && <span class="dscope" data-tip={formatScope!.hint}>{scope}</span>}
+      </div>
+    ) : (
+      <div class="comp" hidden={readOnly}>
+        {target && (
+          <div class="row ntarget" role="group" aria-label="Note target">
+            {targetMenu}
+            {(() => {
+              // The first line: the menu and the time; the second: the name, which wraps to two lines before it is cut
+              // short, whole in its tooltip. The name is left out while it only repeats the menu's choice. The parts
+              // read as one label (with " · " between them) to anything that reads the line's text.
+              const when = target.when ?? null;
+              const name = target.name ?? (when === null ? target.label : "");
+              const showName = name !== "" && name !== target.menu?.options.find((o) => o.value === target.menu!.value)?.label;
+              if (when === null && !showName) return null;
+              return (
+                <span class="ntl" data-target="">
+                  {when !== null && <span class="ntwhen">{when}</span>}
+                  {when !== null && showName && <span class="ntsep"> · </span>}
+                  {showName && <span class="ntname tip-wrap tip-start" data-tip={name}><span class="ntclamp">{name}</span></span>}
+                </span>
+              );
+            })()}
+            {clearTarget}
+          </div>
+        )}
+        {marksRow}
+        {scope && <div class="row">{scope}</div>}
+        {attachments && <div class="row">{attachments}</div>}
+        <div class="cbox">
+          {textBox(false)}
+          {addButton}
+        </div>
+        {formatScope && <p class="fhint">{formatScope.hint}</p>}
+      </div>
+    );
+
   return (
     <div class="panel side notes" role="region" aria-label="Notes">
       {shownFilter === undefined && (
@@ -404,124 +560,7 @@ export function Notes({
         })}
         {footer}
       </div>
-      <div class="comp" hidden={readOnly}>
-        {target && (
-          <div class="row ntarget" role="group" aria-label="Note target">
-            {target.menu ? (
-              <span class="onwrap">
-                <select
-                  class="sel ntsel"
-                  aria-label="Aim the note at"
-                  value={target.menu.value}
-                  onChange={(e) => {
-                    const el = e.target as HTMLSelectElement;
-                    target.menu!.onChange(el.value);
-                    // So the keys go back to the transport rather than the menu.
-                    el.blur();
-                  }}
-                >
-                  {target.menu.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-                <Icon name="chev" />
-              </span>
-            ) : null}
-            {(() => {
-              // The first line: the menu and the time; the second: the name, which wraps to two lines before it is cut
-              // short, whole in its tooltip. The name is left out while it only repeats the menu's choice. The parts
-              // read as one label (with " · " between them) to anything that reads the line's text.
-              const when = target.when ?? null;
-              const name = target.name ?? (when === null ? target.label : "");
-              const showName = name !== "" && name !== target.menu?.options.find((o) => o.value === target.menu!.value)?.label;
-              if (when === null && !showName) return null;
-              return (
-                <span class="ntl" data-target="">
-                  {when !== null && <span class="ntwhen">{when}</span>}
-                  {when !== null && showName && <span class="ntsep"> · </span>}
-                  {showName && <span class="ntname tip-wrap tip-start" data-tip={name}><span class="ntclamp">{name}</span></span>}
-                </span>
-              );
-            })()}
-            {target.onClear && (
-              <button type="button" class="btn ghost ib sm ntclear" aria-label="Clear the selection · Esc" data-tip="Clear the selection · Esc" onClick={target.onClear}>
-                <Icon name="x" />
-              </button>
-            )}
-          </div>
-        )}
-        {marks && (
-          <div class="row" role="group" aria-label="Marks">
-            {MARK_KINDS.map(({ kind, label }) => {
-              const m = marks.value.find((x) => x.kind === kind);
-              return (
-                <span class="markc">
-                  <button type="button" class="chip" aria-pressed={!!m} onClick={() => marks.onChange(toggleMark(marks.value, kind))}>{label}</button>
-                  {m?.db !== undefined && (
-                    <span class="onwrap">
-                      <select
-                        class="sel dbsel"
-                        aria-label={`${label} by`}
-                        value={String(m.db)}
-                        onChange={(e) => {
-                          const el = e.target as HTMLSelectElement;
-                          marks.onChange(setMarkDb(marks.value, kind, Number(el.value)));
-                          el.blur();
-                        }}
-                      >
-                        {MARK_DB.map((d) => <option value={String(d)}>{d} dB</option>)}
-                      </select>
-                      <Icon name="chev" />
-                    </span>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-        )}
-        {formatScope && (
-          <div class="row">
-            <FormatScope
-              name="This note applies to"
-              label={formatScope.label}
-              width={formatScope.width}
-              height={formatScope.height}
-              value={formatScope.value}
-              onChange={formatScope.onChange}
-              lockedReason={formatScope.lockedReason}
-            />
-          </div>
-        )}
-        {attachments && <div class="row">{attachments}</div>}
-        <div class="cbox">
-          <textarea
-            ref={box}
-            class="input"
-            rows={2}
-            aria-label="New note"
-            placeholder={placeholder}
-            value={text}
-            onInput={(e) => {
-              const value = (e.target as HTMLTextAreaElement).value;
-              setText(value);
-              onTextChange?.(value.trim() !== "");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void submit();
-              }
-              if (e.key === "Escape") {
-                // An empty box lets go of the selection too (§27, 5.7), so the next note is on this frame again.
-                if (text.trim() === "") target?.onClear?.();
-                (e.target as HTMLTextAreaElement).blur();
-              }
-            }}
-          />
-          <button class="btn primary ib sm send" data-tip="Add note  ↵" aria-label="Add note" onClick={() => void submit()}>
-            <Icon name="send" />
-          </button>
-        </div>
-        {formatScope && <p class="fhint">{formatScope.hint}</p>}
-      </div>
+      {dockAt ? createPortal(composer(true), dockAt) : composer(false)}
       {readOnly && instead && <p class="ninstead">{instead}</p>}
     </div>
   );

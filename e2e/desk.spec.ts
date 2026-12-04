@@ -1254,16 +1254,21 @@ test.describe("the notes panel", () => {
     await expect(box(page)).toHaveValue("Keep this");
   });
 
-  test("N and the Note tool show the hidden panel on its Notes tab and focus the note box", async ({ page, rushes }) => {
+  // Red, 4 Dec 2026 (desk views): with the panel hidden the note box sits in the dock under the picture, so N writes there.
+  const dockBox = (page: Page) => page.locator(".tl > .dock").getByRole("textbox", { name: "New note" });
+  test("N and the Note tool focus the note box: in the dock while the panel is hidden, on the panel's Notes tab from Activity", async ({ page, rushes }) => {
     await rushes.addCut();
     await page.goto(rushes.url);
     await videoReady(page);
     await page.keyboard.press("\\");
     await expect(notesPanel(page)).toBeHidden();
     await page.keyboard.press("n");
+    await expect(dockBox(page)).toBeFocused();
+    await expect(notesPanel(page)).toBeHidden();
+    await dockBox(page).blur();
+    await page.keyboard.press("\\");
     await expect(notesPanel(page)).toBeVisible();
-    await expect(box(page)).toBeFocused();
-    // From Activity too: back on Notes, with the box focused.
+    // From Activity: back on Notes, with the box focused.
     await box(page).blur();
     await panelTab(page, "Activity").click();
     await page.locator("main.body").click({ position: { x: 5, y: 5 } });
@@ -1274,8 +1279,8 @@ test.describe("the notes panel", () => {
     await page.keyboard.press("\\");
     await expect(notesPanel(page)).toBeHidden();
     await toolButton(page, "Note").click();
-    await expect(notesPanel(page)).toBeVisible();
-    await expect(box(page)).toBeFocused();
+    await expect(notesPanel(page)).toBeHidden();
+    await expect(dockBox(page)).toBeFocused();
   });
 
   test("at 1000 px N and the Note tool open the drawer and focus the note box, on the Timeline and on a Voice tab", async ({ page, rushes }) => {

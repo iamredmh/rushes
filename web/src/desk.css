@@ -805,7 +805,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell.dv-theatre .npanel > .ntabs, .shell.dv-theatre .npanel > .ntabpanel, .shell.dv-theatre .npanel > .nfoot { background: transparent; }
 
 /* The covered corner: with the box tool on, a panel under the pointer turns to a ghost (seeThrough in views.tsx); H hides them all. */
-.shell.dv-theatre .ghost { opacity: 0.08 !important; pointer-events: none !important; transition: opacity 0.15s; }
+.shell.dv-theatre .dvghost { opacity: 0.08 !important; pointer-events: none !important; transition: opacity 0.15s; }
 .shell.dv-hid > .top, .shell.dv-hid .npanel, .shell.dv-hid .tl > .dock, .shell.dv-hid .monitor .tools { opacity: 0; pointer-events: none; }
 .dvpill { position: absolute; left: 50%; bottom: 22px; z-index: 41; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--g-edge); border-radius: 99px; background: var(--g-pill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: var(--k-text); font: inherit; font-size: var(--t-ui); cursor: pointer; animation: dvquiet 3s ease-in forwards; }
 .dvpill:hover, .dvpill:focus-visible { animation: none; opacity: 1; }
@@ -817,3 +817,58 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell.dv-tracks.dv-pip .tl > .monitor { flex: 0 0 30%; min-height: 160px; }
 .shell.dv-tracks .dock > .tlsplit { display: none; }
 .shell.dv-tracks .dock > .tlpanel { flex: 1 1 auto; height: auto !important; }
+
+/* ---- Desk views, round 2 (Red, 4 Dec 2026). Theatre's Review tabs: Review names the tab you're on, and the tabs open in
+   a glass flyout under it on hover or focus (ReviewMenu). Hidden with visibility, so a closed flyout takes no clicks and
+   no focus. The ::before bridges the gap, so the pointer can cross from Review to the flyout. ---- */
+.rv { position: relative; display: inline-flex; }
+.rv .rvtab { font-weight: 500; color: var(--text-2); }
+.rvfly {
+  position: absolute; top: calc(100% + 12px); left: 50%; z-index: 45; display: flex; gap: 2px; padding: 4px;
+  border: 1px solid var(--g-edge); border-radius: 12px; background-color: var(--g-pill) !important; box-shadow: 0 14px 34px -12px var(--g-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); white-space: nowrap;
+  transform: translate(-50%, -4px); opacity: 0; visibility: hidden; transition: opacity 0.18s, transform 0.18s, visibility 0s 0.18s;
+}
+.rvfly::before { content: ""; position: absolute; left: 0; right: 0; top: -16px; height: 16px; }
+.rv.open .rvfly { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.18s, transform 0.18s; }
+.rvfly .tab { position: relative; gap: 6px; height: 30px; padding: 0 11px; margin: 0; border: 0; border-radius: 8px; color: var(--k-text-2); font-size: var(--t-ui); font-weight: 500; }
+.rvfly .tab .ic { width: 15px; height: 15px; }
+.rvfly .tab:hover, .rvfly .tab:focus-visible { background: var(--g-hover); color: var(--k-text); outline: none; }
+.rvfly .tab[aria-checked="true"], .rvfly .tab[aria-checked="true"]:hover { background: var(--g-chosen); color: var(--g-chosen-text); }
+.rvfly .tab[data-locked="true"] { color: var(--k-text-3); }
+.rvfly .tab .dot { position: absolute; top: 5px; right: 3px; width: 6px; height: 6px; }
+.rvfly [data-tip] { --tip-side: below; --tip-size: small; }
+
+/* The note box in the dock (Red, 4 Dec 2026): in Theatre, and in Cutting room and Tracks while the notes are closed. The
+   transport becomes one line: play, the timecode, the field, then the sound. The field holds the target menu, a box or
+   frame waiting to go on the note, the words, Draw and Add; the marks and the format switch sit beside it. */
+.transport.hasnote { display: flex; gap: 10px; }
+.transport.hasnote > .tmid { order: 0; flex: none; }
+.transport.hasnote > .tleft { order: 1; flex: none; }
+.transport.hasnote > .dnote { order: 2; flex: 1 1 auto; min-width: 0; }
+.transport.hasnote > .tright { order: 3; flex: none; }
+.comp.dcomp { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; font-size: var(--t-ui); }
+.dcomp .dfield { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 3px 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.dcomp .dfield:focus-within { border-color: var(--accent); }
+.dcomp .dfield > .input { flex: 1 1 auto; min-width: 80px; height: 28px; min-height: 0; max-height: 76px; padding: 5px 6px; border: 0; border-radius: 0; background: transparent; font-size: var(--t-ui); line-height: 18px; field-sizing: content; }
+.dcomp .dfield > .input:focus { border: 0; }
+.dcomp .send { position: static; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; }
+.dcomp .send .ic, .dcomp .dtool .ic { width: 14px; height: 14px; }
+.dcomp .dtool { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 6px; }
+.dcomp .dtool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-2); }
+.dcomp .dtarget { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.dcomp .ntsel { height: 24px; padding: 0 24px 0 8px; border-radius: 6px; background: var(--hover); color: var(--text); font-size: var(--t-small); }
+.dcomp .onwrap svg.ic { right: 6px; width: 12px; height: 12px; }
+.dcomp .ntclear { width: 22px; height: 22px; padding: 0; }
+.dcomp .ntclear .ic { width: 12px; height: 12px; }
+.dcomp .datt { display: inline-flex; gap: 4px; flex: none; }
+.dcomp .chipx { height: 24px; padding: 0 4px 0 8px; font-size: var(--t-small); }
+.dcomp > .row[aria-label="Marks"] { display: flex; flex: none; flex-wrap: nowrap; gap: 4px; }
+.dcomp > .row[aria-label="Marks"] .chip { height: 26px; padding: 0 8px; font-size: var(--t-small); }
+.dcomp .dscope { flex: none; }
+.dcomp [data-tip] { --tip-side: above; --tip-size: small; }
+/* Theatre's field: the mockup's taller, rounder pill on the glass. */
+.shell.dv-theatre .dock > .transport { height: auto; min-height: 42px; padding: 10px 12px 4px; }
+.shell.dv-theatre .dcomp .dfield { min-height: 38px; padding-left: 6px; border-color: transparent; border-radius: 12px; background: var(--g-field); }
+.shell.dv-theatre .dcomp .dfield:focus-within { border-color: var(--g-line-2); }
+.shell.dv-theatre .dcomp .ntsel { background: var(--g-field); }

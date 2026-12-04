@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, videoReady, monitor, notesPanel, timelinePanel, toolStrip } from "./fixture.js";
+import { expect, test, videoReady, monitor, notesPanel, timelinePanel, toolButton, toolStrip } from "./fixture.js";
 
 // The cut's three views (Red, 3 Dec 2026): Theatre floats the panels over a full-screen picture, Cutting room is the
 // desk as it was, Tracks puts the picture away. Shift 1-3 and ` switch; H hides Theatre's panels; the box tool sees
@@ -70,13 +70,148 @@ test("in Theatre, H hides the panels and the box tool draws through a panel", as
   await expect(async () => {
     await page.mouse.move(x - 4, y);
     await page.mouse.move(x, y);
-    await expect(notesPanel(page)).toHaveClass(/ghost/, { timeout: 500 });
+    await expect(notesPanel(page)).toHaveClass(/dvghost/, { timeout: 500 });
   }).toPass({ timeout: 5000 });
   await page.mouse.down();
   await page.mouse.move(x + 80, y + 50, { steps: 5 });
   await page.mouse.up();
   // The box is drawn (it waits on the note box as an attachment), the tool is back to Select and the panel is solid again.
   await expect(page.getByRole("button", { name: "Remove box" })).toBeVisible();
-  await expect(notesPanel(page)).not.toHaveClass(/ghost/);
+  await expect(notesPanel(page)).not.toHaveClass(/dvghost/);
   await expect(toolStrip(page)).toBeVisible();
+});
+
+// ---- Round 2 (Red, 4 Dec 2026): Review's tabs in Theatre, and where the note box sits. ----
+
+const reviewButton = (page: Page) => page.getByRole("tablist", { name: "Workspaces" }).getByRole("tab", { name: /^Review/ });
+const flyout = (page: Page) => page.getByRole("menu", { name: "Review tabs" });
+const dockBox = (page: Page) => dock(page).getByRole("textbox", { name: "New note" });
+const panelBox = (page: Page) => notesPanel(page).getByRole("textbox", { name: "New note" });
+
+test("in Theatre the Review tabs open under Review on hover or focus; a click toggles them, Escape and a pick close them", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  await rushes.addVariant("voice", "Gerald", { round: "Round 1", seconds: 2, freq: 220 });
+  await page.goto(rushes.url);
+  await videoReady(page);
+  // Cutting room keeps the row; Review is a plain tab there.
+  await expect(page.locator(".rtabrow")).toBeVisible();
+  await expect(reviewButton(page)).not.toHaveAttribute("aria-haspopup", "menu");
+  await expect(flyout(page)).toHaveCount(0);
+
+  await page.keyboard.press("Shift+Digit1");
+  await expect(shell(page)).toHaveClass(/dv-theatre/);
+  await expect(page.locator(".rtabrow")).toBeHidden();
+  await expect(reviewButton(page)).toHaveAttribute("aria-haspopup", "menu");
+  await expect(flyout(page)).toBeHidden();
+
+  // Hover: the flyout, with each tab's count and its new takes.
+  await reviewButton(page).hover();
+  await expect(flyout(page)).toBeVisible();
+  await expect(flyout(page).getByRole("menuitemradio")).toHaveText([/^Timeline/, /^Voice\s*1 new/, /^Music/, /^Effects/]);
+  await expect(flyout(page).getByRole("menuitemradio", { name: /^Timeline/ })).toHaveAttribute("aria-checked", "true");
+  // Escape closes it while the pointer is still there; it comes back when the pointer does.
+  await page.keyboard.press("Escape");
+  await expect(flyout(page)).toBeHidden();
+  await page.mouse.move(700, 450);
+  await reviewButton(page).hover();
+  await expect(flyout(page)).toBeVisible();
+  // A click toggles it.
+  await reviewButton(page).click();
+  await expect(flyout(page)).toBeHidden();
+  await reviewButton(page).click();
+  await expect(flyout(page)).toBeVisible();
+  await expect(flyout(page).getByRole("menuitemradio", { name: /^Timeline/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(flyout(page)).toBeHidden();
+  await expect(reviewButton(page)).toBeFocused();
+  await page.mouse.move(700, 450);
+
+  // From the keyboard: focus shows it, ↓ goes in, the arrows move along it, Enter picks and closes it.
+  await reviewButton(page).blur();
+  await reviewButton(page).focus();
+  await expect(flyout(page)).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(flyout(page).getByRole("menuitemradio", { name: /^Timeline/ })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(flyout(page).getByRole("menuitemradio", { name: /^Voice/ })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(flyout(page).getByRole("menuitemradio", { name: /^Timeline/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(flyout(page)).toBeHidden();
+
+  // Tracks keeps the row too.
+  await page.keyboard.press("Shift+Digit3");
+  await expect(page.locator(".rtabrow")).toBeVisible();
+  await expect(reviewButton(page)).not.toHaveAttribute("aria-haspopup", "menu");
+});
+
+test("the note box: in Theatre's dock; at the foot of the notes in Cutting room and Tracks, in the dock while they're closed", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  // Cutting room: at the foot of the notes, above Send.
+  await expect(panelBox(page)).toBeVisible();
+  await expect(dockBox(page)).toHaveCount(0);
+
+  // Theatre: one field in the dock, with its target menu and Draw; the panel has none.
+  await page.keyboard.press("Shift+Digit1");
+  await expect(dockBox(page)).toBeVisible();
+  await expect(panelBox(page)).toHaveCount(0);
+  await expect(dockBox(page)).toHaveAttribute("placeholder", /^Note at 0:00\.00…$/);
+  await page.keyboard.press("n");
+  await expect(dockBox(page)).toBeFocused();
+  await page.keyboard.type("Hold the title a beat longer.");
+  await page.keyboard.press("Enter");
+  await expect(notesPanel(page).locator(".list > .note .nx")).toHaveText(["Hold the title a beat longer."]);
+  await expect(dockBox(page)).toHaveValue("");
+  // What the note is on: The whole mix from the dock's menu, and Draw is the box tool.
+  const aim = dock(page).getByRole("combobox", { name: "Aim the note at" });
+  await aim.selectOption({ label: "The whole mix" });
+  await expect(aim).toHaveValue("mix");
+  await dock(page).getByRole("button", { name: "Clear the selection · Esc" }).click();
+  await expect(aim).toHaveValue("frame");
+  const draw = dock(page).getByRole("button", { name: "Draw a box · B" });
+  await draw.click();
+  await expect(draw).toHaveAttribute("aria-pressed", "true");
+  await expect(toolButton(page, "Box")).toHaveAttribute("aria-pressed", "true");
+  await draw.click();
+  await expect(draw).toHaveAttribute("aria-pressed", "false");
+
+  // Cutting room with the notes closed: in the dock, and N writes there without opening them; a half-typed note goes along.
+  await page.keyboard.press("Shift+Digit2");
+  await panelBox(page).fill("Half a thought");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("\\");
+  await expect(notesPanel(page)).toBeHidden();
+  await expect(dockBox(page)).toHaveValue("Half a thought");
+  await dockBox(page).blur();
+  await page.keyboard.press("n");
+  await expect(dockBox(page)).toBeFocused();
+  await expect(notesPanel(page)).toBeHidden();
+  await dockBox(page).blur();
+
+  // Tracks: the same, at the foot of the notes once they're open again.
+  await page.keyboard.press("Shift+Digit3");
+  await expect(dockBox(page)).toBeVisible();
+  await page.keyboard.press("\\");
+  await expect(notesPanel(page)).toBeVisible();
+  await expect(panelBox(page)).toHaveValue("Half a thought");
+  await expect(dockBox(page)).toHaveCount(0);
+});
+
+test("the format switch works from the dock", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addFormatsCut([{ width: 640, height: 360 }, { width: 360, height: 640 }]);
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await page.keyboard.press("Shift+Digit1");
+  const scope = dock(page).getByRole("radiogroup", { name: "This note applies to" });
+  await expect(scope.getByRole("radio", { name: /^This format/ })).toHaveAttribute("aria-checked", "true");
+  await scope.getByRole("radio", { name: "All formats" }).click();
+  await page.keyboard.press("n");
+  await page.keyboard.type("Drop the first sound.");
+  await page.keyboard.press("Enter");
+  await expect(notesPanel(page).locator(".list > .note .ftag.all")).toHaveText("All");
 });

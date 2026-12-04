@@ -69,12 +69,14 @@ export const PanelContext = createContext<PanelShared | null>(null);
 
 /**
  * Focuses a view's note box (N, the Note tool): the panel is shown on its Notes tab first when it is hidden, the drawer
- * is closed or Activity is on show, since a box inside a hidden panel cannot take focus.
+ * is closed or Activity is on show, since a box inside a hidden panel cannot take focus. A box in the dock (desk views,
+ * Red 4 Dec 2026: Theatre, or the notes closed) is always on screen, so it just takes focus.
  */
 export function useNoteBox(box: RefObject<HTMLTextAreaElement>): () => void {
   const desk = useContext(PanelContext);
   return () => {
-    if (desk && (!desk.shown || desk.log.open || desk.proxies?.open)) desk.revealNotes(() => box.current?.focus());
+    if (box.current?.closest(".dock")) box.current.focus();
+    else if (desk && (!desk.shown || desk.log.open || desk.proxies?.open)) desk.revealNotes(() => box.current?.focus());
     else box.current?.focus();
   };
 }

@@ -26,9 +26,10 @@ export interface Menu {
 
 /**
  * `count` rows; `find(text)` names the row typed text leads to, or null. Every key the menu handles stops in it, so a digit
- * does not switch workspace, Space does not play and an arrow does not step a frame behind it.
+ * does not switch workspace, Space does not play and an arrow does not step a frame behind it. `horizontal`: the rows sit
+ * in a line (Theatre's Review flyout), so Left and Right move through them as well as Up and Down.
  */
-export function useMenu(count: number, find?: (text: string) => number | null): Menu {
+export function useMenu(count: number, find?: (text: string) => number | null, horizontal = false): Menu {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
@@ -62,11 +63,11 @@ export function useMenu(count: number, find?: (text: string) => number | null): 
     if (e.key === "Tab") return close(false);
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const focused = rows.current.findIndex((el) => el === document.activeElement);
-    let to = moveActive(e.key, focused < 0 ? active : focused, count);
+    let to = moveActive(e.key, focused < 0 ? active : focused, count, horizontal);
     // A disabled row (Shelve film with no film) cannot take focus: the arrows step over it, Home and End to the nearest.
     const disabled = (i: number) => (rows.current[i] as HTMLButtonElement | null)?.disabled === true;
     const onward = e.key === "Home" ? "ArrowDown" : e.key === "End" ? "ArrowUp" : e.key;
-    for (let n = 0; to !== null && n < count && disabled(to); n++) to = moveActive(onward, to, count);
+    for (let n = 0; to !== null && n < count && disabled(to); n++) to = moveActive(onward, to, count, horizontal);
     if (to !== null && disabled(to)) to = null;
     if (to !== null) {
       e.preventDefault();
