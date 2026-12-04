@@ -68,6 +68,10 @@
   --g-chosen: rgba(255, 255, 255, 0.92);
   --g-chosen-text: #111;
   --g-field: rgba(255, 255, 255, 0.1);
+  /* Round 3: the playhead in Cutting room and Tracks, and Theatre's shade at the picture's top and foot. */
+  --ph: #ff4d4d;
+  --g-shade: rgba(0, 0, 0, 0.45);
+  --g-shade-2: rgba(0, 0, 0, 0.55);
   --shadow: rgba(0, 0, 0, 0.6);
   --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -144,6 +148,10 @@
   --g-chosen: rgba(255, 255, 255, 0.92);
   --g-chosen-text: #111;
   --g-field: rgba(255, 255, 255, 0.1);
+  /* Round 3: the playhead in Cutting room and Tracks, and Theatre's shade at the picture's top and foot. */
+  --ph: #e5383b;
+  --g-shade: rgba(0, 0, 0, 0.45);
+  --g-shade-2: rgba(0, 0, 0, 0.55);
   --shadow: rgba(0, 0, 0, 0.2);
 }
 

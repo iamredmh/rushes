@@ -21,6 +21,9 @@ const PATHS: Record<string, string> = {
   pause: '<path d="M8 5v14M16 5v14"/>',
   prev: '<path d="M15 6l-6 6 6 6"/>',
   next: '<path d="M9 6l6 6-6 6"/>',
+  // Round 3: Previous and Next note in the transport, a bar and a pointer as a player's skip buttons.
+  prevnote: '<path d="M6.5 6v12M18 6.5l-8 5.5 8 5.5z"/>',
+  nextnote: '<path d="M17.5 6v12M6 6.5l8 5.5-8 5.5z"/>',
   in: '<path d="M10 5H6v14h4"/><path d="M14 12h6M17 9l3 3-3 3"/>',
   out: '<path d="M14 5h4v14h-4"/><path d="M4 12h6M7 9l3 3-3 3"/>',
   // The desk's three views (Red, 3 Dec 2026): Theatre, a picture with play; Cutting room, docked panels; Timeline, lanes.

@@ -389,10 +389,11 @@ test("the tool strip has five tools, Select first and active, and B makes Box th
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("o");
   await expect(toolButton(page, "Select")).toHaveAttribute("aria-pressed", "true");
-  // The transport keeps play and the frame steps; the marking buttons are the strip's now.
+  // The transport keeps play, with Previous and Next note either side (round 3; the arrow keys step frames); the marking
+  // buttons are the strip's now.
   await expect(transport(page).getByRole("button", { name: "Play" })).toBeVisible();
-  await expect(transport(page).getByRole("button", { name: "Back one frame" })).toBeVisible();
-  await expect(transport(page).getByRole("button", { name: "Forward one frame" })).toBeVisible();
+  await expect(transport(page).getByRole("button", { name: "Previous note" })).toBeVisible();
+  await expect(transport(page).getByRole("button", { name: "Next note" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set in point" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Grab frame" })).toHaveCount(0);
 });
@@ -1739,8 +1740,9 @@ test("a sound's tab counts frames at the cut's frame rate, as the Timeline does"
   await page.goto(rushes.testUrl());
   await videoReady(page);
   await expect(statusBar(page)).toContainText("25 fps");
+  // Round 3: the Timeline's transport has Previous and Next note; a sound's tab steps frames from its buttons still.
   const step = transport(page).getByRole("button", { name: "Forward one frame · →" });
-  await step.click();
+  await page.keyboard.press("ArrowRight");
   await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^0:00\.04/);
   await page.keyboard.press("3");
   await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");

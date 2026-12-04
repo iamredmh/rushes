@@ -918,3 +918,65 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .svcr .kstick .ruler .span { bottom: 2px; height: 12px; }
 .svcr .take .kput.ib { width: 24px; padding: 0; justify-content: center; }
 .svcr .take .kput.ib .ic { width: 15px; height: 15px; }
+
+/* ---- Round 3, Task T (Red, 4 Dec 2026): the timeline's look, from the desk-views mockup. ---- */
+
+/* The Picture row: a frame from each shot run along its block, the number over it, and how many shots by the row's name.
+   A frame that won't load leaves the numbered block as it was (PictureTrack). */
+.ptrack .thead .pcount { margin-left: auto; color: var(--text-3); font: 400 var(--t-small) var(--mono); white-space: nowrap; }
+.pblock .pload { display: none; }
+.pblock.pthumb, .tracks .pblock.pthumb { padding: 0; border: 1px solid var(--line-2); border-radius: 4px; background-color: var(--black); background-size: auto 100%; background-repeat: repeat-x; background-position: left center; }
+.pblock.pthumb:hover, .tracks .pblock.pthumb:hover { background-color: var(--black); filter: brightness(1.15); }
+.pblock.pthumb[aria-current="true"], .tracks .pblock.pthumb[aria-current="true"] { border-color: var(--text-2); background-color: var(--black); background-size: auto 100%; background-repeat: repeat-x; background-position: left center; }
+.pblock.pthumb .plbl { position: absolute; left: 4px; bottom: 3px; padding: 0 5px; border-radius: 4px; background: var(--scrim); color: var(--on-black); font: 500 var(--t-small)/18px var(--mono); }
+.tracks.fitted > .ptrack.thumbed { min-height: 44px; max-height: 76px; }
+.kfoot .ptrack.thumbed .tlane { height: 48px; }
+
+/* The ruler's row shares its class with the agent's render rows (agent.css .rrow), whose padding and gap pushed the ruler
+   16 px right of the lanes under it: the playhead's head sat off its line. */
+.trow.rrow { padding: 0; gap: 0; border-radius: 0; }
+
+/* The playhead: red with a pointed head in Cutting room and Tracks; Theatre's stays white. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .playhead { background: var(--ph); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .ruler .playhead::before {
+  top: -1px; left: -5px; width: 0; height: 0; border: 6px solid transparent; border-top: 7px solid var(--ph); border-bottom: 0; border-radius: 0; background: none;
+}
+
+/* Theatre: a soft shade at the picture's top and foot, so the glass panels read over any picture (lighter while they're
+   hidden). The sound tabs' Theatre is as it was. */
+.shell.dv-theatre .tl:not(.soundtab) > .monitor .framebox::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity 0.25s;
+  background: linear-gradient(var(--g-shade), transparent 16%, transparent 62%, var(--g-shade-2));
+}
+.shell.dv-hid .tl:not(.soundtab) > .monitor .framebox::after { opacity: 0.35; }
+
+/* Theatre's slim dock (the Timeline's only): no row heads, the shots' frames under the ruler, a thin line per sound in its
+   colour, and the legend with Open tracks. Open tracks brings back the full rows, as before. */
+.shell.dv-theatre .tl > .dock.slim { height: auto; }
+.shell.dv-theatre .dock.slim > .tlpanel { flex: none; }
+.shell.dv-theatre .dock.slim .deskpanel .trow { grid-template-columns: minmax(0, 1fr); min-height: 0; border-bottom: 0; }
+.shell.dv-theatre .dock.slim .deskpanel .thead { display: none; }
+.shell.dv-theatre .dock.slim .tracks { display: flex; flex: none; flex-direction: column; gap: 4px; padding: 2px 0 6px; overflow: visible; }
+.shell.dv-theatre .dock.slim .tracks > .trow { flex: none; min-height: 0; }
+.shell.dv-theatre .dock.slim .tracks > .ptrack { order: -1; margin-bottom: 2px; }
+.shell.dv-theatre .dock.slim .ptrack .tlane { height: 34px; }
+.shell.dv-theatre .dock.slim .pblock { top: 0; bottom: 0; }
+.shell.dv-theatre .dock.slim .pblock.pthumb .plbl { display: none; }
+.shell.dv-theatre .dock.slim .strack .tlane { height: 10px; }
+.shell.dv-theatre .dock.slim .strack :is(.wave, .pwave) { display: none; }
+.shell.dv-theatre .dock.slim .strack .sblock { top: 0; bottom: 0; padding: 0; border: 0; border-radius: 3px; background: var(--c); }
+.shell.dv-theatre .dock.slim .strack .sblock.stale { opacity: 0.6; }
+.shell.dv-theatre .dock.slim .strack .sblock.none { border: 1px dashed var(--line-2); background: none; }
+.shell.dv-theatre .dock.slim .strack .sblock .slbl { display: none; }
+.shell.dv-theatre .dock.slim .strack .cue { bottom: 0; height: 100%; color: var(--black); }
+.shell.dv-theatre .dock.slim .strack .tlane .mk { width: 6px; height: 6px; }
+.shell.dv-theatre .dock.slim .strack .tlane .span { top: 0; bottom: 0; }
+.dlegend { display: none; }
+.shell.dv-theatre .dock > .dlegend { display: flex; flex: none; align-items: center; gap: 14px; height: 32px; padding: 0 10px 4px 14px; color: var(--text-2); font-size: var(--t-small); }
+.dlkey { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dlkey i { width: 10px; height: 4px; border-radius: 2px; background: var(--c); }
+.dltog { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.dltog:hover { background: var(--hover); }
+.dltog:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dltog .ic { width: 13px; height: 13px; transform: rotate(180deg); }
+.dltog.open .ic { transform: none; }

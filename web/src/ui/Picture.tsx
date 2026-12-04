@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { typing } from "../lib.js";
 import { grabRefusal, liveFallbackText, type LiveFallback } from "../agent.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { api, mediaUrl, originalFrame } from "../api.js";
+import { api, mediaUrl, originalFrame, projectId } from "../api.js";
 import { noteTarget, rulerMarks, type Selection, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
 import {
   BOX_REASON, boxFrom, boxShowsOn, contentRect, fixPair, fixSideLabel, type FixSide, fmt, frameAt, noteFormatTag, noteTime, otherFormatNotes, placeNote, RESHAPE_MS, reshapeKeyframes, scopeHint, shotAt,
@@ -32,6 +32,8 @@ import { RowSizer, timelineWheel, ZoomRow } from "./desk/ZoomBar.js";
 import { DEFAULT_SPLIT, type ReviewClock, SplitDivider, splitPanel, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
 import { shortLabel } from "../versions.js";
 import { LiveFrame } from "./desk/LiveFrame.js";
+import { DockLegend, useOpenTracks } from "./desk/dock.js";
+import { noteJump } from "./desk/noteJump.js";
 
 /**
  * Before / After: the other cut's frame over the player, paused at the note's time there. Both sides stay loaded while
@@ -227,6 +229,9 @@ export function Picture({
   const openNoteBox = useNoteBox(input);
   const desk = useContext(PanelContext);
   const docked = cutView.view === "theatre" || (cutView.view !== null && !!desk && !desk.shown);
+  // Round 3 (Red, 4 Dec 2026): Theatre's dock is slim, thin lines under the shots, until Open tracks brings the full rows.
+  const [tracksOpen, setTracksOpen] = useOpenTracks(projectId() ?? "");
+  const slim = cutView.view === "theatre" && !tracksOpen;
   // §27, 5.5: the level and mute, remembered per browser; §27, 5.4: the timeline's share of the column, once dragged.
   const [sound, setSound] = useVolume();
   const split = useSplit();
@@ -813,6 +818,8 @@ export function Picture({
     seek(to);
     setSelectedId(n.id);
   };
+  // Round 3: Previous and Next note go to the notes the ruler marks, each selected as a click on its marker does.
+  const jump = noteJump(placed.map(({ n, at }) => ({ n, t: at.t! })), t, fps);
   /** A seek from the timeline (the ruler, a shot, a lane): it ends Before / After. */
   const seekHere = (to: number) => {
     setCompare(null);
@@ -1097,7 +1104,7 @@ export function Picture({
         </div>
 
         {/* Theatre floats these three as one glass dock; elsewhere the wrapper is display: contents and changes nothing. */}
-        <div class="dock">
+        <div class={`dock${slim ? " slim" : ""}`}>
         <Transport
           t={t}
           duration={duration}
@@ -1114,6 +1121,7 @@ export function Picture({
           // Red, 4 Dec 2026: loudness and Balance are Cutting room's tools; Theatre and Tracks leave them out.
           loudness={mix.inUse && (cutView.view === null || cutView.view === "cutting") ? <LoudnessReadout loudness={mix.loudness} balance={mix.balance} /> : null}
           note={docked ? <div class="dnote" ref={setDockSlot} /> : null}
+          notes={{ prev: jump.prev && (() => showNote(jump.prev!.n, jump.prev!.t)), next: jump.next && (() => showNote(jump.next!.n, jump.next!.t)) }}
         />
 
         <SplitDivider column={columnRef} split={split} />
@@ -1145,8 +1153,8 @@ export function Picture({
             onSeek={seekHere}
             notes={[...visible, ...takeNotes]}
             view={tv.view}
-            rowStyle={tracks.style}
-            sizer={(row) => <RowSizer row={row} name={row === "vo" ? "Voice" : row === "music" ? "Music" : row === "sfx" ? "Effects" : "Cut sound"} tracks={tracks} />}
+            rowStyle={slim ? undefined : tracks.style}
+            sizer={slim ? undefined : (row) => <RowSizer row={row} name={row === "vo" ? "Voice" : row === "music" ? "Music" : row === "sfx" ? "Effects" : "Cut sound"} tracks={tracks} />}
           />
           <PictureTrack
             shots={shots}
@@ -1160,12 +1168,23 @@ export function Picture({
               seekHere(shotSeek(start, fps));
             }}
             view={tv.view}
-            style={tracks.style("picture")}
-            sizer={<RowSizer row="picture" name="Picture" tracks={tracks} />}
+            style={slim ? undefined : tracks.style("picture")}
+            sizer={slim ? undefined : <RowSizer row="picture" name="Picture" tracks={tracks} />}
+            thumbs={ffmpeg ? { video: video.id, version: version.id } : null}
           />
           </div>
           <ZoomRow tv={tv} duration={duration} t={t} />
         </div>
+        {cutView.view === "theatre" && (
+          <DockLegend
+            lanes={[
+              ...mix.rows.map((r) => ({ name: r.lane === "vo" ? "Voice" : r.lane === "music" ? "Music" : "Effects", color: `var(--${r.lane})` })),
+              ...(mix.cut.shown ? [{ name: "Cut sound", color: "var(--pic)" }] : []),
+            ]}
+            open={tracksOpen}
+            onToggle={() => setTracksOpen(!tracksOpen)}
+          />
+        )}
         </div>
       </div>
 
