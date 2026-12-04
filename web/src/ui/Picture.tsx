@@ -931,7 +931,8 @@ export function Picture({
   // set at the box's corner, on the pin, or where the drawing starts.
   const shownNo = ((): { n: number; at: StrokePoint } | null => {
     if (!selected || !markHere) return null;
-    const n = markNumbers(visible.filter((x) => x.version === selected.version)).get(selected.id);
+    // The same set as the cards (markLabels): every picture note on that cut, whatever its format.
+    const n = markNumbers(notes.filter((x) => x.stage === "picture" && x.version === selected.version)).get(selected.id);
     const at: StrokePoint | null = shownBox ? [shownBox.x, shownBox.y] : shownPin ? [shownPin.x, shownPin.y] : shownDrawing?.strokes[0]?.[0] ?? null;
     return n !== undefined && at ? { n, at } : null;
   })();
