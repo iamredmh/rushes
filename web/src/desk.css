@@ -899,3 +899,22 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell.dv-theatre .sview .takes .kpick[aria-checked="true"] { border-color: var(--k-text); }
 .shell.dv-theatre .sview .takes .kpick[aria-checked="true"]::before { background: var(--k-text); }
 .shell.dv-theatre .sview .ruler { height: 30px; }
+
+/* Red, 4 Dec 2026: Cutting room's sound tab keeps the picture its Timeline size, so the takes get the room under it. Each
+   round's heading becomes a tag on its takes (the Archived and Not on this film fold lines stay), and the ruler is one
+   thin line of time with a slim notes band, which still holds the note markers and takes a click to seek. */
+.ksec { display: none; }
+/* A long take name keeps its room: the round tag gives way first (its full heading stays on hover). */
+/* Hidden from sight only: a screen reader still hears each round's heading, as on the other views. */
+.svcr .takes > .khd { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.svcr .ksec { display: inline-block; flex: 1000 1 0; min-width: 28px; max-width: max-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--raised); color: var(--text-3); font-size: var(--t-small); line-height: 18px; }
+.svcr .ksec.new { background: var(--todo-soft); color: var(--todo); }
+.svcr .ksec[data-tip] { --tip-side: below; --tip-wrap: wrap; --tip-max: min(420px, 80vw); }
+.svcr .takes > .trow.take { border-top: 1px solid var(--line); }
+.svcr .kstick .ruler { height: 30px; }
+.svcr .kstick .rband { height: 12px; bottom: 2px; }
+.svcr .kstick .ruler .mk { bottom: 4px; }
+.svcr .kstick .ruler .mk.ring { bottom: 2px; }
+.svcr .kstick .ruler .span { bottom: 2px; height: 12px; }
+.svcr .take .kput.ib { width: 24px; padding: 0; justify-content: center; }
+.svcr .take .kput.ib .ic { width: 15px; height: 15px; }

@@ -66,6 +66,12 @@ export interface LooseItem {
   none: boolean;
 }
 
+/** A round's heading as a tag (Red, 4 Dec 2026): "Round 2 · New", or just "Round 1" for the take in use and earlier ones. */
+export function secTag(sec: TakeListSection): string {
+  const round = sec.heading.split(" · ").slice(1)[0] ?? sec.heading;
+  return sec.kind === "fresh" ? `${round} · New` : round;
+}
+
 export interface TakeListSection {
   kind: "fresh" | "inUse" | "earlier";
   heading: string;
@@ -114,6 +120,8 @@ export interface TakesProps {
    * end, and the blocks of the takes not in use are dimmed.
    */
   useLabels?: boolean;
+  /** Cutting room (Red, 4 Dec 2026): Archive is an icon with its name on hover, so a take's name keeps its room. */
+  compact?: boolean;
 }
 
 /**
@@ -152,7 +160,7 @@ function cutWhenSlotShows(row: HTMLElement, name: HTMLElement): boolean {
 const sameCut = (a: Cut, b: Cut) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
 
 export function Takes(props: TakesProps) {
-  const { label, color, sections, away, loose, none, length, view, media, selected, marks, range, layers, onSelect, onPick, onUnpick, onPutAway, toast, useLabels } = props;
+  const { label, color, sections, away, loose, none, length, view, media, selected, marks, range, layers, onSelect, onPick, onUnpick, onPutAway, toast, useLabels, compact } = props;
   const pct = (s: number) => (view ? viewPct(s, view) : pctOf(s, length));
   // How much wider the cut is than the stretch on screen: the cues' label room grows with the zoom.
   const zoom = view && view.end > view.start && length > 0 ? length / (view.end - view.start) : 1;
@@ -218,7 +226,7 @@ export function Takes(props: TakesProps) {
     <h3 class="khd tip-wrap" data-h={text} data-tip={cut[`h:${text}`] ? text : undefined}>{text}</h3>
   );
 
-  const row = (it: TakeItem, put: "away" | "back" | null) => {
+  const row = (it: TakeItem, put: "away" | "back" | null, sec?: TakeListSection) => {
     const take = it.take;
     const current = it.key === selected;
     const shared = archiveTakesOff(it);
@@ -319,6 +327,13 @@ export function Takes(props: TakesProps) {
                 </button>
               )
             )}
+            {/* Red, 4 Dec 2026: in Cutting room the round's heading folds into a tag on each of its takes, so the takes fit under
+                the picture; its full words and the take's details are the tag's tooltip. Hidden in the other views (CSS). */}
+            {sec && put !== "back" && (
+              <span class={`ksec tip-start${sec.kind === "fresh" ? " new" : ""}`} data-tip={[sec.heading, details || null].filter(Boolean).join(". ")}>
+                {secTag(sec)}
+              </span>
+            )}
             {/* Red, 17 Nov 2026: no Films count on these rows (he knows where they're used), and the details and version at
                 the right-hand end, so the name has the rest of the width. */}
             <span class="sp" />
@@ -331,13 +346,13 @@ export function Takes(props: TakesProps) {
               ) : (
                 <button
                   type="button"
-                  class="btn ghost sm kput tip-end"
+                  class={`btn ghost sm kput tip-end${compact && put === "away" ? " ib" : ""}`}
                   aria-label={put === "away" ? "Archive" : "Restore"}
                   // Red, 16 Nov 2026: "Archive", not "Put away". On a take several films share, it takes it off this film only.
-                  data-tip={put === "away" && shared ? "Takes it off this film; it stays on its other films" : undefined}
+                  data-tip={put === "away" && shared ? `${compact ? "Archive: t" : "T"}akes it off this film; it stays on its other films` : compact && put === "away" ? "Archive" : undefined}
                   onClick={() => onPutAway(it, put === "away")}
                 >
-                  {put === "away" ? "Archive" : "Restore"}
+                  {compact && put === "away" ? <Icon name="shelve" /> : put === "away" ? "Archive" : "Restore"}
                 </button>
               )}
             </span>
@@ -437,7 +452,7 @@ export function Takes(props: TakesProps) {
         // Two rounds can share a name: keyed by place, not by heading.
         <Fragment key={`${s.kind}:${i}`}>
           {heading(s.heading)}
-          {s.items.map((it) => row(it, it.take.inUse ? null : "away"))}
+          {s.items.map((it) => row(it, it.take.inUse ? null : "away", s))}
         </Fragment>
       ))}
       {away.items.length > 0 && (

@@ -750,6 +750,7 @@ export function AudioStage(props: AudioStageProps) {
           onPutAway={(it, to) => void away(it, to)}
           toast={toast}
           useLabels={laid}
+          compact={laid && view === "cutting"}
         />
       </div>
       {/* Red, 16 Nov 2026: the scenes under the takes, out of their way, then the zoom bar, as on the Timeline. */}
@@ -817,7 +818,7 @@ export function AudioStage(props: AudioStageProps) {
     const sized = view === "cutting" ? splitPanel(split.split ?? DEFAULT_SPLIT, "tlpanel takespanel") : { class: "tlpanel takespanel", style: undefined };
     return (
       <div class="split deskcols">
-        <div class="tl soundtab sview" ref={columnRef}>
+        <div class={`tl soundtab sview${view === "cutting" ? " svcr" : ""}`} ref={columnRef}>
           <div class="monitor" ref={monitorRef} style={{ "--ar": String(aspect) }}>
             {toolStrip}
             {frame}
