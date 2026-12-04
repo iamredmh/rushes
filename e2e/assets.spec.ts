@@ -57,7 +57,8 @@ test("the ⋯ menu holds every file action, and works from the keyboard", async 
   // Focus alone shows the actions: Open in Review, then ⋯.
   await c.getByRole("button", { name: "Open in Review" }).focus();
   await expect.poll(() => opacity(c.locator(".ahov"))).toBe(1);
-  await page.keyboard.press("Tab");
+  // WebKit moves focus to buttons with Alt+Tab (Safari's own default).
+  await page.keyboard.press(test.info().project.name === "webkit" ? "Alt+Tab" : "Tab");
   const more = c.getByRole("button", { name: "Actions for Hero · v1" });
   await expect(more).toBeFocused();
   await page.keyboard.press("Enter");
