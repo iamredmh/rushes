@@ -37,7 +37,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await rushes.addCut();
     await page.goto(rushes.url);
     const tabs = page.getByRole("tablist", { name: "Notes panel" }).getByRole("tab");
-    await expect(tabs).toHaveText(["Notes", "Activity", "Proxies"]);
+    await expect(tabs).toHaveText(["Notes", "Activity", "Picks", "Proxies"]);
     const panel = await openProxiesTab(page);
     const presets = panel.getByRole("group", { name: "Quality" }).getByRole("checkbox");
     await expect(presets).toHaveCount(4);
@@ -48,10 +48,14 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await expect(panel.getByRole("switch", { name: "Always make proxies for this project" })).toHaveAttribute("aria-checked", "false");
     await expect(panel.getByRole("button", { name: /Make proxies for this cut/ })).toContainText("1");
     await expect(panel.getByRole("button", { name: /Make proxies for all films/ })).toContainText("1");
-    // The arrows move across the three tabs.
+    // The arrows move across the tabs: Picks (round 3, task N) sits between Activity and Proxies.
     await page.getByRole("tab", { name: "Proxies" }).press("ArrowLeft");
+    await expect(page.getByRole("tab", { name: "Picks" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Picks" }).press("ArrowLeft");
     await expect(page.getByRole("tab", { name: /^Activity/ })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("tab", { name: /^Activity/ }).press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Picks" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Picks" }).press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Proxies" })).toHaveAttribute("aria-selected", "true");
   });
 

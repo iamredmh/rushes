@@ -312,7 +312,8 @@ test("Undo goes back to the film only when the restore worked", async ({ page, r
   });
   await shelveCurrent(page);
   await expect(currentFilm(page)).toHaveText("Cutdown");
-  await page.getByRole("button", { name: "Undo" }).click();
+  // The toast's Undo, not the tool strip's (round 3, task N).
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
   // The restore failed: Hero is still shelved, and you are still on the film you were moved to, not on a view-only Hero.
   await expect(page.getByText("Could not restore")).toBeVisible();
   await expect(page.locator(".shbanner")).toHaveCount(0);
