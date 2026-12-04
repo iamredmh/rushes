@@ -23,7 +23,7 @@ Read the mockup for the look; the desk's own CSS tokens and components win where
   the mockups' gap, not a change.
 - **Mark numbers:** `markNumbers()` in `web/src/desk.ts` (already on desk-views, tested) numbers a cut's marked notes in
   time order. The card's label ("Box 1", "Pin 2", "Drawing 3") and the number on the picture both use it.
-- Still to settle with Red before they're built: Talk (voice notes) and the key map. Don't build either.
+- Talk (voice notes) is for later; the key map is settled (Task V) but builders D-T add no keys: Task V does them all.
 
 ## Rules for every task
 
@@ -117,4 +117,10 @@ CSS in its own block with a comment naming the task, and don't reformat or move 
 - Notes start closed in Tracks; each view remembers its own panels (notes open or folded, the bin, the small picture,
   Open tracks).
 - Panels glide into place between views instead of fading (respect reduced motion).
-- The key map, once Red settles it.
+- **The key map (Red picked the mockup's keys, 4 Dec 2026):** 1 / 2 / 3 switch to Theatre / Cutting room / Tracks; `
+  goes back and forth; H hides panels; N folds the notes; B shows the bin (Cutting room; elsewhere a toast says where it
+  lives); P shows the small picture (Tracks; elsewhere a toast); V Select; Esc as the mockup. What moves: the tabs
+  (Plan, timeline, sounds, Visuals, Assets) go from 1-8 to Shift+1-8; the Note tool from N to M (a marker, as in
+  Premiere); Box from B to R; Proxies from P to Shift+P. New: D Draw, T Point (a thumbtack). The keys sheet (?), every
+  tooltip, the docs and the e2e that press the old keys follow. Space, arrows, A, K, X, F, =/-, I/O and G stay.
+- Talk (voice notes): Red said later (4 Dec 2026). Not in round 3.
