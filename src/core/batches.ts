@@ -115,7 +115,7 @@ function stepsFor(stage: Stage): string {
           : AUDIO_STAGES.includes(stage)
           ? 'Use rushes_get_batch and rushes_get_picks, fix each note (marks such as "Fall" or "Quieter 3 dB" are part of the note), register the new variant, then rushes_reply.'
           : // §42.2: each Picture note carries the frame it was made on, its box outlined.
-            "Use rushes_get_batch, fix each note, then rushes_reply with a fixT for each and rushes_add_version for the new cut. Each note's `markedFrame` is the frame it was made on, with what the user marked on it in orange (a box round an area, a ring round a point, or the lines they drew): look at it before changing anything, and say in your reply what you changed in that area.";
+            "Use rushes_get_batch, fix each note, then rushes_reply with a fixT for each and rushes_add_version for the new cut. Each note's `markedFrame` is the frame it was made on, with what the user marked on it (in orange, a box round an area or a ring round a point; or the lines they drew, each in the colour they drew it, green, red or blue, so \"the green circle\" in the note is the green lines): look at it before changing anything, and say in your reply what you changed in that area.";
 }
 
 /** §31.2.2: the film a batch is about, by name, in a project with more than one film (with one, nothing changes). */
