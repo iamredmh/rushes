@@ -288,9 +288,12 @@ export function Brief({
   const approved = brief.status === "approved";
   const projectGlance = projectBrief?.exists ? glanceIndex(projectBrief.sections) : -1;
   return (
-    <div class="col ppage bpage">
+    // Red, 4 Dec 2026: an approved brief reads as a document, its sections headed text rather than cards. Edit stays on
+    // each section (and editing reopens the brief, as before).
+    <div class={`col ppage bpage${approved ? " bdoc" : ""}`}>
       <div class="shead">
         <h2>Brief</h2>
+        {approved && <span class="okt">Approved</span>}
         {brief.title && <span class="meta">{brief.title}</span>}
       </div>
       {projectBrief?.exists && (

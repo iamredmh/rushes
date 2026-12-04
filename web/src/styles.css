@@ -420,6 +420,37 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .ddel { color: var(--over); background: var(--over-soft); text-decoration: line-through; text-decoration-color: var(--over); border-radius: 2px; }
 .dins { color: var(--done); background: var(--done-soft); text-decoration: none; border-radius: 2px; }
 .edited .wl { font-weight: 500; }
+/* Red, 4 Dec 2026: the Script page reads like a script. One centred column about 760 px wide; each line its number and
+   time at the left, the words, and its approve control at the right. The words keep a quiet edge (every editable text
+   has one at rest) and no fill, so the page reads as text. */
+.ppage.spage { max-width: 760px; }
+.spage .shead .sprog { display: flex; align-items: center; gap: 10px; margin-left: auto; color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
+.spage .shead .sprog i { position: relative; display: block; width: 120px; height: 4px; overflow: hidden; border-radius: 2px; background: var(--raised); }
+.spage .shead .sprog b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width 0.3s; }
+.spage .shead .sall { height: 30px; padding: 0 12px; gap: 6px; font-size: 13px; }
+.spage .shead .sall svg.ic { width: 14px; height: 14px; }
+.srow.sline { grid-template-columns: 72px minmax(0, 1fr) 36px; gap: 14px; align-items: start; padding: 14px 4px 14px 8px; }
+.sline .no { display: grid; gap: 3px; padding-top: 7px; font: 500 12px var(--mono); color: var(--text-2); }
+.sline .no b { font: 600 12.5px var(--mono); color: var(--text); }
+.sline .no small { font-size: 11.5px; color: var(--text-3); }
+.sline .no .fit { width: 48px; margin-top: 6px; }
+.sline .input.pfield { padding: 6px 9px; border-color: var(--line); background: transparent; font-size: 15px; line-height: 1.5; }
+.sline .input.pfield:hover { border-color: var(--line-2); }
+.sline .input.pfield:focus { border-color: var(--accent); background: var(--app); }
+.sline.ap .input.pfield { color: var(--text-2); }
+.sline .dirin { height: 28px; padding: 0 9px; border-color: var(--line); background: transparent; font-size: 13px; font-style: italic; color: var(--text-2); }
+.sline .dirin:focus { font-style: normal; color: var(--text); background: var(--app); }
+.sline .adddir { justify-self: start; padding: 2px 9px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.sline:hover .adddir, .sline:focus-within .adddir, .sline .adddir:focus-visible { opacity: 1; }
+.sline .adddir:hover { color: var(--text); }
+@media (hover: none) { .sline .adddir { opacity: 1; } }
+.sline .sact { flex-direction: column; gap: 4px; }
+.sline .sact .okd { border: 1px solid var(--line-2); }
+.sline .sact .okd[aria-pressed="true"] { border-color: var(--done-line); }
+/* Flag shows when you hover or work in a line, and always once the line is flagged. */
+.sline .sact .flagd { opacity: 0; transition: opacity 0.15s; }
+.sline:hover .flagd, .sline:focus-within .flagd, .sline.fl .flagd { opacity: 1; }
+@media (hover: none) { .sline .sact .flagd { opacity: 1; } }
 .sfoot { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
 .fit { height: 4px; border-radius: 2px; background: var(--raised); position: relative; overflow: hidden; cursor: help; }
 .fit i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--done); }
@@ -617,6 +648,7 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 @media (max-width: 680px) {
   :root { --body-pad: 16px; }
   .sgrid, .sfoot, .brow, .sbrow { grid-template-columns: minmax(0, 1fr); }
+  .srow.sline { grid-template-columns: 56px minmax(0, 1fr) 36px; gap: 10px; }
   .sbid { grid-row: auto; }
   .sblow { grid-column: 1; }
   .when { grid-auto-flow: column; justify-content: start; align-items: center; gap: 12px; }
@@ -888,6 +920,19 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .bnotice p { margin: 0; font-size: 15px; line-height: 1.5; }
 .bproject { display: grid; gap: 12px; }
 .bproject.readonly .bcard { background: transparent; }
+/* Red, 4 Dec 2026: an approved brief reads as a document: one column of headed sections, no card edges; Edit shows on
+   hover or focus. The version and the day it was approved are not shown: brief.md keeps neither. */
+.ppage .shead .okt { padding: 2px 9px; border-radius: 99px; background: var(--done-soft); color: var(--done); font-size: 11.5px; font-weight: 600; }
+.bpage.bdoc { max-width: 760px; }
+.bdoc .bcards { gap: 0; }
+.bdoc .bcard, .bdoc .bcard.glance { gap: 4px; padding: 12px 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+.bdoc .bcard.changed { padding-left: 10px; border-left: 2px solid var(--todo); }
+.bdoc .bchead { min-height: 28px; }
+.bdoc .bchead h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+.bdoc .bread .markdown { color: var(--text); line-height: 1.6; }
+.bdoc .bchead .bedit { opacity: 0; transition: opacity 0.12s; }
+.bdoc .bcard:hover .bedit, .bdoc .bcard:focus-within .bedit { opacity: 1; }
+@media (hover: none) { .bdoc .bchead .bedit { opacity: 1; } }
 .bplabel { margin: 6px 0 0; color: var(--text-2); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 .bbuilds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 10px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); }
 .bbuilds > p { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-2); font-size: 14px; }
