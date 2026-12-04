@@ -13,6 +13,9 @@ import type { Store } from "../core/store.js";
 // §31.3: each film has its own: the first film's are the root file and the top-level baseline, every other film's are
 // films/<film-id>/<name> and the baseline kept under its id (core/films.ts filmPlace names them).
 
+/** What `.rushes/<key>.json` keeps for one file: its baseline and hash, and (the brief's) when it was last approved. */
+export type RecordState = { baseline: string; seen: string; approvedAt?: string | null; approvals?: number };
+
 /** A record is a page or two. Anything bigger than this is some other file, and is not read. */
 export const MAX_RECORD_BYTES = 1_000_000;
 
@@ -37,13 +40,13 @@ export abstract class RecordFile {
   }
 
   /** This file's baseline and hash, as `.rushes/<key>.json` holds them now. */
-  protected async state(): Promise<{ baseline: string; seen: string }> {
+  protected async state(): Promise<RecordState> {
     const d = await this.store.read(this.key);
     return this.slot === null ? d : (d.films?.[this.slot] ?? { baseline: "", seen: "" });
   }
 
   /** The place in a draft of `.rushes/<key>.json` this file's baseline and hash are kept, made when missing. */
-  private own(d: BriefState): { baseline: string; seen: string } {
+  protected own(d: BriefState): RecordState {
     if (this.slot === null) return d;
     return ((d.films ??= {})[this.slot] ??= { baseline: "", seen: "" });
   }

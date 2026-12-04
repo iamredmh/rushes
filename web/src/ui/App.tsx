@@ -42,6 +42,7 @@ import { ReviewTabs, type ReviewTabRow } from "./desk/ReviewTabs.js";
 import { StatusBar } from "./desk/StatusBar.js";
 import { TopBar } from "./desk/TopBar.js";
 import { CutViewContext, HiddenPill, useCutView, VIEWS, ViewSwitch, type CutView } from "./desk/views.js";
+import { CutsBin, CutsBinToggle, MonitorBar, useCutsBin } from "./desk/CutsBin.js";
 import { AgentChip } from "./agent/AgentChip.js";
 import { RenderChip } from "./agent/RenderChip.js";
 import { useNewCut, useNewLive, usePlaying } from "./agent/useNewCut.js";
@@ -273,6 +274,8 @@ export function App() {
   // Red, 3 Dec 2026: the cut's three views (Theatre, Cutting room, Tracks), remembered per project. Cutting room is the
   // desk as it was, so a project opens there until someone picks another view.
   const cutView = useCutView(projectId() ?? "", "cutting");
+  // Desk views round 3: Cutting room's Cuts bin, open or closed per project.
+  const cutsBin = useCutsBin(projectId() ?? "");
   /** The view in force, or null where there is none (no cut on screen, another tab, a narrow window). Read by the keys. */
   const dvRef = useRef<CutView | null>(null);
   // House rules has no notes panel (Red, 4 Dec 2026): it is full width.
@@ -1066,7 +1069,7 @@ export function App() {
           />
           </>
         }
-        view={dv ? <ViewSwitch state={cutView} pip={stage === "picture"} /> : null}
+        view={dv ? <ViewSwitch state={cutView} pip={stage === "picture"} bin={stage === "picture" ? <CutsBinToggle shown={cutsBin.shown} onToggle={cutsBin.toggle} /> : null} /> : null}
         share={<ShareMenu video={video} toast={(m) => toast(m)} />}
         notesToggle={panelHere ? <PanelToggle shown={panel.shown} onToggle={panel.toggle} buttonRef={panelToggle} /> : null}
         more={
@@ -1290,6 +1293,9 @@ export function App() {
               state={fstate}
               assets={assets}
               rendering={rendersForFilm(renders, video)}
+              // Red, 4 Dec 2026 (round 3): Cutting room's Cuts bin and the title bar over the picture.
+              bin={dv === "cutting" && cutsBin.shown ? <CutsBin video={video} shown={version} videos={state.project.videos} notes={state.notes.notes} sounds={sounds} onPick={pickCut} /> : null}
+              titleBar={dv === "cutting" ? <MonitorBar shown={version} notes={pictureNotes} format={formatLabel} fps={fps} /> : null}
             />
           ) : stage === "brief" ? (
             withPanel(<Brief key={video?.id ?? ""} brief={fstate.brief} projectBrief={fstate.projectBrief ?? null} projectName={state.project.name} filmName={video?.name ?? null} briefPath={paths.brief} video={video?.id ?? null} toast={toast} onChanged={() => void refresh()} settle={planSettle} />, planPanel)

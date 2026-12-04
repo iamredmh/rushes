@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl } from "../api.js";
 import { extOf, formatBytes, fmt, metaLine, OPEN_SAFE_EXT, proxyMeta, VIDEO_EXT } from "../lib.js";
-import { cutChip, cutMadeFrom, cutReview, type CutChip } from "../assetStatus.js";
+import { cutChip, cutMadeFromLine, cutReview, type CutChip } from "../assetStatus.js";
 import type { JumpTarget } from "../changelog.js";
 import type { Asset, Note, Video } from "../types.js";
 import { ago, cutSubtitle } from "../versions.js";
@@ -295,7 +295,7 @@ export function AssetRow({ asset, videos, toast, links }: { asset: Asset; videos
   const cut = asset.kind === "cut" || asset.kind === "delivery" ? cutLabel(asset, videos) : null;
   const linked = cut && links ? links : null;
   const chip = linked ? cutChip(asset, videos, linked.notes) : null;
-  const made = linked ? cutMadeFrom(asset, videos, linked.notes) : null;
+  const made = linked ? cutMadeFromLine(asset, videos, linked.notes) : null;
   const review = linked ? cutReview(asset, videos) : null;
   // aria-disabled belongs on the controls inside (Actions), not here: a <div> isn't
   // interactive, so AT has nothing to disable at this level.
@@ -518,7 +518,7 @@ export function PosterTile({ asset, videos, toast, links }: { asset: Asset; vide
   // Red, 4 Dec 2026: the card says where the cut stands (the chip) and what it was made from, and keeps one action on
   // show, Open in Review, with the rest behind ⋯, both over the picture on hover or focus.
   const chip = cutChip(asset, videos, links.notes);
-  const made = cutMadeFrom(asset, videos, links.notes);
+  const made = cutMadeFromLine(asset, videos, links.notes);
   const review = cutReview(asset, videos);
   const when = cutWhen(asset, videos);
   return (

@@ -189,6 +189,14 @@ const VersionBody = z.object({
       delivery: z.object({ url: z.string().url().max(1000).optional(), file: z.string().max(1000).optional() }).optional(),
     })
     .optional(),
+  // Red, 4 Dec 2026 (desk views round 3): what the cut was made from, shown as Made from beside it. No control characters:
+  // it is shown on the desk and printed for the agent.
+  source: z
+    .object({
+      file: z.string().trim().min(1).max(1000).regex(/^[^\p{Cc}]*$/u, "source.file can't contain control characters").optional(),
+      commit: z.string().trim().min(1).max(64).regex(/^[^\p{Cc}]*$/u, "source.commit can't contain control characters").optional(),
+    })
+    .optional(),
 });
 /** §42.4: a final's checks and delivery as stored: a delivered file as a project path. */
 function finalOf(f: NonNullable<z.infer<typeof VersionBody>["final"]>, root: string): Final {
@@ -1488,6 +1496,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         video: b.video, file, note: b.note, label: b.label, duration: info.duration ?? read?.duration ?? null, fps: info.fps ?? read?.fps ?? null,
         width: size?.width ?? null, height: size?.height ?? null,
         ...(b.final ? { final: finalOf(b.final, store.root) } : {}),
+        // A source file inside the project is kept as a project path, as the cut's own file is.
+        ...(b.source ? { source: { ...(b.source.file ? { file: toManifestPath(store.root, b.source.file) } : {}), ...(b.source.commit ? { commit: b.source.commit } : {}) } } : {}),
       });
       // Throwing here leaves project.json unwritten: the cut and its formats land together or not at all.
       for (const s of shapes?.slice(1) ?? []) {

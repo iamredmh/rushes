@@ -92,7 +92,8 @@ test("approving sets the status line, and editing an approved brief reopens it",
   await expect(planStatus(page)).toHaveText("Brief approved · 0 edited");
   // Approved, it reads as a document (Red, 4 Dec 2026), and Edit is still there.
   await expect(page.locator(".bpage")).toHaveClass(/bdoc/);
-  await expect(page.locator(".bpage .shead .okt")).toHaveText("Approved");
+  // Round 3 (Red, 4 Dec 2026): with its version and the day it was approved.
+  await expect(page.locator(".bpage .shead .okt")).toHaveText(/^Approved · v1 · \d{1,2} [A-Z][a-z]{2,3}$/);
   await (await briefBox(page, "Tone")).fill("Warm.");
   await expect.poll(() => read(rushes.root)).toContain("Status: draft");
   await expect(page.getByRole("button", { name: "Approve brief" })).toBeVisible();

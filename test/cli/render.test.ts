@@ -499,6 +499,8 @@ describe("rushes render: page mode", () => {
     expect(d.out.at(-1)).toBe("Added Hero v1");
     await wait(async () => (await d.get("/api/renders")).renders[0]?.state === "done");
     expect((await d.get("/api/renders")).renders[0]).toMatchObject({ state: "done", version: "v1", progress: 0.5 });
+    // Desk views round 3: the cut says what it was made from, the page.
+    expect((await d.get("/api/state")).project.videos[0].versions[0].source).toEqual({ file: "scene.html" });
   });
 
   it("while Rushes' own ffmpeg stitches, a heartbeat goes out though progress holds at 0.95, and stops with the render", async () => {

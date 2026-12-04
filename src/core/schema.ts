@@ -103,6 +103,11 @@ export const FinalSchema = fileObject({
 });
 export type Final = z.infer<typeof FinalSchema>;
 
+// What a cut was made from (`source` below). Its limits are checked where it comes in (the route), as a label's are, so a
+// hand-edited file with a longer one still loads.
+export const VersionSourceSchema = fileObject({ file: z.string().optional(), commit: z.string().optional() });
+export type VersionSource = z.infer<typeof VersionSourceSchema>;
+
 export const VersionSchema = z.preprocess(migrateVersion, fileObject({
     id,
     file: z.string().min(1),
@@ -127,6 +132,10 @@ export const VersionSchema = z.preprocess(migrateVersion, fileObject({
     // §42.4: set when this cut is a final render: the checks the agent ran on it and where it was delivered. It is Final
     // when every check passed; otherwise it stays a preview, and the failed checks say why. Absent on a preview.
     final: FinalSchema.nullable().optional(),
+    // Red, 4 Dec 2026 (desk views round 3): what the cut was made from, when the agent says: `file`, the source it
+    // rendered (an HTML page, a project or edit file; a project path when it is inside the project), and `commit`, the
+    // commit it was rendered from. The Cuts bin and Assets show it as Made from. Absent on every older cut.
+    source: VersionSourceSchema.optional(),
   })
   .superRefine((v, ctx) => {
     // One shape per ratio: no two formats share an id, and none repeats the primary's.
@@ -664,6 +673,13 @@ export const LogFileReadSchema = z.preprocess(tolerantLog, LogFileSchema);
 // §24 step 2: what Rushes remembers about brief.md, which is itself the file of record. `baseline` is the
 // text the last time someone other than the dashboard wrote it (the agent's version: the "Current" column),
 // and `seen` is the hash of the text Rushes last looked at, so a change made behind its back is noticed.
+// Red, 4 Dec 2026 (desk views round 3): when the brief was last approved on the desk, and how many times it has been, so an
+// approved brief shows its version ("v2", its second approval) and the day. Absent until the desk first approves it, and
+// on the storyboard's file, which keeps the same shape. Cleared when the brief reopens.
+const APPROVAL = {
+  approvedAt: z.string().max(40).nullable().optional(),
+  approvals: z.number().int().nonnegative().optional(),
+};
 export const BriefStateSchema = fileObject({
   schema: z.literal(1),
   rev: z.number().int().nonnegative(),
@@ -671,7 +687,8 @@ export const BriefStateSchema = fileObject({
   seen: z.string().max(64).default(""),
   // §31.3: every other film's own baseline and hash, keyed by video id. The first film's are the top-level two, so a
   // project with one film keeps the same file.
-  films: z.record(id, fileObject({ baseline: z.string().max(1_000_000).default(""), seen: z.string().max(64).default("") })).optional(),
+  films: z.record(id, fileObject({ baseline: z.string().max(1_000_000).default(""), seen: z.string().max(64).default(""), ...APPROVAL })).optional(),
+  ...APPROVAL,
 });
 export type BriefState = z.infer<typeof BriefStateSchema>;
 

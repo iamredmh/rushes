@@ -3,7 +3,7 @@
 // own box (the desk as it was), and Tracks puts the picture away so the tracks get the room.
 //
 // Keys: Shift 1, 2 and 3 pick a view; ` jumps between Theatre and the last working view; H hides Theatre's panels.
-import { createContext } from "preact";
+import { createContext, type ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Icon } from "../Icon.js";
 
@@ -74,10 +74,11 @@ export function useCutView(project: string, fallback: CutView): CutViewState {
  * The top bar's view switch: an icon per view, the one in use named. Theatre adds Hide panels, Tracks Small picture on the
  * Timeline tab (`pip`; a sound tab's Tracks has its preview already).
  */
-export function ViewSwitch({ state, pip = true }: { state: CutViewState; pip?: boolean }) {
+export function ViewSwitch({ state, pip = true, bin }: { state: CutViewState; pip?: boolean; /** Cutting room's Cuts button (round 3). */ bin?: ComponentChildren }) {
   const { view } = state;
   return (
     <div class="vswitch" role="group" aria-label="View">
+      {view === "cutting" && bin}
       {view === "theatre" && (
         <button
           type="button"

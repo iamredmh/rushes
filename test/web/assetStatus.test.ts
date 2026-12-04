@@ -1,6 +1,6 @@
 // Assets, round 2 (Red, 4 Dec 2026): a cut card's chip and made-from, its Open in Review, and a take row's In use.
 import { describe, expect, it } from "vitest";
-import { cutChip, cutMadeFrom, cutReview, soundFilm, soundInUse, soundReview } from "../../web/src/assetStatus.js";
+import { cutChip, cutMadeFrom, cutMadeFromLine, cutReview, cutSource, soundFilm, soundInUse, soundReview } from "../../web/src/assetStatus.js";
 import type { Asset, Note, Picks, Video } from "../../web/src/types.js";
 
 const version = (id: string, extra: object = {}) => ({ id, file: `renders/hero_${id}.mp4`, duration: 30, fps: 30, addedAt: "2026-12-01T10:00:00.000Z", note: "", label: "", shots: [], proxies: {}, width: 1920, height: 1080, formats: [], ...extra });
@@ -76,5 +76,27 @@ describe("a take's In use and Open in …", () => {
     expect(soundReview(take("a"), "hero")).toEqual({ tab: "voice", video: "hero", row: "round-1/a" });
     expect(soundReview({ kind: "sfx", lane: "fx", variant: "p1" } as Asset, null)).toEqual({ tab: "sfx", row: "fx/p1" });
     expect(soundReview({ kind: "take", section: "s1" } as Asset, "hero")).toBeNull();
+  });
+});
+
+// Desk views round 3 (Red, 4 Dec 2026): a version's `source`, what the agent said the cut was made from.
+describe("cutSource and cutMadeFromLine", () => {
+  it("names the source file and a short commit, with the full path and commit for a tip", () => {
+    const s = cutSource({ source: { file: "pages/titles.html", commit: "4f2a9c1e88d0b7a1c2d3e4f5a6b7c8d9e0f1a2b3" } });
+    expect(s).toEqual({ text: "titles.html · commit 4f2a9c1", tip: "pages/titles.html · commit 4f2a9c1e88d0b7a1c2d3e4f5a6b7c8d9e0f1a2b3" });
+    expect(cutSource({ source: { commit: "main" } })).toEqual({ text: "commit main", tip: "commit main" });
+    expect(cutSource({ source: { file: "C:\\work\\titles.html" } })?.text).toBe("titles.html");
+  });
+  it("shows nothing for a cut with no source, every older cut included", () => {
+    expect(cutSource({})).toBeNull();
+    expect(cutSource({ source: { file: " ", commit: "" } })).toBeNull();
+  });
+  it("joins the source and the notes the cut answered into one Made from line, or null with neither", () => {
+    const videos = [film("hero", [version("v1"), version("v2", { source: { file: "titles.html", commit: "4f2a9c1" } }), version("v3")])];
+    const notes = [note({ status: "done", fixVersion: "v2" })];
+    expect(cutMadeFromLine(cut("v2"), videos, notes)).toBe("titles.html · commit 4f2a9c1 · 1 note on v1");
+    expect(cutMadeFromLine(cut("v2"), videos, [])).toBe("titles.html · commit 4f2a9c1");
+    expect(cutMadeFromLine(cut("v3"), videos, [])).toBeNull();
+    expect(cutMadeFromLine(cut("v2", { format: "9x16" }), videos, notes)).toBeNull();
   });
 });
