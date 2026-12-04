@@ -1,6 +1,8 @@
 // Assets, round 2 (Red, 4 Dec 2026): a cut card says where the cut came from and where it stands, and a take row says
-// whether it is the one in use, each only as far as the project's own data backs it. Nothing here is invented: no source
-// file or commit (the data has none), no named approver (a lock or a final is the approval the data keeps).
+// whether it is the one in use, each only as far as the project's own data backs it. Nothing here is invented: the source
+// file and commit are the ones the agent gave with the cut (desk views round 3: a version's `source`; older cuts have
+// none and show none), and there is no named approver (a lock or a final is the approval the data keeps; guests on a
+// share link leave notes, they don't approve).
 import type { JumpTarget } from "./changelog.js";
 import { finalState } from "./final.js";
 import { noteOnFilm, picksForVideo } from "../../src/core/shared.js";
@@ -54,6 +56,37 @@ export function cutMadeFrom(asset: Pick<Asset, "kind" | "video" | "version" | "f
   if (fixed.length === 0) return null;
   const on = [...new Set(fixed.map((n) => n.version).filter((v): v is string => !!v && v !== cut.version.id))];
   return `${plural(fixed.length, "note")}${on.length > 0 ? ` on ${on.join(", ")}` : ""}`;
+}
+
+/** A source file's name as the bin and cards show it: its last part ("titles.html"); the full path is its tip. */
+const fileName = (path: string): string => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+/** A commit as shown: a full hash is cut to its first 7 characters, as git shows it; anything else as given. */
+const shortCommit = (c: string): string => (/^[0-9a-f]{8,}$/i.test(c) ? c.slice(0, 7) : c);
+
+/**
+ * What a cut was made from, as the agent said when it added the cut (a version's `source`): "titles.html · commit
+ * 4f2a9c1", with the full path and commit for a tip. Null on a cut with none, every cut from before it included.
+ */
+export function cutSource(version: Pick<Video["versions"][number], "source">): { text: string; tip: string } | null {
+  const s = version.source;
+  const file = s?.file?.trim();
+  const commit = s?.commit?.trim();
+  if (!file && !commit) return null;
+  const text = [file ? fileName(file) : null, commit ? `commit ${shortCommit(commit)}` : null].filter(Boolean).join(" · ");
+  const tip = [file, commit ? `commit ${commit}` : null].filter(Boolean).join(" · ");
+  return { text, tip };
+}
+
+/**
+ * A cut card's Made from line: its source (cutSource) and the notes it answered (cutMadeFrom), "titles.html · commit
+ * 4f2a9c1 · 2 notes on v1", or null when the data has neither.
+ */
+export function cutMadeFromLine(asset: Pick<Asset, "kind" | "video" | "version" | "format">, videos: readonly Video[], notes: readonly CutNote[]): string | null {
+  if (asset.format !== undefined) return null;
+  const cut = cutOf(asset, videos);
+  if (!cut) return null;
+  const parts = [cutSource(cut.version)?.text, cutMadeFrom(asset, videos, notes)].filter((p): p is string => !!p);
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** Where a cut card's Open in Review goes: its film, at that cut, on the Timeline (and the format, on a format row). */

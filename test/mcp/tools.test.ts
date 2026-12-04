@@ -71,6 +71,17 @@ describe("MCP tools", () => {
     await t.close();
   });
 
+  it("rushes_add_version records what the cut was made from, and says what it is for (desk views round 3)", async () => {
+    const t = await connect({ files: ["renders/a.mp4"] });
+    const v = await t.call("rushes_add_version", { video: "Hero 60s", file: "renders/a.mp4", source: { file: "titles.html", commit: "4f2a9c1" } });
+    expect(v.json.version.source).toEqual({ file: "titles.html", commit: "4f2a9c1" });
+    const { tools } = await t.client.listTools();
+    const add = tools.find((x) => x.name === "rushes_add_version")!;
+    expect(Object.keys((add.inputSchema.properties as any).source.properties).sort()).toEqual(["commit", "file"]);
+    expect((add.inputSchema.properties as any).source.description).toMatch(/Made from/);
+    await t.close();
+  });
+
   it("rushes_render reports on an unknown render as an error", async () => {
     const t = await connect();
     const r = await t.call("rushes_render", { film: "f", label: "x", id: "r_nope", progress: 0.1 });

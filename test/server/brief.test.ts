@@ -284,3 +284,36 @@ describe("brief over HTTP", () => {
     expect((await none.call("PUT", "/api/brief/status", { status: "approved", hash: hashText("x") })).status).toBe(404);
   });
 });
+
+// Desk views round 3 (Red, 4 Dec 2026): an approved brief shows its version and the day the desk approved it.
+describe("BriefService: the approval's version and day", () => {
+  it("dates and counts each approval the desk makes, and clears the day when the brief reopens", async () => {
+    const { brief, file } = await setup();
+    expect(await brief.view()).toMatchObject({ status: "draft", approvedAt: null, version: null });
+    const a = await brief.setStatus("approved", (await brief.view()).hash);
+    expect(a).toMatchObject({ status: "approved", version: 1 });
+    expect(Date.parse(a.approvedAt!)).toBeGreaterThan(Date.now() - 60_000);
+    const back = await brief.setStatus("draft", a.hash);
+    expect(back).toMatchObject({ status: "draft", approvedAt: null, version: null });
+    const again = await brief.setStatus("approved", back.hash);
+    expect(again).toMatchObject({ status: "approved", version: 2 });
+    // A change to its words reopens it, and the day goes with the approval.
+    const edited = await brief.setSection(0, "Purpose", "Show the best takes, fast.", again.hash);
+    expect(edited).toMatchObject({ status: "draft", approvedAt: null, version: null });
+    expect(await file()).toContain("Status: draft");
+  });
+
+  it("has no day for a brief approved in its file, and loses the day when the file is reopened outside the desk", async () => {
+    const { brief, root } = await setup(AGENT.replace("Status: draft", "Status: approved"));
+    expect(await brief.view()).toMatchObject({ status: "approved", approvedAt: null, version: null });
+    // Approving it from the desk once more records it.
+    const draft = await brief.setStatus("draft", (await brief.view()).hash);
+    const a = await brief.setStatus("approved", draft.hash);
+    expect(a.version).toBe(1);
+    await writeFile(join(root, "brief.md"), AGENT);
+    await brief.sync();
+    await writeFile(join(root, "brief.md"), AGENT.replace("Status: draft", "Status: approved"));
+    await brief.sync();
+    expect(await brief.view()).toMatchObject({ status: "approved", approvedAt: null, version: null });
+  });
+});

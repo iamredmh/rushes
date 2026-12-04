@@ -1045,3 +1045,43 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell.dv-theatre .nedge:hover { background: var(--g-hover); }
 .shell.dv-hid .nedge { opacity: 0; pointer-events: none; }
 .tool.undotool[aria-disabled="true"] { color: var(--text-4); cursor: default; background: transparent; }
+/* Task B, desk views round 3 (Red, 4 Dec 2026): Cutting room's Cuts bin, docked between the tool strip and the picture,
+   and the title bar over the picture. */
+.cbin { flex: none; width: 232px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--app); border-right: 1px solid var(--line); color: var(--text-2); }
+.monitor:fullscreen .cbin { display: none; }
+.cbin .cbh { margin: 0; padding: 10px 12px 6px; font-size: var(--t-small); font-weight: 600; color: var(--text-3); }
+.cbin [role="list"] { display: flex; flex-direction: column; }
+.cbrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cbrow:hover { background: var(--hover); }
+.cbrow.on { background: var(--accent-soft); }
+.cbrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cbthumb { flex: none; width: 64px; height: 36px; border-radius: 5px; overflow: hidden; background: var(--black); }
+.cbthumb canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.cbtext { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.cbtext b { font-weight: 600; color: var(--text); }
+.cbtext small { font-size: var(--t-small); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.cbstate.check { color: var(--todo); }
+.cbstate.ok { color: var(--done); }
+.cbstate[data-tip] { --tip-size: small; }
+.cbmade { display: flex; flex-direction: column; gap: 2px; margin: 8px 12px 4px; padding: 9px 10px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); font-size: var(--t-small); line-height: 1.4; overflow-wrap: anywhere; }
+.cbmade b { color: var(--text); font-weight: 600; }
+.cbmade q { color: var(--text-2); }
+.cbmade [data-tip] { --tip-size: small; --tip-wrap: wrap; }
+.cbsnd { display: flex; align-items: center; gap: 10px; padding: 6px 12px; }
+.cbbar { flex: none; width: 5px; height: 28px; border-radius: 3px; }
+.cbsnd small { white-space: nowrap; }
+/* The title bar: one slim line across the top of the picture's box, so the picture loses as little height as it can. A
+   format switch sits at the bar's right, and the shape and frame rate then follow the cut's name instead. */
+.monbar { position: absolute; top: 0; left: 0; right: 0; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--line); color: var(--text-3); font-size: var(--t-small); white-space: nowrap; overflow: hidden; }
+.monbar ~ .fitbox { top: 30px; }
+.monbar ~ .monfmt { top: 1px; }
+.framebox:has(> .monfmt) .monbar .sp { display: none; }
+.monbar .mbname { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.monbar .mbname b { color: var(--text); font-weight: 600; }
+.monbar .mbtag.final { color: var(--done); }
+.monbar .mbtag.failed { color: var(--todo); }
+.monbar .mbtag::before, .framebox:has(> .monfmt) .monbar .mbmeta::before { content: "· "; color: var(--text-3); }
+.monbar [data-tip] { --tip-size: small; --tip-side: below; }
+.monbar .mbmeta { flex: none; }
+

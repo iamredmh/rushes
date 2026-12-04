@@ -5,6 +5,7 @@
 // brief.md), shown read-only; a film with no brief of its own shows the project brief and asks for one.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { glanceFallback, glanceIndex, parseGlance, type GlanceItem } from "../../../src/core/glance.js";
+import { shortDate } from "../desk.js";
 import { safeMarkdownHtml } from "../markdown.js";
 import type { BriefSectionView, BriefView } from "../types.js";
 import { useRecordSaves } from "./useRecordSaves.js";
@@ -293,7 +294,12 @@ export function Brief({
     <div class={`col ppage bpage${approved ? " bdoc" : ""}`}>
       <div class="shead">
         <h2>Brief</h2>
-        {approved && <span class="okt">Approved</span>}
+        {/* Red, 4 Dec 2026 (round 3): the version and the day it was approved, when the desk recorded the approval. */}
+        {approved && (
+          <span class="okt" data-tip={brief.approvedAt ? `Approved ${new Date(brief.approvedAt).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" })}` : undefined}>
+            {["Approved", brief.version ? `v${brief.version}` : null, brief.approvedAt ? shortDate(brief.approvedAt) : null].filter(Boolean).join(" · ")}
+          </span>
+        )}
         {brief.title && <span class="meta">{brief.title}</span>}
       </div>
       {projectBrief?.exists && (

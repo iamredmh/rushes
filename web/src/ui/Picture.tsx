@@ -137,6 +137,10 @@ export interface PictureProps {
   assets: Asset[];
   /** §43.1: the film's newest running render (rendersForFilm), named in the Live corner label and when Grab is refused. */
   rendering?: RenderRecord | null;
+  /** Desk views round 3: Cutting room's Cuts bin, between the tool strip and the picture; left out elsewhere. */
+  bin?: ComponentChildren;
+  /** Desk views round 3: Cutting room's title bar over the picture; left out elsewhere. */
+  titleBar?: ComponentChildren;
 }
 
 /** §27, 5.7: with nothing selected, the note is on this frame or on the whole mix. */
@@ -151,7 +155,7 @@ export function Picture({
   video, version, fps, notes, toast, onChanged, onPendingChange, onMarksPendingChange, clock, mixView, grab, onGrabChange, playerRef,
   ffmpeg = false, proxyJobs = NO_JOBS, noteProxyJob, proxiesOn = false, onProxiesChange, proxyPresets = DEFAULT_PROXY_PRESETS,
   formats = [], format = null, formatMissing = false, onPrimarySize, onBoxPendingChange, onFormatChange, readOnly = false, formatSwitch,
-  state, assets, rendering = null,
+  state, assets, rendering = null, bin, titleBar,
 }: PictureProps) {
   const ref = useRef<HTMLVideoElement>(null);
   // §42.3, §43.1: the film's Live preview, on the newest cut only, with no button: it shows while the page's edit is newer
@@ -1031,9 +1035,11 @@ export function Picture({
             onGrab={() => void grabFrame()}
             proxies={ffmpeg && onProxiesChange ? { on: proxiesOn, tip: proxiesTip(proxiesOn, onPrimary ? quality : null), onToggle: () => onProxiesChange(!proxiesOn) } : undefined}
           />
+          {bin}
           {/* The picture, centred on black, as large as the monitor allows in the cut's own shape. Its width is worked out
               from the box's size (container units): Safari doesn't narrow a width from a height through aspect-ratio. */}
           <div class="framebox">
+            {titleBar}
             <div class="fitbox">
               <div class="frame" ref={frameRef} style={{ aspectRatio: String(aspect), "--ar": String(aspect) }}>
                 {/* One message, never two: with ffmpeg, the proxy offer over the foot of the monitor speaks

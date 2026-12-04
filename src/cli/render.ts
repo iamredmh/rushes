@@ -426,7 +426,9 @@ async function run(a: RenderArgs, io: Io, d: RenderDeps, abort: AbortController,
     await flush();
     try {
       client = await d.client();
-      const r = await client.post("/api/versions", { video: a.film, file, label: a.label, render: id });
+      // A page render says what the cut was made from: the page (desk views round 3, shown as Made from).
+      const source = a.page !== undefined && !isUrl(a.page) ? { source: { file: resolve(io.cwd, a.page) } } : {};
+      const r = await client.post("/api/versions", { video: a.film, file, label: a.label, render: id, ...source });
       ownLine();
       io.out(`Added ${r.video?.name ?? a.film} ${r.version.id}`);
       if (r.warning) io.err(`Warning: ${r.warning}`);

@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { variantFilms, type Cue, type FileEntry, type FileKind, type Final, type Format, type Lane, type LaneStage, type Note, type Project, type Variant, type Version, type Video } from "./schema.js";
+import { variantFilms, type Cue, type FileEntry, type FileKind, type Final, type Format, type Lane, type LaneStage, type Note, type Project, type Variant, type Version, type VersionSource, type Video } from "./schema.js";
 import { newProjectId, slugify, uniqueId } from "./ids.js";
 import { InvalidError, NotFoundError, RushesError } from "./errors.js";
 import { checkCueFile } from "./cues.js";
@@ -52,6 +52,8 @@ export interface AddVersionInput {
   height?: number | null;
   /** §42.4: a final render, with its checks and delivery. */
   final?: Final | null;
+  /** What the cut was made from (round 3): its source file (a manifest path) and commit. Either may be left out. */
+  source?: VersionSource;
 }
 
 /** §26: a film is in play unless it has been shelved. */
@@ -109,6 +111,9 @@ export function addVersion(p: Project, input: AddVersionInput, now = new Date())
     height: input.height ?? null,
     formats: [],
     ...(input.final ? { final: input.final } : {}),
+    ...(input.source && (input.source.file || input.source.commit)
+      ? { source: { ...(input.source.file ? { file: input.source.file } : {}), ...(input.source.commit ? { commit: input.source.commit } : {}) } }
+      : {}),
   };
   video.versions.push(version);
   return { video, version, restored };

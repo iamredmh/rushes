@@ -315,6 +315,13 @@ export function createMcpServer(ctx: ToolContext): McpServer {
         file: z.string().describe("Path to the rendered file, absolute or relative to the project."),
         render: z.string().optional().describe("The id rushes_render gave for this render: ends its row in the Rendering chip. `rushes render` passes it for you."),
         note: z.string().optional().describe("What changed in this cut: one short summary line, then a \"- \" line for each change (the Cut menu shows it as points)."),
+        source: z
+          .object({
+            file: z.string().min(1).max(1000).optional().describe("The source you rendered this cut from: an HTML page, a project or edit file. Absolute or relative to the project."),
+            commit: z.string().min(1).max(64).optional().describe("The commit it was rendered from, when the source is in git (a short hash is fine)."),
+          })
+          .optional()
+          .describe("What this cut was made from, so the user can see it beside the cut (the Cuts bin and Assets show it as Made from, with the summary line of `note`). Give what you know; leave it out when you know neither."),
         label: z
           .string()
           // Counted as the route counts it: on one clean line (padding and invisible characters don't count), in characters.
