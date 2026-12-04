@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupNotes, markKind, markLabels, NOTE_GROUP_LABEL, noteAuthor, noteGroup } from "../../web/src/noteCards.js";
-import { clearUndo, nextUndo, recordUndo, setWaitingUndo, shortText, statusUndo, undoLast, writesNotes } from "../../web/src/undo.js";
+import { clearUndo, nextUndo, recordUndo, removeNote, setUndoHost, setWaitingUndo, shortText, statusUndo, undoLast, writesNotes } from "../../web/src/undo.js";
 import { api } from "../../web/src/api.js";
 import type { Note } from "../../web/src/types.js";
 
@@ -53,11 +53,14 @@ describe("markLabels", () => {
 
 describe("undo", () => {
   const calls: { method: string; path: string; body: unknown }[] = [];
+  // What the server answers, by path ({} otherwise).
+  const answers: Record<string, unknown> = {};
   beforeEach(() => {
+    for (const k of Object.keys(answers)) delete answers[k];
     vi.stubGlobal("location", { pathname: "/p/abcdefgh/" });
     vi.stubGlobal("fetch", vi.fn(async (path: string, init: { method: string; body?: string }) => {
       calls.push({ method: init.method, path, body: init.body ? JSON.parse(init.body) : undefined });
-      return { ok: true, status: 200, text: async () => "{}" };
+      return { ok: true, status: 200, text: async () => JSON.stringify(answers[path] ?? {}) };
     }));
     calls.length = 0;
     clearUndo();
@@ -89,9 +92,9 @@ describe("undo", () => {
     expect(statusUndo(note("k", { status: "done", checked: true }), () => undefined, () => undefined)).toBeNull();
   });
 
-  it("ends what can be undone when notes change some other way (a note added, a Keep)", async () => {
+  it("ends what can be undone when notes change some other way (a Keep, a Send back)", async () => {
     recordUndo(statusUndo(note("n_3"), () => undefined, () => undefined)!);
-    await api.post("/api/notes", { text: "New" });
+    await api.post("/api/notes/n_3/send-back", { reply: "Still late" });
     expect(nextUndo()).toBeNull();
     recordUndo(statusUndo(note("n_4"), () => undefined, () => undefined)!);
     await api.put("/api/picks", {});
@@ -138,6 +141,47 @@ describe("undo", () => {
     await undoLast();
     expect(nextUndo()?.label).toContain("Tighter");
     expect(nextUndo("zzzzzzzz")).toBeNull();
+  });
+
+  // Red, 4 Dec 2026: "Add a little cross that removes it".
+  it("takes back adding a note: it is removed again", async () => {
+    const refresh = vi.fn();
+    setUndoHost({ toast: () => undefined, refresh });
+    recordUndo(statusUndo(note("n_6"), () => undefined, () => undefined)!);
+    answers["/api/notes"] = { note: note("n_7", { text: "A second note." }) };
+    await api.post("/api/notes", { text: "A second note." });
+    expect(nextUndo()?.label).toBe("Undo add note: A second note.");
+    calls.length = 0;
+    await undoLast();
+    expect(calls).toEqual([{ method: "DELETE", path: "/api/notes/n_7", body: {} }]);
+    expect(refresh).toHaveBeenCalled();
+    // Its own write doesn't count as a new note, and the change before it went with the add.
+    expect(nextUndo()).toBeNull();
+    setUndoHost(null);
+  });
+
+  it("removes a note with Undo in the toast and on the strip; either puts it back", async () => {
+    const toasts: { message: string; action: { label: string; run(): void } | null }[] = [];
+    setUndoHost({ toast: (message, _ms, action = null) => toasts.push({ message, action }), refresh: () => undefined });
+    const after = vi.fn();
+    await removeNote(note("n_8", { text: "Logo lands early." }), after);
+    expect(calls).toEqual([{ method: "DELETE", path: "/api/notes/n_8", body: {} }]);
+    expect(toasts.map((t) => [t.message, t.action?.label])).toEqual([["Note removed", "Undo"]]);
+    expect(nextUndo()?.label).toBe("Undo remove note: Logo lands early.");
+    calls.length = 0;
+    await undoLast();
+    expect(calls).toEqual([{ method: "POST", path: "/api/notes/n_8/restore", body: {} }]);
+    expect(after).toHaveBeenCalled();
+    expect(nextUndo()).toBeNull();
+
+    // The toast's Undo, after some other change ended the list, still puts this note back.
+    await removeNote(note("n_9"), after);
+    await api.post("/api/notes/n_1/keep", {});
+    expect(nextUndo()).toBeNull();
+    calls.length = 0;
+    toasts.at(-1)!.action!.run();
+    await vi.waitFor(() => expect(calls).toEqual([{ method: "POST", path: "/api/notes/n_9/restore", body: {} }]));
+    setUndoHost(null);
   });
 
   it("knows which requests change notes", () => {

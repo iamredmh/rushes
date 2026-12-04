@@ -19,8 +19,9 @@ export interface CallOptions {
 }
 
 // Desk views, round 3, task N: told of every write that succeeded, so Undo (undo.ts) knows when notes changed under it.
-let afterWrite: ((method: string, path: string) => void) | null = null;
-export const watchWrites = (fn: (method: string, path: string) => void): void => {
+// Red, 4 Dec 2026: with what the server answered, so a note just added can be taken back.
+let afterWrite: ((method: string, path: string, answer: unknown) => void) | null = null;
+export const watchWrites = (fn: (method: string, path: string, answer: unknown) => void): void => {
   afterWrite = fn;
 };
 
@@ -38,7 +39,7 @@ async function call<T>(method: string, path: string, body?: unknown, opts: CallO
   const text = await res.text();
   const json = text ? JSON.parse(text) : {};
   if (!res.ok) throw new ApiError(res.status, json.error ?? "error", json.message ?? `Request failed (${res.status})`);
-  if (method !== "GET") afterWrite?.(method, path);
+  if (method !== "GET") afterWrite?.(method, path, json);
   return json as T;
 }
 

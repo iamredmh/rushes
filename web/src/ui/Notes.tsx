@@ -6,7 +6,7 @@ import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setM
 import type { Mark, Note } from "../types.js";
 import { markTitle, noteState, toCheck } from "../desk.js";
 import { groupNotes, markLabels, NOTE_GROUP_LABEL, noteAuthor } from "../noteCards.js";
-import { recordUndo, statusUndo } from "../undo.js";
+import { recordUndo, removeNote, statusUndo } from "../undo.js";
 import { NoteBadge, NoteThread, type NotesAgent } from "./agent/NoteThread.js";
 import { FormatScope } from "./FormatScope.js";
 import { MakeRule } from "./HouseRules.js";
@@ -247,6 +247,7 @@ const MARK_KINDS: { kind: MarkKind; label: string }[] = [
 
 interface CardCtx {
   toggle(n: Note): void;
+  remove(n: Note): void;
   onSeek?: NotesProps["onSeek"];
   onPick?: NotesProps["onPick"];
   toggleOpen(id: string): void;
@@ -289,7 +290,7 @@ const NoteCard = memo(function NoteCard({ n, mark, atT, atTOut, atFrom, label, t
   return (
     // Keyed (review M3): a card that shows on the next format keeps its node, and its focus.
     // Red, 4 Dec 2026: clicking the card (not one of its controls, nor to select its words) selects it as its time does.
-    <div class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}${toCheck(n) ? " tocheck" : ""}`} data-note={n.id} aria-current={selected ? "true" : undefined} onClick={(e) => atT !== null && n.stage !== "storyboard" && !(e.target as Element).closest("button, a, input, textarea, select, label, [role=group], [role=menu]") && !window.getSelection()?.toString() && ctx.current!.onSeek?.(atT, n)}>
+    <div class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}${toCheck(n) ? " tocheck" : ""}${readOnly ? "" : " rmable"}`} data-note={n.id} aria-current={selected ? "true" : undefined} onClick={(e) => atT !== null && n.stage !== "storyboard" && !(e.target as Element).closest("button, a, input, textarea, select, label, [role=group], [role=menu]") && !window.getSelection()?.toString() && ctx.current!.onSeek?.(atT, n)}>
       <button class="chk" aria-label={dotName(n)} data-tip={dotName(n)} onClick={() => ctx.current!.toggle(n)}>
         <Icon name="check" />
       </button>
@@ -332,6 +333,13 @@ const NoteCard = memo(function NoteCard({ n, mark, atT, atTOut, atFrom, label, t
       {selected && c.cardExtra && <div class="nfmt">{c.cardExtra(n)}</div>}
       {/* §41: the selected note can become a house rule (not on a page that only looks). */}
       {selected && !readOnly && <MakeRule noteId={n.id} text={n.text} toast={(m) => ctx.current!.toast(m)} onChanged={() => ctx.current!.onChanged()} />}
+      {/* Red, 4 Dec 2026 ("Add a little cross that removes it"): top right, on hover or focus and always on the selected
+          card; one press removes the note, with Undo. Not on a page that only looks. */}
+      {!readOnly && (
+        <button type="button" class="nrm" aria-label="Remove note" data-tip="Remove note" onClick={() => ctx.current!.remove(n)}>
+          <Icon name="x" />
+        </button>
+      )}
     </div>
   );
 }, (a, b) => !b.selected && !a.selected && a.n === b.n && a.mark === b.mark && a.atT === b.atT && a.atTOut === b.atTOut && a.atFrom === b.atFrom && a.label === b.label
@@ -372,7 +380,7 @@ export function Notes({
   // The cards' handlers and the parts drawn only on the selected card, read when they are used, so a card can skip a
   // redraw (the Timeline redraws its notes list on every frame while it plays; audit 2026-11-30).
   const cardCtx = useRef<CardCtx>(null!);
-  cardCtx.current = { toggle: (n) => void toggle(n), onSeek, onPick, toggleOpen, setBackId, toast, onChanged, keys: !!sendBack, agent, cardCompare, cardExtra };
+  cardCtx.current = { toggle: (n) => void toggle(n), remove: (n) => void remove(n), onSeek, onPick, toggleOpen, setBackId, toast, onChanged, keys: !!sendBack, agent, cardCompare, cardExtra };
 
   const toggle = async (n: Note) => {
     try {
@@ -382,6 +390,16 @@ export function Notes({
       if (undo) recordUndo(undo);
     } catch (e) {
       toast(`Couldn't update that note: ${(e as Error).message}`);
+    }
+    onChanged();
+  };
+
+  // Red, 4 Dec 2026: the card's cross. No asking: the toast's Undo (and the tool strip's) puts it back.
+  const remove = async (n: Note) => {
+    try {
+      await removeNote(n, onChanged);
+    } catch (e) {
+      toast(`Couldn't remove that note: ${(e as Error).message}`);
     }
     onChanged();
   };

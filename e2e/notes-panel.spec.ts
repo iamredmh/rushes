@@ -2,7 +2,7 @@
 // and its mark, Fixed in <v> or Kept · <v> on the right; the Picks tab; the slim tab left on the window's edge when the
 // panel is folded; and Undo at the foot of the tool strip (and Cmd/Ctrl+Z) for the last change you made to notes.
 import type { Locator, Page } from "@playwright/test";
-import { expect, notesPanel, reviewTab, test, toolStrip, videoReady } from "./fixture.js";
+import { expect, filmButton, notesPanel, reviewTab, test, toolStrip, videoReady } from "./fixture.js";
 
 const card = (page: Page, id: string): Locator => page.locator(`.npanel .note[data-note="${id}"]`);
 const groups = (page: Page): Locator => page.locator(".npanel .ngrp");
@@ -116,7 +116,7 @@ test("folded, the notes leave a tab on the window's edge with the count, in ever
   }
 });
 
-test("Undo takes back marking a note done or reopening it, on the button or Cmd/Ctrl+Z; a new note ends what can be undone", async ({ page, rushes }) => {
+test("Undo takes back marking a note done or reopening it, on the button or Cmd/Ctrl+Z; a new note is the next to take back", async ({ page, rushes }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await rushes.addCut();
   const { note } = await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text: "Title lands a beat late." });
@@ -146,7 +146,7 @@ test("Undo takes back marking a note done or reopening it, on the button or Cmd/
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => noteState(rushes, id)).toBe("done");
 
-  // In the note box, Cmd/Ctrl+Z is the box's own; a note added can't be taken back by the server, so it ends the list.
+  // In the note box, Cmd/Ctrl+Z is the box's own. A note added is the next change to take back (Red, 4 Dec 2026).
   await card(page, id).locator(".chk").click();
   await expect(undo(page)).toHaveAttribute("aria-disabled", "false");
   const box = notesPanel(page).getByRole("textbox", { name: "New note" });
@@ -156,5 +156,97 @@ test("Undo takes back marking a note done or reopening it, on the button or Cmd/
   await box.fill("A second note.");
   await box.press("Enter");
   await expect(notesPanel(page).locator(".note")).toHaveCount(2);
+  await expect(undo(page)).toHaveAttribute("data-tip", /^Undo add note: A second note\. · /);
+});
+
+// Red, 4 Dec 2026: "In order to remove a note, we just have a little cross on it… Add a little cross that removes it."
+const cross = (page: Page, id: string): Locator => card(page, id).getByRole("button", { name: "Remove note" });
+const ids = async (rushes: { api(m: string, p: string): Promise<any> }): Promise<string[]> => (await rushes.api("GET", "/api/notes")).notes.map((n: { id: string }) => n.id);
+
+test("a note's cross shows on hover, removes it at once with Undo in the toast, and Undo brings it back with its words and mark", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  const add = async (body: Record<string, unknown>) => (await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", ...body })).note.id as string;
+  const boxed = await add({ t: 0.5, text: "Push in on the logo.", box: { x: 0.1, y: 0.2, w: 0.3, h: 0.25 } });
+  const other = await add({ t: 1, text: "Title lands late." });
+  await page.goto(rushes.url);
+  await videoReady(page);
+
+  // Hidden until the card is hovered, top right, and showing it moves nothing.
+  const head = card(page, boxed).locator(".nhead");
+  const before = await head.boundingBox();
+  await expect(cross(page, boxed)).toHaveCSS("opacity", "0");
+  await card(page, boxed).hover();
+  await expect(cross(page, boxed)).toHaveCSS("opacity", "1");
+  await expect(cross(page, boxed)).toHaveAttribute("data-tip", "Remove note");
+  expect(await head.boundingBox()).toEqual(before);
+  const c = (await card(page, boxed).boundingBox())!;
+  const x = (await cross(page, boxed).boundingBox())!;
+  expect(x.x + x.width).toBeGreaterThan(c.x + c.width - 12);
+  expect(x.y).toBeLessThan(c.y + 12);
+
+  await cross(page, boxed).click();
+  await expect(card(page, boxed)).toHaveCount(0);
+  await expect.poll(() => ids(rushes)).toEqual([other]);
+  const toast = page.getByRole("status").filter({ hasText: "Note removed" });
+  await expect(toast).toBeVisible();
+  await expect(undo(page)).toHaveAttribute("data-tip", /^Undo remove note: Push in on the logo\. · /);
+
+  // The toast's Undo puts it back as it was: same id, words and box.
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(card(page, boxed)).toBeVisible();
+  await expect(card(page, boxed).locator(".nx")).toHaveText("Push in on the logo.");
+  await expect(card(page, boxed).locator(".nmk")).toHaveText("Box 1");
+  const back = (await rushes.api("GET", "/api/notes")).notes.find((n: { id: string }) => n.id === boxed);
+  expect(back).toMatchObject({ text: "Push in on the logo.", box: { x: 0.1, y: 0.2, w: 0.3, h: 0.25 }, t: 0.5 });
   await expect(undo(page)).toHaveAttribute("aria-disabled", "true");
+
+  // Removed again, Undo on the tool strip (and Cmd/Ctrl+Z) brings it back too.
+  await card(page, boxed).hover();
+  await cross(page, boxed).click();
+  await expect(card(page, boxed)).toHaveCount(0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(card(page, boxed)).toBeVisible();
+  await expect(card(page, boxed).locator(".nmk")).toHaveText("Box 1");
+  expect((await ids(rushes)).sort()).toEqual([boxed, other].sort());
+});
+
+test("the selected card always shows its cross; a note added is removed again by Undo", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  const { note } = await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text: "Title lands late." });
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await card(page, note.id).locator(".nx").click();
+  await expect(card(page, note.id)).toHaveAttribute("aria-current", "true");
+  await page.mouse.move(4, 450);
+  await expect(cross(page, note.id)).toHaveCSS("opacity", "1");
+
+  const box = notesPanel(page).getByRole("textbox", { name: "New note" });
+  await box.fill("Warmer grade.");
+  await box.press("Enter");
+  await expect(notesPanel(page).locator(".note")).toHaveCount(2);
+  await expect(undo(page)).toHaveAttribute("data-tip", /^Undo add note: Warmer grade\. · /);
+  await undo(page).click();
+  await expect(notesPanel(page).locator(".note")).toHaveCount(1);
+  await expect.poll(() => ids(rushes)).toEqual([note.id]);
+  await expect(undo(page)).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a shelved film's cards, which only look, have no cross", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut("Hero cut", "Hero");
+  await rushes.addCut("Cutdown cut", "Cutdown");
+  const { note } = await rushes.api("POST", "/api/notes", { stage: "picture", video: "cutdown", version: "v1", scope: "point", t: 0.5, text: "Cutdown fix." });
+  await rushes.api("PUT", "/api/videos/cutdown/shelve", { shelved: true });
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await filmButton(page).click();
+  await page.getByRole("menuitem", { name: "Open Cutdown" }).click();
+  await videoReady(page);
+  await expect(page.locator(".shbanner")).toContainText("Shelved");
+  await expect(card(page, note.id)).toBeVisible();
+  await card(page, note.id).hover();
+  await expect(card(page, note.id).getByRole("button", { name: "Remove note" })).toHaveCount(0);
 });

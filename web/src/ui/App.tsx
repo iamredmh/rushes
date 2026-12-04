@@ -38,6 +38,7 @@ import { AllShelved, FilmSelect, ShelvedBanner } from "./desk/FilmSelect.js";
 import { MoreMenu } from "./desk/MoreMenu.js";
 import { ShareMenu } from "./desk/ShareMenu.js";
 import { undoKeys } from "./desk/UndoButton.js";
+import { setUndoHost } from "../undo.js";
 import { NotesPanel, PanelContext, PanelToggle, usePanelPlace, type NotesPanelProps, type PanelShared } from "./desk/NotesPanel.js";
 import { ReviewTabs, type ReviewTabRow } from "./desk/ReviewTabs.js";
 import { StatusBar } from "./desk/StatusBar.js";
@@ -265,6 +266,8 @@ export function App() {
       setToastAction(null);
     }, ms);
   };
+  // Red, 4 Dec 2026: Undo of a note removed or added says what it did here, and reads the page again.
+  setUndoHost({ toast, refresh: () => void refresh() });
   // I3: a batch handed over from the dialog's Set up closes the dialog (a toast says what became of it).
   const firstSend = useFirstSend(agent, noteAgent, toast, (f) => setSent((s) => s && (f && !f.dialog ? null : { ...s, why: f?.why ?? null })));
   useAskNotify(agent);

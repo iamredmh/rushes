@@ -387,6 +387,14 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .list .none { color: var(--text-3); padding: 12px 8px; font-size: 15px; }
 .note { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 8px; padding: 10px 8px; border-radius: var(--r); }
 .note:hover { background: var(--hover); }
+/* Red, 4 Dec 2026 ("Add a little cross that removes it"): the card's cross, top right, laid over the card so it moves
+   nothing: on hover or focus, and always on the selected card. The head keeps room for it, so a chip never sits under it. */
+.note { position: relative; }
+.note .nrm { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; opacity: 0; pointer-events: none; }
+.note:hover .nrm, .note:focus-within .nrm, .note[aria-current="true"] .nrm { opacity: 1; pointer-events: auto; }
+.note .nrm:hover, .note .nrm:focus-visible { background: var(--press); color: var(--text); }
+.note .nrm svg.ic { width: 14px; height: 14px; }
+.note.rmable .nhead { padding-right: 24px; }
 .chk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--todo); background: transparent; cursor: pointer; margin-top: 1px; display: grid; place-items: center; padding: 0; }
 .chk svg.ic { width: 12px; height: 12px; stroke: var(--app); stroke-width: 3; opacity: 0; }
 .note.done .chk { background: var(--done); border-color: var(--done); }
