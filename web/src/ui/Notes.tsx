@@ -5,6 +5,8 @@ import { api, mediaUrl } from "../api.js";
 import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
 import type { Mark, Note } from "../types.js";
 import { markTitle, noteState, toCheck } from "../desk.js";
+import { groupNotes, markLabels, NOTE_GROUP_LABEL, noteAuthor } from "../noteCards.js";
+import { recordUndo, statusUndo } from "../undo.js";
 import { NoteBadge, NoteThread, type NotesAgent } from "./agent/NoteThread.js";
 import { FormatScope } from "./FormatScope.js";
 import { MakeRule } from "./HouseRules.js";
@@ -259,6 +261,8 @@ interface CardCtx {
 
 interface NoteCardProps {
   n: Note;
+  /** Task N: the mark it carries on the picture, numbered ("Box 1"), or null. */
+  mark: string | null;
   atT: number | null;
   atTOut: number | null;
   atFrom: string | null;
@@ -275,23 +279,37 @@ interface NoteCardProps {
 }
 
 /** One card. It redraws only when what it shows changes; the selected card always does (its extra controls follow the page). */
-const NoteCard = memo(function NoteCard({ n, atT, atTOut, atFrom, label, tag, selected, opened, backOpen, readOnly, version, ctx }: NoteCardProps) {
+const NoteCard = memo(function NoteCard({ n, mark, atT, atTOut, atFrom, label, tag, selected, opened, backOpen, readOnly, version, ctx }: NoteCardProps) {
   const c = ctx.current!;
+  // Desk views, round 3 (Red, 4 Dec 2026): the card's head names who wrote it (an initial in a circle, then You, the guest
+  // or the agent), its time, the mark it carries ("Box 1", as numbered on the picture) and, on the right, Fixed in <v> or
+  // Kept · <v>. What it is on, its format and the cut it came from follow on a line of their own.
+  const who = noteAuthor(n);
+  const more = !!label || !!tag || !!atFrom;
   return (
     // Keyed (review M3): a card that shows on the next format keeps its node, and its focus.
     // Red, 4 Dec 2026: clicking the card (not one of its controls, nor to select its words) selects it as its time does.
-    <div class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}`} data-note={n.id} aria-current={selected ? "true" : undefined} onClick={(e) => atT !== null && n.stage !== "storyboard" && !(e.target as Element).closest("button, a, input, textarea, select, label, [role=group], [role=menu]") && !window.getSelection()?.toString() && ctx.current!.onSeek?.(atT, n)}>
+    <div class={`note${noteState(n) === "todo" ? "" : ` ${noteState(n)}`}${toCheck(n) ? " tocheck" : ""}`} data-note={n.id} aria-current={selected ? "true" : undefined} onClick={(e) => atT !== null && n.stage !== "storyboard" && !(e.target as Element).closest("button, a, input, textarea, select, label, [role=group], [role=menu]") && !window.getSelection()?.toString() && ctx.current!.onSeek?.(atT, n)}>
       <button class="chk" aria-label={dotName(n)} data-tip={dotName(n)} onClick={() => ctx.current!.toggle(n)}>
         <Icon name="check" />
       </button>
-      <div class="nt">
-        {n.stage !== "storyboard" && <button class="t" onClick={() => atT !== null && ctx.current!.onSeek?.(atT, n)}>{noteTime(atT, atTOut)}</button>}
-        {label && (c.onPick ? <button class="on onpick" onClick={() => ctx.current!.onPick?.(n)}>{label}</button> : <span class="on">{label}</span>)}
-        {tag && <span class={`ftag${tag === "All" ? " all" : ""}`}>{tag}</span>}
-        {atFrom && <span class="from">from {atFrom}</span>}
+      <div class="nt nhead">
+        <span class={`nav ${who.kind}`} aria-hidden="true">{who.initial}</span>
         {/* §39: a note a guest left on a share link names them. */}
-        {n.guest && <span class="guest" data-tip="Left on a share link">{n.guest.name} · guest</span>}
+        {who.kind === "guest"
+          ? <span class="nby guest" data-tip="Left on a share link">{who.name} · guest</span>
+          : <span class="nby">{who.name}</span>}
+        {n.stage !== "storyboard" && <button class="t" onClick={() => atT !== null && ctx.current!.onSeek?.(atT, n)}>{noteTime(atT, atTOut)}</button>}
+        {mark && <span class="nmk">{mark}</span>}
+        {c.agent && <NoteBadge n={n} agent={c.agent} version={version} where="head" onSeek={(t, note) => ctx.current!.onSeek?.(t, note)} />}
       </div>
+      {more && (
+        <div class="nt non">
+          {label && (c.onPick ? <button class="on onpick" onClick={() => ctx.current!.onPick?.(n)}>{label}</button> : <span class="on">{label}</span>)}
+          {tag && <span class={`ftag${tag === "All" ? " all" : ""}`}>{tag}</span>}
+          {atFrom && <span class="from">from {atFrom}</span>}
+        </div>
+      )}
       {marksLabel(n.marks) && <div class="nmarks">{marksLabel(n.marks)}</div>}
       {n.shot && n.stage !== "storyboard" && <div class="shotref">Shot {shotLabel(n.shot.n)} · {n.shot.name}</div>}
       <div class={`nx${longNote(n.text) && !opened ? " folded" : ""}`}>{n.text}</div>
@@ -305,7 +323,7 @@ const NoteCard = memo(function NoteCard({ n, atT, atTOut, atFrom, label, tag, se
           <img class="thumb" src={mediaUrl(n.grab)} alt="Frame grab" />
         </div>
       )}
-      {c.agent && <NoteBadge n={n} agent={c.agent} version={version} onSeek={(t, note) => ctx.current!.onSeek?.(t, note)} />}
+      {c.agent && <NoteBadge n={n} agent={c.agent} version={version} where="body" onSeek={(t, note) => ctx.current!.onSeek?.(t, note)} />}
       <NoteThread n={n} />
       {selected && c.cardCompare && c.cardCompare(n)}
       {toCheck(n) && !readOnly && (
@@ -316,7 +334,7 @@ const NoteCard = memo(function NoteCard({ n, atT, atTOut, atFrom, label, tag, se
       {selected && !readOnly && <MakeRule noteId={n.id} text={n.text} toast={(m) => ctx.current!.toast(m)} onChanged={() => ctx.current!.onChanged()} />}
     </div>
   );
-}, (a, b) => !b.selected && !a.selected && a.n === b.n && a.atT === b.atT && a.atTOut === b.atTOut && a.atFrom === b.atFrom && a.label === b.label
+}, (a, b) => !b.selected && !a.selected && a.n === b.n && a.mark === b.mark && a.atT === b.atT && a.atTOut === b.atTOut && a.atFrom === b.atFrom && a.label === b.label
   && a.tag === b.tag && a.opened === b.opened && a.backOpen === b.backOpen && a.readOnly === b.readOnly && a.version === b.version
   && a.agentStatus === b.agentStatus && a.agentUnfinished === b.agentUnfinished && a.ctx === b.ctx);
 
@@ -341,6 +359,8 @@ export function Notes({
     .map((n) => ({ n, at: fixedTimes ? { t: n.t, tOut: n.tOut, from: null } : placeNote(n, version) }))
     .filter(({ n }) => inFilter(n, filter))
     .sort((a, b) => (a.at.t ?? -1) - (b.at.t ?? -1));
+  // Task N: "Box 1" on a card is the 1 on the picture (markNumbers), among the notes on the cut being watched.
+  const markNo = markLabels(notes, version);
   // The fix check's Send back line: one card at a time, held by the page when it has a key for it.
   const [ownBack, setOwnBack] = useState<string | null>(null);
   const backId = sendBack ? sendBack.id : ownBack;
@@ -357,6 +377,9 @@ export function Notes({
   const toggle = async (n: Note) => {
     try {
       await api.patch(`/api/notes/${n.id}`, { status: n.status === "done" ? "todo" : "done" });
+      // Task N: Undo puts it back, where the server can put it back exactly (undo.ts).
+      const undo = statusUndo(n, toast, onChanged);
+      if (undo) recordUndo(undo);
     } catch (e) {
       toast(`Couldn't update that note: ${(e as Error).message}`);
     }
@@ -537,12 +560,17 @@ export function Notes({
       )}
       <div class="list">
         {placed.length === 0 && <div class="none">{filter === "check" ? "Nothing to check." : filter !== "all" ? "Nothing here." : footer ? "None on this format." : readOnly ? "No notes yet." : "No notes yet. Pause on a moment and write one below."}</div>}
-        {placed.map(({ n, at }) => {
+        {/* Desk views, round 3 (Red, 4 Dec 2026): headed groups, To do, With your agent, To check and Done, each with its
+            count; the filter works inside them and a group with nothing in it doesn't show. */}
+        {groupNotes(placed, (p) => p.n).map(({ group, items }) => [
+          <h3 key={`g-${group}`} class={`ngrp ${group}`}>{NOTE_GROUP_LABEL[group]}<span class="ngrpn"> · {items.length}</span></h3>,
+          ...items.map(({ n, at }) => {
           const selected = selectedId === n.id;
           return (
             <NoteCard
               key={n.id}
               n={n}
+              mark={markNo.get(n.id) ?? null}
               atT={at.t}
               atTOut={at.tOut}
               atFrom={at.from}
@@ -558,7 +586,8 @@ export function Notes({
               ctx={cardCtx}
             />
           );
-        })}
+          }),
+        ])}
         {footer}
       </div>
       {dockAt ? createPortal(composer(true), dockAt) : composer(false)}

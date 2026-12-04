@@ -363,10 +363,11 @@ test("the tool strip has seven tools, Select first and active, and B makes Box t
   await page.goto(rushes.url);
   await videoReady(page);
   const tools = toolStrip(page).getByRole("button");
-  // The seven tools (Red, 4 Dec 2026: Point and Draw after Box), then (§36.7) the Proxies on/off after a gap, where
-  // there's ffmpeg to make proxies.
-  await expect(tools).toHaveCount(hasFfmpeg ? 8 : 7);
-  if (hasFfmpeg) await expect(tools.nth(7)).toHaveAccessibleName("Proxies");
+  // The seven tools (Red, 4 Dec 2026: Point and Draw after Box), then after a gap Undo (desk views, round 3) and (§36.7)
+  // the Proxies on/off, where there's ffmpeg to make proxies.
+  await expect(tools).toHaveCount(hasFfmpeg ? 9 : 8);
+  await expect(tools.nth(7)).toHaveAccessibleName("Undo");
+  if (hasFfmpeg) await expect(tools.nth(8)).toHaveAccessibleName("Proxies");
   for (const [i, tip] of Object.values(TOOL_TIPS).entries()) {
     await expect(tools.nth(i)).toHaveAttribute("data-tip", tip);
     await expect(tools.nth(i)).toHaveAttribute("aria-label", tip);
