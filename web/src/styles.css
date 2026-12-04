@@ -394,7 +394,7 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .note:hover .nrm, .note:focus-within .nrm, .note[aria-current="true"] .nrm { opacity: 1; pointer-events: auto; }
 .note .nrm:hover, .note .nrm:focus-visible { background: var(--press); color: var(--text); }
 .note .nrm svg.ic { width: 14px; height: 14px; }
-.note.rmable .nhead { padding-right: 24px; }
+.note:has(> .nrm) .nhead { padding-right: 24px; }
 .chk { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--todo); background: transparent; cursor: pointer; margin-top: 1px; display: grid; place-items: center; padding: 0; }
 .chk svg.ic { width: 12px; height: 12px; stroke: var(--app); stroke-width: 3; opacity: 0; }
 .note.done .chk { background: var(--done); border-color: var(--done); }
