@@ -741,7 +741,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 /* ---- The cut's three views (Red, 3 Dec 2026, from the desk-views prototype). One desk, the same panels in the same places:
    Cutting room docks them around the picture in its own box (the desk as it was), Theatre floats them on glass over a
    full-screen picture, and Tracks puts the picture away so the tracks get the room. App sets dv-theatre, dv-tracks,
-   dv-hid (Theatre's panels hidden, H) and dv-pip (Timeline's small picture) on the shell, only with a cut on screen. */
+   dv-hid (the panels hidden, H: Theatre's look in any view) and dv-pip (Timeline's small picture) on the shell, only with a cut on screen. */
 .dock { display: contents; }
 
 .vswitch { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
@@ -764,14 +764,15 @@ span.knm, span.knm:hover { cursor: default; background: none; }
   --app: transparent; --bg: transparent; --raised: var(--g-fill); --hover: var(--g-hover);
   --line: var(--g-line); --line-2: var(--g-line-2); --accent-2: var(--g-accent);
   --text: var(--k-text); --text-2: var(--k-text-2); --text-3: var(--k-text-3); color: var(--k-text);
-  transition: opacity 0.25s; animation: dvin 0.35s ease-out;
+  /* Task V (Red, 4 Dec 2026): the panels glide into their places between views (captureGlide in views.tsx) instead of
+     fading in; only H fades them. */
+  transition: opacity 0.25s;
 }
 /* A menu or dialog opened from a glass panel stays solid, so it reads over any picture. */
 .shell.dv-theatre :is(.top, .npanel, .dock) :is([role="menu"], [role="dialog"], [role="listbox"], .dmenu) {
   --app: var(--k-app); --bg: var(--k-bg); --raised: var(--k-raised); --hover: var(--k-hover); --line: var(--k-line); --line-2: var(--k-line-2);
   background-color: var(--k-raised);
 }
-@keyframes dvin { from { opacity: 0; } }
 .shell.dv-theatre > .top { position: absolute; top: 12px; left: 12px; right: 12px; height: 44px; padding: 0; border: 0; background: transparent; }
 .shell.dv-theatre > .top > .tleft,
 .shell.dv-theatre > .top > .ws,
