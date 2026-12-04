@@ -1,5 +1,6 @@
 import type { Tool } from "../../desk.js";
 import { Icon } from "../Icon.js";
+import { UndoButton } from "./UndoButton.js";
 
 export interface ToolStripProps {
   /** The tool in use: Select, unless a note is being typed, a range marked or a box drawn. */
@@ -51,9 +52,11 @@ export function ToolStrip({ active, readOnly, grabbing, onSelect, onNote, onRang
           <Icon name={icon} />
         </button>
       ))}
+      {/* Desk views, round 3, task N (Red, 4 Dec 2026): Undo at the foot of the strip, above Proxies. */}
+      <span class="toolgap" aria-hidden="true" />
+      <UndoButton disabled={readOnly} />
       {proxies && (
         <>
-          <span class="toolgap" aria-hidden="true" />
           {/* §36.7: two looks: active (filled, accent) and inactive (outlined). Not a tool: it changes which file plays. */}
           <button
             type="button"

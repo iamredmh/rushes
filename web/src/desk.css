@@ -918,3 +918,57 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .svcr .kstick .ruler .span { bottom: 2px; height: 12px; }
 .svcr .take .kput.ib { width: 24px; padding: 0; justify-content: center; }
 .svcr .take .kput.ib .ic { width: 15px; height: 15px; }
+
+/* ---- Desk views, round 3, task N (Red, 4 Dec 2026): the notes panel. The list in headed groups (To do, With your agent,
+   To check, Done), each note a card: who wrote it in a circle and by name, its time, its mark ("Box 1", as numbered on the
+   picture) and, on the right, Fixed in <v> or Kept · <v>. A fix to check is tinted amber. The Picks tab lists the takes
+   the cut uses; folded, the panel leaves a slim tab on the window's right edge; Undo sits at the foot of the tool strip. ---- */
+.ngrp { margin: 12px 4px 6px; color: var(--text-3); font: 500 var(--t-small)/1.3 var(--sans); }
+.list > .ngrp:first-child { margin-top: 6px; }
+.npanel .list { padding: 4px 10px 10px; }
+.npanel .note { margin-bottom: 8px; padding: 10px 10px 10px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); }
+.npanel .note:hover { background: var(--hover); }
+.npanel .note.tocheck { border-color: var(--todo-line); background: var(--todo-soft); }
+.npanel .note[aria-current="true"] { border-color: var(--accent); box-shadow: none; }
+.npanel .chk { margin-top: 3px; }
+.nt.nhead { align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.nt.nhead .t { flex: none; }
+.nt.non { grid-column: 2; gap: 6px; }
+.npanel .nt .from { font-size: var(--t-small); }
+.nav { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--on-accent); font: 700 11px/1 var(--sans); }
+.nav.you { background: var(--accent); }
+.nav.guest { background: var(--sfx); }
+.nav.agent { background: var(--music); }
+.nby { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.nt .nby.guest { padding: 0; border-radius: 0; background: none; color: var(--text); font-size: inherit; }
+.nmk { flex: none; color: var(--text-3); font: 500 var(--t-small) var(--mono); }
+.nmk::before { content: "· "; }
+.note .nbadge.nchip { flex: none; margin: 0 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--done-soft); color: var(--done); font: 600 12px/1.35 var(--sans); white-space: nowrap; }
+.nbadge.nchip .nfix { text-decoration: none; }
+.nbadge.nchip .nfix:hover { text-decoration: underline; }
+.nchip [data-tip] { --tip-side: below; --tip-size: small; }
+/* The Picks tab: a row per sound with a take in use. */
+.pklist { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; }
+.pkempty { padding: 14px 12px; color: var(--text-3); font-size: var(--t-ui); }
+.pkrow { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); }
+.pkic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--hover); color: var(--text-2); }
+.pkic .ic { width: 16px; height: 16px; }
+.pkrow.voice .pkic { color: var(--vo); }
+.pkrow.music .pkic { color: var(--music); }
+.pkrow.sfx .pkic { color: var(--sfx); }
+.pkinfo { flex: 1 1 auto; min-width: 0; }
+.pkname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.pkrow:not(.inuse) .pkname { color: var(--text-3); font-weight: 500; }
+.pkmeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--t-small); }
+.pkopen { flex: none; }
+/* Folded: the edge tab, the word turned on its side and the to-do count under it. */
+.nedge { position: fixed; z-index: 30; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 30px; min-height: 112px; padding: 12px 0; border: 1px solid var(--line-2); border-right: 0; border-radius: 10px 0 0 10px; background: var(--raised); color: var(--text-2); font: 600 var(--t-small)/1 var(--sans); cursor: pointer; box-shadow: -8px 0 24px -12px var(--shadow); }
+.nedge:hover { color: var(--text); background: var(--hover); }
+.nedge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nedge-l { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.02em; }
+.nedge-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 11px/1 var(--mono); }
+.nedge[data-tip] { position: fixed; --tip-side: above; --tip-size: small; }
+.shell.dv-theatre .nedge { right: 16px; width: 36px; min-height: 150px; border: 1px solid var(--g-edge); border-radius: 14px; background: var(--g-bg); color: var(--k-text); box-shadow: 0 18px 40px -16px var(--g-shadow); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+.shell.dv-theatre .nedge:hover { background: var(--g-hover); }
+.shell.dv-hid .nedge { opacity: 0; pointer-events: none; }
+.tool.undotool[aria-disabled="true"] { color: var(--text-4); cursor: default; background: transparent; }

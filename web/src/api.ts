@@ -18,6 +18,12 @@ export interface CallOptions {
   headers?: Record<string, string>;
 }
 
+// Desk views, round 3, task N: told of every write that succeeded, so Undo (undo.ts) knows when notes changed under it.
+let afterWrite: ((method: string, path: string) => void) | null = null;
+export const watchWrites = (fn: (method: string, path: string) => void): void => {
+  afterWrite = fn;
+};
+
 async function call<T>(method: string, path: string, body?: unknown, opts: CallOptions = {}): Promise<T> {
   const id = projectId();
   const headers: Record<string, string> = { ...opts.headers };
@@ -32,6 +38,7 @@ async function call<T>(method: string, path: string, body?: unknown, opts: CallO
   const text = await res.text();
   const json = text ? JSON.parse(text) : {};
   if (!res.ok) throw new ApiError(res.status, json.error ?? "error", json.message ?? `Request failed (${res.status})`);
+  if (method !== "GET") afterWrite?.(method, path);
   return json as T;
 }
 

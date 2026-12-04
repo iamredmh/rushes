@@ -1592,10 +1592,11 @@ test("a note with no agent activity is as it was: no badge, thread or box", asyn
   await videoReady(page);
   const c = card(page, id);
   await expect(c).toBeVisible();
-  expect(await c.evaluate((el) => [...el.children].map((e) => e.className))).toEqual(["chk", "nt", "nx"]);
+  // Desk views, round 3 (Red, 4 Dec 2026): the head row names who wrote it; the card is a bordered card now.
+  expect(await c.evaluate((el) => [...el.children].map((e) => e.className))).toEqual(["chk", "nt nhead", "nx"]);
   // Its height is the circle's row and the text's, nothing more.
   const [box, nt, nx] = [(await c.boundingBox())!, (await c.locator(".nt").boundingBox())!, (await c.locator(".nx").boundingBox())!];
-  expect(box.y + box.height - (nx.y + nx.height)).toBeLessThanOrEqual(10.5);
+  expect(box.y + box.height - (nx.y + nx.height)).toBeLessThanOrEqual(11.5);
   expect(nx.y - (nt.y + nt.height)).toBeLessThanOrEqual(2.5);
 });
 
