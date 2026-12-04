@@ -1,73 +1,169 @@
-/* Rushes visual system (spec section 10). Neutral ground so the picture is the only colour; one blue; status as marks. Dark by default, light by choice (§27). */
+/* Rushes visual system (spec section 10). Design package, task A (Red, 4 Dec 2026: "We need the design to match the mockup
+   as closely as possible"): the mockup's cool graphite greys, one blue #3d7eff with white on it, its type scale and its
+   radii. The values are the mockup's, measured in docs/plans/design-package/tokens.md (section numbers below are that
+   file's). Dark by default. Light follows dark exactly: only the surfaces turn light (white ground, very light cool grey
+   panels and bars); the type, radii, spacing, the blue, white on blue, the track colours and the chosen states stay. */
 :root {
   color-scheme: dark;
-  --bg: #1b1b1b;
-  --app: #232323;
-  --raised: #2e2e2e;
-  --hover: #363636;
-  --press: #404040;
-  --line: #3a3a3a;
-  --line-2: #4a4a4a;
-  --text: #e8e8e8;
-  --text-2: #9c9c9c;
-  --text-3: #8a8a8a;
-  --text-4: #5c5c5c;
-  --accent: #4c8dff;
-  --accent-2: #7aa9ff;
-  --on-accent: #06122b;
-  --accent-soft: rgba(76, 141, 255, 0.16);
-  --accent-soft-2: rgba(76, 141, 255, 0.3);
-  --on-accent-soft: rgba(0, 0, 0, 0.2);
-  --todo: #f2b84b;
-  --todo-soft: rgba(242, 184, 75, 0.14);
-  --todo-soft-2: rgba(242, 184, 75, 0.28);
-  --todo-line: rgba(242, 184, 75, 0.55);
+  /* §3 Surfaces, darkest to lightest. */
+  --black: #0a0a0a;
+  --monitor: #0f1012;
+  --bg: #121315;
+  --bar: #17181a;
+  --app: #1b1c1f;
+  --head: #1d1e21;
+  --seg: #202124;
+  --field: #232428;
+  --raised: #232428;
+  --made: #242529;
+  --btn-2: #2a2c31;
+  --tab-on: #2a2b30;
+  --row-on: #2a2f3c;
+  --hover: #2c2d32;
+  --seg-on: #33353b;
+  --press: #3a3c42;
+  /* §3 Lines. */
+  --line: #2a2b2f;
+  --line-row: #26272b;
+  --line-head: #2b2c30;
+  --line-mon: #222326;
+  --line-made: #303136;
+  --line-2: #34363c;
+  /* §3 Text, brightest to dimmest. */
+  --text: #ffffff;
+  --text-name: #f0f0f2;
+  --text-value: #e6e6e8;
+  --text-2: #c9cbd0;
+  --text-soft: #a9abb1;
+  --text-3: #8b8d93;
+  --text-group: #7d7f86;
+  --text-4: #6b6d73;
+  /* §4 The one blue, white on it, and the light blues for text and a tool that's on. */
+  --accent: #3d7eff;
+  --accent-hover: #5a92ff;
+  --on-accent: #ffffff;
+  --accent-2: #7fa8ff;
+  --accent-3: #8fb3ff;
+  --accent-soft: rgba(61, 126, 255, 0.18);
+  --accent-soft-2: rgba(61, 126, 255, 0.3);
+  --on-accent-soft: rgba(255, 255, 255, 0.22);
+  /* §4 Marks: yours, a client's, a new mark or a range. Drawn as shapes on the ruler and the picture. */
+  --mark: #ffd257;
+  --mark-client: #ff8a5c;
+  --mark-new: #7fe0a8;
+  /* States: to do (amber), a fix to check, done (green), something new on a tab. */
+  --todo: #ffd257;
+  --todo-soft: rgba(255, 210, 87, 0.14);
+  --todo-soft-2: rgba(255, 210, 87, 0.28);
+  --todo-line: rgba(255, 210, 87, 0.55);
   --on-todo: #201500;
-  --done: #55c082;
-  --done-soft: rgba(85, 192, 130, 0.14);
-  --done-soft-2: rgba(85, 192, 130, 0.22);
-  --done-line: rgba(85, 192, 130, 0.4);
+  --check-soft: rgba(255, 210, 87, 0.09);
+  --check-line: rgba(255, 210, 87, 0.32);
+  --dot: #e7b23a;
+  --done: #6fd39b;
+  --done-soft: rgba(127, 224, 168, 0.16);
+  --done-soft-2: rgba(127, 224, 168, 0.24);
+  --done-line: rgba(127, 224, 168, 0.4);
+  --done-ink: #9ff0c0;
   --on-done: #07140d;
   --over: #f07167;
   --over-soft: rgba(240, 113, 103, 0.14);
   --on-over: #ffffff;
-  --vo: #3fb7a6;
-  --music: #a184e6;
-  --sfx: #e0993c;
-  --pic: #6f8fe0;
-  --black: #0d0d0d;
+  /* §4 Who wrote a note: you, a guest, the agent (white letter on each). */
+  --av-you: #3d7eff;
+  --av-guest: #e0703a;
+  --av-agent: #cc785c;
+  /* §4 Track colours, three sets. Bright: each track's own colour and Theatre's slim lanes. */
+  --pic: #5b82e8;
+  --vo: #47d6c1;
+  --music: #9f86ff;
+  --sfx: #f2a53a;
+  /* The 4x18 bar on a track head. */
+  --pic-head: #5b82e8;
+  --vo-head: #2fa596;
+  --music-head: #8b6fe0;
+  --sfx-head: #e08a2c;
+  /* Cutting room and Tracks clips: the fill, the waveform, the 2px top line (inset box-shadow) and the label. */
+  --vo-clip: #1b5f57;
+  --vo-wave: #5fe0cc;
+  --vo-top: #2fbfa9;
+  --vo-label: #e5fffa;
+  --music-clip: #3f3470;
+  --music-wave: #a995ff;
+  --music-top: #8b6fe0;
+  --music-label: #f0ebff;
+  --sfx-clip: #6a4614;
+  --sfx-wave: #ffbd5c;
+  --sfx-top: #e08a2c;
+  --sfx-label: #fff1dc;
+  /* Theatre's take rows, on the glass: the fill and the waveform. A dimmed take is at opacity .5. */
+  --vo-take: rgba(71, 214, 193, 0.2);
+  --vo-take-wave: #5fe0cc;
+  --music-take: rgba(159, 134, 255, 0.22);
+  --music-take-wave: #b9a8ff;
+  --sfx-take: rgba(242, 165, 58, 0.24);
+  --sfx-take-wave: #ffc46b;
   --on-black: #f2f2f2;
   --scrim: rgba(0, 0, 0, 0.6);
   --scrim-2: rgba(0, 0, 0, 0.92);
   --tint: rgba(255, 255, 255, 0.03);
   --tip: #000000;
   --on-tip: #ffffff;
-  --k-bg: #1b1b1b;
-  --k-app: #232323;
-  --k-raised: #2e2e2e;
-  --k-hover: #363636;
-  --k-line: #3a3a3a;
-  --k-line-2: #4a4a4a;
-  --k-text: #e8e8e8;
-  --k-text-2: #a8a8a8;
-  --k-text-3: #8a8a8a;
-  /* Theatre's glass, dark in both modes: the picture is always behind it. */
-  --g-bg: rgba(22, 22, 26, 0.56);
+  /* The dark set, for surfaces that stay dark in light mode too (the picture's surround, the lightboxes). */
+  --k-bg: #121315;
+  --k-app: #1b1c1f;
+  --k-raised: #232428;
+  --k-hover: #2c2d32;
+  --k-line: #2a2b2f;
+  --k-line-2: #34363c;
+  --k-text: #ffffff;
+  --k-text-2: #c9cbd0;
+  --k-text-3: #8b8d93;
+  /* §2 Theatre's glass, dark in both modes: the picture is always behind it. */
+  --g-bg: rgba(22, 22, 26, 0.52);
+  --g-blur: blur(22px) saturate(1.4);
   --g-edge: rgba(255, 255, 255, 0.14);
-  --g-fill: rgba(255, 255, 255, 0.07);
-  --g-hover: rgba(255, 255, 255, 0.12);
+  --g-fill: rgba(255, 255, 255, 0.065);
+  --g-card-edge: rgba(255, 255, 255, 0.1);
+  --g-hover: rgba(255, 255, 255, 0.08);
+  --g-on: rgba(255, 255, 255, 0.14);
+  --g-tab-on: rgba(255, 255, 255, 0.12);
+  --g-chip: rgba(255, 255, 255, 0.13);
+  --g-seg: rgba(0, 0, 0, 0.3);
   --g-line: rgba(255, 255, 255, 0.12);
   --g-line-2: rgba(255, 255, 255, 0.2);
   --g-shadow: rgba(0, 0, 0, 0.6);
+  --g-shadow-panel: 0 18px 40px -16px rgba(0, 0, 0, 0.6);
+  --g-shadow-chip: 0 12px 30px -14px rgba(0, 0, 0, 0.6);
   --g-pill: rgba(14, 14, 16, 0.6);
+  --g-flyout: rgba(20, 20, 24, 0.86);
+  --g-shadow-flyout: 0 14px 34px -12px rgba(0, 0, 0, 0.7);
+  /* §2 Text on glass: translucent whites, so they take on the picture. Named by their alpha; the -2/-3/-4 aliases are
+     what --text-2/-3/-4 become on the glass. */
+  --g-text: #ffffff;
+  --g-t80: rgba(255, 255, 255, 0.8);
+  --g-t75: rgba(255, 255, 255, 0.75);
+  --g-t70: rgba(255, 255, 255, 0.7);
+  --g-t65: rgba(255, 255, 255, 0.65);
+  --g-t62: rgba(255, 255, 255, 0.62);
+  --g-t60: rgba(255, 255, 255, 0.6);
+  --g-t55: rgba(255, 255, 255, 0.55);
+  --g-t50: rgba(255, 255, 255, 0.5);
+  --g-t45: rgba(255, 255, 255, 0.45);
+  --g-text-2: var(--g-t70);
+  --g-text-3: var(--g-t55);
+  --g-text-4: var(--g-t45);
   /* Assets, round 2: a cut's chip over its picture, readable on the dark pill in either theme. */
   --pic-todo: #ffd257;
   --pic-done: #9ff0c0;
-  --g-accent: #6ea4ff;
-  /* Round 2: the tab you're on in Theatre's Review flyout, and the note field on the glass. */
+  --g-accent: #8fb3ff;
+  /* §2 The chosen state on the glass: a white pill with near-black text; the note field. */
   --g-chosen: rgba(255, 255, 255, 0.92);
   --g-chosen-text: #111;
   --g-field: rgba(255, 255, 255, 0.1);
+  /* §2 The toast: glass at the top centre, in every view. */
+  --toast-bg: rgba(14, 14, 16, 0.82);
+  --toast-blur: blur(14px);
   /* Round 3: the playhead in Cutting room and Tracks, and Theatre's shade at the picture's top and foot. */
   --ph: #ff4d4d;
   /* Red, 4 Dec 2026: the pen's three colours, strong enough to read on any picture (the same in both themes: they are drawn
@@ -80,101 +176,198 @@
   --shadow: rgba(0, 0, 0, 0.6);
   --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --r: 6px;
-  --r-lg: 8px;
+  /* §5 Radii: 3 slim lanes; 4 clips, shot labels; 6 Theatre shots, logo tile; 8 buttons; 9 seg buttons; 11 tools, the
+     note field; 12 chips, the toast, menus; 14 cards, flyout; 16 tool strip; 20 glass panels; pill. --r and --r-lg are
+     the everyday button and box radii. */
+  --r-3: 3px;
+  --r-4: 4px;
+  --r-6: 6px;
+  --r-8: 8px;
+  --r-9: 9px;
+  --r-11: 11px;
+  --r-12: 12px;
+  --r-14: 14px;
+  --r-16: 16px;
+  --r-20: 20px;
+  --r-pill: 999px;
+  --r: var(--r-8);
+  --r-lg: var(--r-12);
   /* The work area's padding. */
   --body-pad: 24px;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #e6e6e6;
-  --app: #f4f4f4;
-  --raised: #ffffff;
-  --hover: #ececec;
-  --press: #dddddd;
-  --line: #cfcfcf;
-  --line-2: #bdbdbd;
-  --text: #1c1c1c;
-  --text-2: #4f4f4f;
-  --text-3: #6a6a6a;
-  --text-4: #adadad;
-  --accent: #1f6feb;
-  --accent-2: #1a5fd0;
+  --black: #0a0a0a;
+  --monitor: #eceef1;
+  --bg: #ffffff;
+  --bar: #f6f7f9;
+  --app: #f6f7f9;
+  --head: #f0f1f4;
+  --seg: #eceef1;
+  --field: #ffffff;
+  --raised: #eef0f3;
+  --made: #eef0f3;
+  --btn-2: #e8eaee;
+  --tab-on: #e4e6ea;
+  --row-on: #e2eafb;
+  --hover: #e8eaee;
+  --seg-on: #dcdfe5;
+  --press: #d6d9df;
+  --line: #e4e6ea;
+  --line-row: #e9ebee;
+  --line-head: #e1e3e8;
+  --line-mon: #e4e6ea;
+  --line-made: #dfe2e7;
+  --line-2: #d3d6dc;
+  --text: #111214;
+  --text-name: #1a1b1e;
+  --text-value: #24262a;
+  --text-2: #3c3e44;
+  --text-soft: #50535a;
+  --text-3: #686b72;
+  --text-group: #767980;
+  --text-4: #8d9097;
+  --accent: #3d7eff;
+  --accent-hover: #2f6fe8;
   --on-accent: #ffffff;
-  --accent-soft: rgba(31, 111, 235, 0.12);
-  --accent-soft-2: rgba(31, 111, 235, 0.22);
-  --on-accent-soft: rgba(0, 0, 0, 0.2);
+  --accent-2: #2a66e0;
+  --accent-3: #2a66e0;
+  --accent-soft: rgba(61, 126, 255, 0.14);
+  --accent-soft-2: rgba(61, 126, 255, 0.24);
+  --on-accent-soft: rgba(255, 255, 255, 0.22);
+  --mark: #ffd257;
+  --mark-client: #ff8a5c;
+  --mark-new: #7fe0a8;
+  /* Amber and green as text have to read on white, so they go deeper; the marks above keep the dark mode's colours. */
   --todo: #8a5f00;
-  --todo-soft: rgba(168, 115, 10, 0.12);
-  --todo-soft-2: rgba(168, 115, 10, 0.2);
-  --todo-line: rgba(168, 115, 10, 0.5);
+  --todo-soft: rgba(214, 150, 0, 0.12);
+  --todo-soft-2: rgba(214, 150, 0, 0.2);
+  --todo-line: rgba(214, 150, 0, 0.5);
   --on-todo: #ffffff;
+  --check-soft: rgba(255, 196, 40, 0.12);
+  --check-line: rgba(214, 150, 0, 0.42);
+  --dot: #e7b23a;
   --done: #157347;
-  --done-soft: rgba(30, 138, 80, 0.12);
-  --done-soft-2: rgba(30, 138, 80, 0.18);
-  --done-line: rgba(30, 138, 80, 0.4);
+  --done-soft: rgba(30, 158, 90, 0.12);
+  --done-soft-2: rgba(30, 158, 90, 0.18);
+  --done-line: rgba(30, 158, 90, 0.4);
+  --done-ink: #157347;
   --on-done: #ffffff;
   --over: #c8372c;
   --over-soft: rgba(200, 55, 44, 0.1);
   --on-over: #ffffff;
-  --vo: #178f80;
-  --music: #7655cf;
-  --sfx: #bd7716;
-  --pic: #3f62c4;
-  --black: #0d0d0d;
+  --av-you: #3d7eff;
+  --av-guest: #e0703a;
+  --av-agent: #cc785c;
+  --pic: #5b82e8;
+  --vo: #47d6c1;
+  --music: #9f86ff;
+  --sfx: #f2a53a;
+  --pic-head: #5b82e8;
+  --vo-head: #2fa596;
+  --music-head: #8b6fe0;
+  --sfx-head: #e08a2c;
+  /* Light clips: the same hues, lighter fills, the waveform deep enough to read on them. */
+  --vo-clip: #cdeee8;
+  --vo-wave: #1f9e8c;
+  --vo-top: #2fbfa9;
+  --vo-label: #0c3d37;
+  --music-clip: #e2dcfa;
+  --music-wave: #6f55d9;
+  --music-top: #8b6fe0;
+  --music-label: #2a2052;
+  --sfx-clip: #f7e2c4;
+  --sfx-wave: #c07612;
+  --sfx-top: #e08a2c;
+  --sfx-label: #4a2f08;
   --on-black: #f2f2f2;
   --scrim: rgba(0, 0, 0, 0.6);
   --scrim-2: rgba(0, 0, 0, 0.92);
-  --tint: rgba(0, 0, 0, 0.04);
-  --tip: #1c1c1c;
+  --tint: rgba(17, 18, 20, 0.03);
+  --tip: #111214;
   --on-tip: #ffffff;
-  --k-bg: #1b1b1b;
-  --k-app: #232323;
-  --k-raised: #2e2e2e;
-  --k-hover: #363636;
-  --k-line: #3a3a3a;
-  --k-line-2: #4a4a4a;
-  --k-text: #e8e8e8;
-  --k-text-2: #a8a8a8;
-  --k-text-3: #8a8a8a;
-  /* Theatre's glass, dark in both modes: the picture is always behind it. */
-  --g-bg: rgba(22, 22, 26, 0.56);
+  --ph: #e5383b;
+  --shadow: rgba(16, 24, 40, 0.16);
+  /* The same in both modes: the glass and what sits on it (the picture is always behind it), Theatre's takes, the pen,
+     the shade, and the dark set for surfaces that stay dark. */
+  --vo-take: rgba(71, 214, 193, 0.2);
+  --vo-take-wave: #5fe0cc;
+  --music-take: rgba(159, 134, 255, 0.22);
+  --music-take-wave: #b9a8ff;
+  --sfx-take: rgba(242, 165, 58, 0.24);
+  --sfx-take-wave: #ffc46b;
+  --k-bg: #121315;
+  --k-app: #1b1c1f;
+  --k-raised: #232428;
+  --k-hover: #2c2d32;
+  --k-line: #2a2b2f;
+  --k-line-2: #34363c;
+  --k-text: #ffffff;
+  --k-text-2: #c9cbd0;
+  --k-text-3: #8b8d93;
+  --g-bg: rgba(22, 22, 26, 0.52);
+  --g-blur: blur(22px) saturate(1.4);
   --g-edge: rgba(255, 255, 255, 0.14);
-  --g-fill: rgba(255, 255, 255, 0.07);
-  --g-hover: rgba(255, 255, 255, 0.12);
+  --g-fill: rgba(255, 255, 255, 0.065);
+  --g-card-edge: rgba(255, 255, 255, 0.1);
+  --g-hover: rgba(255, 255, 255, 0.08);
+  --g-on: rgba(255, 255, 255, 0.14);
+  --g-tab-on: rgba(255, 255, 255, 0.12);
+  --g-chip: rgba(255, 255, 255, 0.13);
+  --g-seg: rgba(0, 0, 0, 0.3);
   --g-line: rgba(255, 255, 255, 0.12);
   --g-line-2: rgba(255, 255, 255, 0.2);
   --g-shadow: rgba(0, 0, 0, 0.6);
+  --g-shadow-panel: 0 18px 40px -16px rgba(0, 0, 0, 0.6);
+  --g-shadow-chip: 0 12px 30px -14px rgba(0, 0, 0, 0.6);
   --g-pill: rgba(14, 14, 16, 0.6);
+  --g-flyout: rgba(20, 20, 24, 0.86);
+  --g-shadow-flyout: 0 14px 34px -12px rgba(0, 0, 0, 0.7);
+  --g-text: #ffffff;
+  --g-t80: rgba(255, 255, 255, 0.8);
+  --g-t75: rgba(255, 255, 255, 0.75);
+  --g-t70: rgba(255, 255, 255, 0.7);
+  --g-t65: rgba(255, 255, 255, 0.65);
+  --g-t62: rgba(255, 255, 255, 0.62);
+  --g-t60: rgba(255, 255, 255, 0.6);
+  --g-t55: rgba(255, 255, 255, 0.55);
+  --g-t50: rgba(255, 255, 255, 0.5);
+  --g-t45: rgba(255, 255, 255, 0.45);
+  --g-text-2: var(--g-t70);
+  --g-text-3: var(--g-t55);
+  --g-text-4: var(--g-t45);
   --pic-todo: #ffd257;
   --pic-done: #9ff0c0;
-  --g-accent: #6ea4ff;
-  /* Round 2: the tab you're on in Theatre's Review flyout, and the note field on the glass. */
+  --g-accent: #8fb3ff;
   --g-chosen: rgba(255, 255, 255, 0.92);
   --g-chosen-text: #111;
   --g-field: rgba(255, 255, 255, 0.1);
-  /* Round 3: the playhead in Cutting room and Tracks, and Theatre's shade at the picture's top and foot. */
-  --ph: #e5383b;
-  /* Red, 4 Dec 2026: the pen's three colours, strong enough to read on any picture (the same in both themes: they are drawn
-     on the picture), and the same values as the agent's marked frame (src/server/proxy.ts PEN_HEX). */
+  --toast-bg: rgba(14, 14, 16, 0.82);
+  --toast-blur: blur(14px);
   --pen-green: #22e06b;
   --pen-red: #ff3b30;
   --pen-blue: #2f80ff;
   --g-shade: rgba(0, 0, 0, 0.45);
   --g-shade-2: rgba(0, 0, 0, 0.55);
-  --shadow: rgba(0, 0, 0, 0.2);
 }
 
 :root {
-  /* The desk's type scale (Red, round 2): every size in desk.css is one of these. Meta is the smallest thing on the desk
-     (ruler times, the timecode over the picture); small is what sits beside a label (counts, levels, times, tooltips,
-     the status bar); ui is the label itself (tabs, menus, buttons, track and take names, notes); body is a page's text
-     (the Plan pages); title heads a panel or slate. */
-  --t-meta: 12px;
-  --t-small: 13px;
-  --t-ui: 14px;
-  --t-body: 15px;
-  --t-title: 17px;
+  /* §1 The desk's type scale: every size in desk.css is one of these. Desk base 13px / 1.4.
+     micro: M and S. meta: ruler ticks, levels, clip labels, shot numbers, the version (tick-glass: Theatre's ruler).
+     chip: chips on cards, the bin's heading and meta, inspector labels. small: group headings, card timecodes, meters,
+     the monitor's title bar, the legend, tooltips. ui: the label itself (tabs, menus, buttons, names). body: a note's
+     text, a page's text. tc: the transport timecode. title heads a panel or slate. big: inspector values, page heads. */
+  --t-micro: 10px;
+  --t-tick-glass: 10.5px;
+  --t-meta: 11px;
+  --t-chip: 11.5px;
+  --t-small: 12px;
+  --t-ui: 13px;
+  --t-body: 13.5px;
+  --t-tc: 14px;
+  --t-title: 15px;
+  --t-big: 18px;
+  --lh: 1.4;
 }
 /* §27: surfaces that stay near-black in light mode too (the picture's surround, the Original/Proxy
    switch over it, the lightboxes, the full-screen viewer). What sits on them reads as on dark: the
@@ -192,19 +385,20 @@
 html, body { margin: 0; background: var(--bg); height: 100%; }
 /* §27, 5.1: the desk is exactly the window's height, from the root down. */
 #app { height: 100%; }
-body { color: var(--text); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+/* §1: the desk's base, 13px / 1.4, antialiased. */
+body { color: var(--text); font: var(--t-ui)/var(--lh) var(--sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 button, input, textarea, select { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-svg.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+svg.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .sp { flex: 1; }
 
 /* controls */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r); border: 0; background: var(--raised); color: var(--text); font-weight: 500; font-size: 15px; cursor: pointer; white-space: nowrap; transition: background 0.12s; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r); border: 0; background: var(--raised); color: var(--text); font-weight: 500; font-size: var(--t-ui); cursor: pointer; white-space: nowrap; transition: background 0.12s; }
 .btn:hover { background: var(--hover); }
 .btn:active { background: var(--press); }
 .btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.btn.primary:hover { background: var(--accent-2); }
+.btn.primary:hover { background: var(--accent-hover); }
 .btn.danger { background: var(--over); color: var(--on-over); font-weight: 600; }
 .btn.danger:hover { background: var(--over); filter: brightness(1.1); }
 .btn.ghost { background: transparent; color: var(--text-2); }
@@ -214,13 +408,13 @@ svg.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-wid
 .ib[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-2); }
 .ib[aria-busy="true"] { cursor: progress; color: var(--accent-2); animation: busy 1s ease-in-out infinite alternate; }
 @keyframes busy { from { opacity: 1; } to { opacity: 0.45; } }
-.count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; font: 600 15px/22px var(--sans); text-align: center; background: var(--on-accent); color: var(--accent-2); }
-.seg { display: inline-flex; background: var(--app); border-radius: var(--r); padding: 3px; gap: 2px; }
-.seg button { border: 0; background: transparent; height: 30px; padding: 0 12px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--text-2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; font: 600 var(--t-small)/22px var(--sans); text-align: center; background: var(--on-accent-soft); color: var(--on-accent); }
+.seg { display: inline-flex; background: var(--seg); border-radius: var(--r); padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; height: 30px; padding: 0 12px; border-radius: var(--r-9); font-size: var(--t-ui); font-weight: 500; color: var(--text-2); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .seg button:hover { color: var(--text); }
-.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--text); }
 .seg .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
-.sel { appearance: none; display: inline-flex; align-items: center; background: transparent; border: 0; border-radius: var(--r); height: 32px; padding: 0 10px; font-size: 15px; font-weight: 500; color: var(--text-2); cursor: pointer; }
+.sel { appearance: none; display: inline-flex; align-items: center; background: transparent; border: 0; border-radius: var(--r); height: 32px; padding: 0 10px; font-size: var(--t-ui); font-weight: 500; color: var(--text-2); cursor: pointer; }
 .sel:hover { background: var(--raised); color: var(--text); }
 .sel option { background: var(--raised); color: var(--text); }
 
@@ -229,7 +423,7 @@ svg.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-wid
 /* §37.5: every data-tip is drawn by one fixed layer at the root (tips.ts), so no panel clips it. The look a context
    asks for is set as custom properties on the element: --tip-side (above, below, right), --tip-size (small),
    --tip-wrap (wrap, pre-line, clip) and --tip-max. */
-.tiplayer { position: fixed; left: 0; top: 0; z-index: 1000; max-width: calc(100vw - 16px); box-sizing: border-box; background: var(--tip); color: var(--on-tip); font: 500 15px/1 var(--sans); padding: 7px 9px; border-radius: 7px; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(2px); transition: opacity 0.12s, transform 0.12s, visibility 0s 0.12s; }
+.tiplayer { position: fixed; left: 0; top: 0; z-index: 1000; max-width: calc(100vw - 16px); box-sizing: border-box; background: var(--tip); color: var(--on-tip); font: 500 var(--t-ui)/1 var(--sans); padding: 7px 9px; border-radius: 7px; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(2px); transition: opacity 0.12s, transform 0.12s, visibility 0s 0.12s; }
 .tiplayer[data-side="below"] { transform: translateY(-2px); }
 .tiplayer[data-side="right"] { transform: translateX(-2px); }
 .tiplayer.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.12s, transform 0.12s; }
@@ -247,43 +441,48 @@ svg.ic { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-wid
 .logo svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
 .fmwrap { position: relative; display: inline-flex; }
 .fmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 260px; background: var(--raised); border-radius: var(--r-lg); box-shadow: 0 16px 48px var(--shadow); padding: 6px; }
-.fmtitle { padding: 6px 8px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; color: var(--text-3); font-size: 13px; }
-.fmtitle b { display: block; color: var(--text); font-size: 15px; font-weight: 600; }
+.fmtitle { padding: 6px 8px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; color: var(--text-3); font-size: var(--t-small); }
+.fmtitle b { display: block; color: var(--text); font-size: var(--t-ui); font-weight: 600; }
 .fmitem { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .fmitem:hover, .fmitem:focus-visible { background: var(--hover); }
 .fmitem .ic { width: 16px; height: 16px; color: var(--text-2); }
-.fmitem kbd { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--text-3); border: 1px solid var(--line-2); border-radius: 6px; padding: 0 6px; }
-.shbanner { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--todo-soft); color: var(--todo); border-bottom: 1px solid var(--todo-soft-2); font-size: 15px; }
+.fmitem kbd { margin-left: auto; font-family: var(--mono); font-size: var(--t-small); color: var(--text-3); border: 1px solid var(--line-2); border-radius: 6px; padding: 0 6px; }
+.shbanner { display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--todo-soft); color: var(--todo); border-bottom: 1px solid var(--todo-soft-2); font-size: var(--t-ui); }
 .shbanner b { color: var(--text); font-weight: 600; }
 .shbanner .ic { width: 18px; height: 18px; flex: none; }
 .body.fshelved .framebox { filter: grayscale(0.85) brightness(0.75); }
 .shempty { padding: 40px 0; }
 .shempty b { color: var(--text); font-size: 18px; }
-.toast .toastact { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--hover); color: var(--text); font-weight: 600; }
+.toast .toastact { height: 24px; margin: -2px -6px -2px 2px; padding: 0 10px; border: 0; border-radius: var(--r-pill); background: var(--g-chip); color: var(--g-text); font-weight: 600; cursor: pointer; }
+.toast .toastact:hover { background: var(--g-line-2); }
 .comp[hidden] { display: none; }
-.tab { border: 0; background: transparent; display: flex; align-items: center; gap: 8px; padding: 12px 14px 13px; color: var(--text-2); font-weight: 500; font-size: 15px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; border-radius: 8px 8px 0 0; }
+.tab { border: 0; background: transparent; display: flex; align-items: center; gap: 8px; padding: 12px 14px 13px; color: var(--text-2); font-weight: 500; font-size: var(--t-ui); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; border-radius: 8px 8px 0 0; }
 .tab:hover { color: var(--text); background: var(--tint); }
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--todo); }
+.tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
 /* A locked tab is a plain enabled button (it opens, §19.1) -- the greyed look is driven by
    data-locked, never aria-disabled, which would wrongly tell assistive tech it can't be used. */
 .tab[data-locked="true"] { color: var(--text-4); cursor: default; }
 .tab[data-locked="true"]:hover { background: transparent; }
 .tab .lk { width: 14px; height: 14px; }
-.banner { display: flex; gap: 10px; align-items: center; margin: 12px 20px 0; padding: 10px 14px; border-radius: var(--r); background: var(--todo-soft); color: var(--todo); font-size: 15px; }
+.banner { display: flex; gap: 10px; align-items: center; margin: 12px 20px 0; padding: 10px 14px; border-radius: var(--r); background: var(--todo-soft); color: var(--todo); font-size: var(--t-ui); }
 .banner.lost { background: var(--over-soft); color: var(--over); font-weight: 500; }
-/* Bottom centre, above the status bar: never over the top bar's tabs and menus. */
-.toast { position: fixed; left: 50%; bottom: 40px; max-width: calc(100vw - 32px); transform: translateX(-50%); background: var(--raised); color: var(--text); padding: 10px 14px; border-radius: var(--r); font-size: 15px; box-shadow: 0 8px 30px var(--shadow); z-index: 40; display: flex; gap: 8px; align-items: center; }
+/* Design package, task A (§2): the toast is glass at the top centre, just under the top bar (66px), or under
+   Theatre's floating chips (80px). The same dark glass in both themes, as Theatre's. */
+.toast { position: fixed; left: 50%; top: 66px; max-width: calc(100vw - 32px); transform: translateX(-50%); background: var(--toast-bg); -webkit-backdrop-filter: var(--toast-blur); backdrop-filter: var(--toast-blur); border: 1px solid var(--g-edge); color: var(--g-text); padding: 9px 14px; border-radius: var(--r-12); font-size: var(--t-ui); font-weight: 500; line-height: var(--lh); z-index: 40; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+#app:has(.shell.dv-theatre) .toast { top: 80px; }
+/* It sits over the tab row, so only its button takes a click; the rest lets the click through. */
+.toast .toastact { pointer-events: auto; }
 .pop { position: absolute; right: 20px; top: 62px; width: min(460px, calc(100% - 40px)); background: var(--raised); border-radius: var(--r-lg); padding: 16px; box-shadow: 0 16px 48px var(--shadow); z-index: 40; display: grid; gap: 12px; }
-.pop pre { margin: 0; background: var(--bg); border-radius: var(--r); padding: 12px 14px; font: 15px/1.6 var(--mono); white-space: pre-wrap; color: var(--text); }
-.pop h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.pop pre { margin: 0; background: var(--bg); border-radius: var(--r); padding: 12px 14px; font: var(--t-ui)/1.6 var(--mono); white-space: pre-wrap; color: var(--text); }
+.pop h3 { margin: 0; font-size: var(--t-ui); font-weight: 600; }
 .keycols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
-.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 15px; color: var(--text-2); }
-kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; padding: 3px 7px; color: var(--text); box-shadow: inset 0 -1px 0 var(--line-2); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: var(--t-ui); color: var(--text-2); }
+kbd { font: 500 var(--t-small) var(--mono); background: var(--bg); border-radius: 6px; padding: 3px 7px; color: var(--text); box-shadow: inset 0 -1px 0 var(--line-2); }
 /* App writes the room inside it as --work-h, so a screen can fit itself to what the frame leaves, whatever the bars above take. */
 .body { padding: var(--body-pad); flex: 1 1 0; min-height: 0; overflow: auto; }
 /* The version the server is running: a faint mark in the corner, never in the way of a click. */
-.ver { position: fixed; right: 10px; bottom: 6px; z-index: 5; font: 11px/1 var(--mono); color: var(--text-2); opacity: 0.45; pointer-events: none; }
+.ver { position: fixed; right: 10px; bottom: 6px; z-index: 5; font: var(--t-meta)/1 var(--mono); color: var(--text-2); opacity: 0.45; pointer-events: none; }
 .col { max-width: 1000px; margin: 0 auto; display: grid; gap: 16px; }
 .emptypage { max-width: 420px; margin: 12vh auto 0; text-align: center; display: grid; gap: 10px; justify-items: center; color: var(--text-2); }
 .emptypage svg.ic { width: 32px; height: 32px; color: var(--text-3); }
@@ -384,7 +583,7 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .ph { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
 .ph h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .list { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }
-.list .none { color: var(--text-3); padding: 12px 8px; font-size: 15px; }
+.list .none { color: var(--text-3); padding: 12px 8px; font-size: var(--t-ui); }
 .note { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 2px 8px; padding: 10px 8px; border-radius: var(--r); }
 .note:hover { background: var(--hover); }
 /* Red, 4 Dec 2026 ("Add a little cross that removes it"): the card's cross, top right, laid over the card so it moves
@@ -401,20 +600,23 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .note.sent .chk { border-color: var(--accent); }
 .note.done .chk svg.ic { opacity: 1; }
 .nt { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.nt .t { font: 500 13px var(--mono); color: var(--accent-2); cursor: pointer; background: none; border: 0; padding: 0; }
-.nt .from { font-size: 15px; color: var(--text-3); }
-.nt .guest { font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shotref { grid-column: 2; font-size: 15px; color: var(--text-3); }
-.nx { grid-column: 2; font-size: 15px; color: var(--text); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* §1: a card's timecode is 12px Geist Mono at the dim grey, not blue. */
+.nt .t { font: 400 var(--t-small) var(--mono); color: var(--text-3); cursor: pointer; background: none; border: 0; padding: 0; }
+.nt .t:hover { color: var(--text); }
+.nt .from { font-size: var(--t-small); color: var(--text-3); }
+.nt .guest { font-size: var(--t-chip); font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shotref { grid-column: 2; font-size: var(--t-small); color: var(--text-3); }
+/* §1: a note's text is 13.5px at 1.4. */
+.nx { grid-column: 2; font-size: var(--t-body); color: var(--text); line-height: var(--lh); white-space: pre-wrap; overflow-wrap: anywhere; }
 .note.done .nx { color: var(--text-3); }
 .nx.folded { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-.nmore { grid-column: 2; justify-self: start; border: 0; background: none; padding: 2px 0; color: var(--accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.nmore { grid-column: 2; justify-self: start; border: 0; background: none; padding: 2px 0; color: var(--accent-2); font: inherit; font-size: var(--t-small); font-weight: 600; cursor: pointer; }
 .nmore:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .att { grid-column: 2; display: flex; gap: 8px; margin-top: 6px; }
 .thumb { width: 96px; aspect-ratio: 16 / 9; border-radius: 6px; object-fit: cover; background: var(--black); }
 .comp { padding: 12px; display: grid; gap: 10px; border-top: 1px solid var(--line); }
 .comp .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.input { width: 100%; background: var(--app); border: 1px solid transparent; border-radius: var(--r); padding: 10px 12px; color: var(--text); font-size: 15px; resize: none; min-height: 44px; }
+.input { width: 100%; background: var(--field); border: 1px solid var(--line-2); border-radius: var(--r); padding: 10px 12px; color: var(--text); font-size: var(--t-ui); resize: none; min-height: 44px; }
 .input:focus { border-color: var(--accent); outline: none; }
 .input::placeholder { color: var(--text-3); }
 .cbox { position: relative; }
@@ -424,7 +626,7 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
    box matches the textarea exactly and the button's inset is measured against it. */
 .cbox .input { display: block; padding-right: 48px; }
 .cbox .send { position: absolute; right: 8px; bottom: 8px; }
-.chipx { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); font-size: 15px; font-weight: 500; }
+.chipx { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); font-size: var(--t-ui); font-weight: 500; }
 .chipx button { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; display: grid; }
 .chipx svg.ic { width: 14px; height: 14px; }
 
@@ -702,7 +904,7 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 
 .smk { display: inline-grid; place-items: center; color: var(--todo); flex: none; }
 .smk svg.ic { width: 15px; height: 15px; }
-.ms { width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--raised); color: var(--text-3); font: 600 15px var(--sans); cursor: pointer; }
+.ms { width: 32px; height: 32px; border: 0; border-radius: 8px; background: var(--line-head); color: var(--text-soft); font: 600 var(--t-ui) var(--sans); cursor: pointer; }
 .ms[aria-pressed="true"] { background: var(--todo-soft); color: var(--todo); }
 .level { display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
 .level input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); }
@@ -711,17 +913,17 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 /* Mix: the loudness readout under the lanes. The interface face with tabular figures: mono is kept for timecodes and ids. */
 .meter { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; padding: 6px 0 0; }
 .meter > div { display: grid; gap: 2px; }
-.meter b { font: 600 20px/1.2 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; width: max-content; }
-.meter span { font-size: 15px; color: var(--text-3); }
+.meter b { font: 600 var(--t-big)/1.2 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; width: max-content; }
+.meter span { font-size: var(--t-small); color: var(--text-3); }
 .meter[aria-busy="true"] b { color: var(--text-2); }
 .meter .measuring { align-self: center; color: var(--text-3); }
 .meter.retry { cursor: pointer; }
 .meter.retry > .btn { align-self: center; }
-.cue { position: absolute; bottom: 4px; transform: translateX(-50%); font: 500 15px/1.15 var(--sans); color: var(--sfx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 1ch; z-index: 2; pointer-events: none; text-shadow: 0 0 4px var(--raised), 0 0 2px var(--raised); }
+.cue { position: absolute; bottom: 4px; transform: translateX(-50%); font: 500 var(--t-ui)/1.15 var(--sans); color: var(--sfx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 1ch; z-index: 2; pointer-events: none; text-shadow: 0 0 4px var(--raised), 0 0 2px var(--raised); }
 .cue-tick { position: absolute; bottom: 25px; transform: translateX(-50%); width: 1px; height: 46px; background: currentColor; opacity: 0.45; z-index: 2; pointer-events: none; }
-.nt .on { font-size: 15px; color: var(--text-3); }
-.nmarks { grid-column: 2; font-size: 15px; font-weight: 500; color: var(--accent-2); }
-.chip { border: 0; background: var(--app); height: 30px; padding: 0 12px; border-radius: 999px; font-size: 15px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.nt .on { font-size: var(--t-small); color: var(--text-3); }
+.nmarks { grid-column: 2; font-size: var(--t-small); font-weight: 500; color: var(--accent-2); }
+.chip { border: 0; background: var(--app); height: 30px; padding: 0 12px; border-radius: 999px; font-size: var(--t-ui); color: var(--text-2); cursor: pointer; white-space: nowrap; }
 .chip:hover { color: var(--text); background: var(--hover); }
 .chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-2); }
 .markc { display: inline-flex; align-items: center; gap: 4px; }
@@ -836,12 +1038,12 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .note[aria-current="true"] { background: var(--hover); box-shadow: inset 2px 0 0 var(--accent); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .fspin, .ib[aria-busy="true"] { animation: none !important; } }
 /* §21.5 notes per format (mockup): the switch, its hint, ratio tags, ring markers and the Other formats row. */
-.fscope [role="radio"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font: 500 15px/1.4 var(--sans); white-space: nowrap; cursor: pointer; }
+.fscope [role="radio"] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 4px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font: 500 var(--t-ui)/1.4 var(--sans); white-space: nowrap; cursor: pointer; }
 .fscope [role="radio"]:hover { color: var(--text); }
 .fscope [role="radio"][aria-checked="true"] { background: var(--accent-soft); color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent); }
 .fscope [role="radio"][aria-disabled="true"] { color: var(--text-3); cursor: not-allowed; }
-.fhint { margin: 0; color: var(--text-3); font-size: 15px; line-height: 1.4; }
-.ftag { display: inline-block; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--text-2); font: 15px/22px var(--mono); }
+.fhint { margin: 0; color: var(--text-3); font-size: var(--t-small); line-height: 1.4; }
+.ftag { display: inline-block; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 999px; color: var(--text-2); font: var(--t-small)/20px var(--mono); }
 .ftag.all { border-color: var(--accent); color: var(--accent-2); background: var(--accent-soft); }
 .nfmt, .nact { grid-column: 2; margin-top: 6px; }
 /* Review M2: a ring is 14 px and hollow, over the 10 px dots, and lets the pointer through its middle,
@@ -850,12 +1052,14 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
   clip-path: path(evenodd, "M0,7 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z M2.5,7 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0 Z"); }
 .mk.ring.done { border-color: var(--done); }
 .otherfmts { margin: 8px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.otherrow { display: flex; width: 100%; align-items: center; gap: 8px; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: var(--r); background: transparent; color: var(--text-2); font: 500 15px/1.4 var(--sans); text-align: left; cursor: pointer; }
+.otherrow { display: flex; width: 100%; align-items: center; gap: 8px; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: var(--r); background: transparent; color: var(--text-2); font: 500 var(--t-ui)/1.4 var(--sans); text-align: left; cursor: pointer; }
 .otherrow:hover { background: var(--hover); color: var(--text); }
 .otherrow .act { color: var(--accent-2); }
 .note.ro:hover { background: transparent; }
-/* Review I1: 15 px, and quiet, so a read-only time doesn't look like the list's clickable one. */
-.note.ro .t { font-size: 15px; color: var(--text-2); cursor: default; }
+/* Review I1: quiet, so a read-only time doesn't look like the list's clickable one (task A: the clickable time is the
+   dim grey now, so the read-only one goes a step dimmer). */
+.note.ro .t { font-size: var(--t-small); color: var(--text-4); cursor: default; }
+.note.ro .t:hover { color: var(--text-4); }
 .nact .flink { margin-left: -8px; }
 /* The reason fits inside the notes column, which clips anything wider. */
 .fscope .tip-wrap[data-tip] { --tip-max: 220px; }
@@ -896,7 +1100,7 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .vzbox.draft { border-style: dashed; border-color: var(--accent-2); background: var(--accent-soft); }
 .vzbox .no, .vzpin .no { position: absolute; left: -2px; top: -24px; min-width: 22px; height: 22px; border-radius: 11px; background: var(--todo); color: var(--on-todo); font-weight: 700; font-size: 13px; display: grid; place-items: center; padding: 0 6px; }
 .vzbox.done .no, .vzpin.done .no { background: var(--done); color: var(--on-done); }
-.vzbox.draft .no, .vzpin.draft .no { background: var(--accent-2); color: var(--on-accent); }
+.vzbox.draft .no, .vzpin.draft .no { background: var(--accent); color: var(--on-accent); }
 .vzpin { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 3px solid var(--todo); background: var(--todo-soft-2); pointer-events: none; }
 .vzpin.done { border-color: var(--done); background: var(--done-soft-2); }
 .vzpin.sel { box-shadow: 0 0 0 4px var(--todo-soft-2); }

@@ -591,7 +591,7 @@ test("a format longer than the cut stops at the cut's end, and the playhead neve
 });
 
 // M7.
-test("focus follows the selection under Alt+arrows, and the warning mark on a selected chip reads at 4.5:1 or more", async ({ page, rushes }) => {
+test("focus follows the selection under Alt+arrows, and the warning mark on a selected chip reads at 3.5:1 or more", async ({ page, rushes }) => {
   await rushes.addFormatsCut([WIDE, TALL, { ...SQUARE, seconds: 4.5 }]);
   await page.goto(rushes.url);
   await videoReady(page);
@@ -615,7 +615,9 @@ test("focus follows the selection under Alt+arrows, and the warning mark on a se
     const bg = lum(rgb(getComputedStyle(chip).backgroundColor));
     return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
   });
-  expect(contrast).toBeGreaterThanOrEqual(4.5);
+  // Design package, task A (Red, 4 Dec 2026, "match the mockup"): white on the mockup's #3d7eff is 3.7:1, over the 3:1
+  // line for bold UI text; Red chose it over navy on blue.
+  expect(contrast).toBeGreaterThanOrEqual(3.5);
 });
 
 // M9.
@@ -687,10 +689,10 @@ test("a note written on 9:16 stays on 9:16; an all-format note shows on every fo
   await expect(rulerMarkers(page).and(page.locator(".ring"))).toHaveCount(1);
   await expect(rulerMarkers(page).and(page.locator(".ring"))).toHaveAttribute("aria-label", "All · Drop the first sound.");
   await expect(rulerMarkers(page).and(page.locator(":not(.ring)"))).toHaveAttribute("aria-label", "9:16 · Logo sits too close to the top edge.");
-  // Type is 15 px or larger: the switch, the hint and the tags.
+  // Type is on the desk's scale (design package, task A: the mockup's 13px labels, 12px hints and tags), never smaller.
   const sizes = await page.locator(".fscope [role=radio], .fhint, .list .ftag").evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
   expect(sizes.length).toBeGreaterThanOrEqual(5);
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(15);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
   await radio(page, "16:9").click();
   await expect(page.locator(".list > .note .nx")).toHaveText(["Drop the first sound."]);
   await expect(page.locator(".list > .note .ftag.all")).toHaveText("All");
@@ -808,10 +810,11 @@ test("notes of other formats wait in a quiet row, read only, with a button that 
   await expect(ro.locator(".ftag")).toHaveText(["9:16", "9:16", "4:5"]);
   const sizes = await page.locator(".otherrow, .otherfmts .t, .otherfmts .ftag, .otherfmts .nx, .otherfmts .flink").evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
   expect(sizes.length).toBeGreaterThanOrEqual(13);
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(15);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
   // Review I1: a read-only time doesn't look like the list's clickable one.
   const colour = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).color);
-  expect(await colour(".otherfmts .t")).toBe("rgb(156, 156, 156)"); // --text-2
+  // Task A: the list's clickable time is the dim grey (--text-3), so the read-only one is a step dimmer.
+  expect(await colour(".otherfmts .t")).toBe("rgb(107, 109, 115)"); // --text-4
   // Read only: the time doesn't seek, and nothing there selects.
   await ro.filter({ hasText: "Rows land late" }).locator(".t").click();
   await expect(page.getByLabel("Timecode")).toContainText("0:00.00");

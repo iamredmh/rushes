@@ -544,10 +544,10 @@ test("the empty notes column says only that there are none, and the controls fol
   await withVisuals(rushes);
   await openVisuals(page, rushes);
   await expect(page.locator(".vzempty")).toHaveText("No notes yet.");
-  // Page buttons keep their shape: a vz class, and the same size they have always had.
+  // Page buttons keep their shape: a vz class, and the desk's button size (13px since the design package, task A).
   const next = page.getByRole("button", { name: "Next page" });
   await expect(next).toHaveClass(/vzpill/);
-  expect(await next.evaluate((el) => { const s = getComputedStyle(el); return [s.height, s.borderTopLeftRadius, s.fontSize]; })).toEqual(["36px", "999px", "15px"]);
+  expect(await next.evaluate((el) => { const s = getComputedStyle(el); return [s.height, s.borderTopLeftRadius, s.fontSize]; })).toEqual(["36px", "999px", "13px"]);
   // The plain page buttons are quiet (secondary text colour, medium weight), as they were when a shared class styled them.
   const quiet = page.getByRole("button", { name: "Full screen" }).first();
   expect(

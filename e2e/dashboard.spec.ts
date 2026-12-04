@@ -612,13 +612,13 @@ test("appearance switches to light and is remembered", async ({ page, rushes }) 
   const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const dark = await ground();
   // The box directly behind the picture is the same near-black in both modes.
-  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(13, 13, 13)");
+  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await openMore(page);
   await page.getByRole("menuitem", { name: "Appearance: Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("menuitem", { name: "Appearance: Light" })).toBeVisible(); // the menu stays open
   expect(await ground()).not.toBe(dark);
-  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(13, 13, 13)");
+  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await page.reload();
   await videoReady(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

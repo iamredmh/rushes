@@ -21,9 +21,9 @@ button.chev:disabled { opacity: 0.4; cursor: default; }
 /* The layers by sound: the lanes' own three tracks, so each layer's track lines up with the pass's. */
 .clayers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; max-height: 261px; overflow-y: auto; overscroll-behavior: contain; }
 .clayer { display: grid; grid-template-columns: 180px minmax(0, 1fr) 136px; gap: 16px; align-items: center; height: 30px; }
-.clname { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: var(--text-2); font-size: 15px; }
+.clname { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; color: var(--text-2); font-size: var(--t-ui); }
 .clname span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.clname em { flex: none; font: 15px var(--mono); font-style: normal; color: var(--text-3); }
+.clname em { flex: none; font: var(--t-ui) var(--mono); font-style: normal; color: var(--text-3); }
 .cltrack { position: relative; height: 30px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .ltick { position: absolute; top: 4px; width: 6px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: var(--lane); transform: translateX(-50%); cursor: pointer; z-index: 2; }
 .ltick:hover, .ltick.hot { background: var(--text); box-shadow: 0 0 0 2px var(--lane); }
@@ -31,18 +31,18 @@ button.chev:disabled { opacity: 0.4; cursor: default; }
 .cltrack .playhead { top: 0; bottom: 0; }
 .cltrack .playhead::before { display: none; }
 .clfile { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.clfile button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--lane); font: 15px var(--mono); cursor: pointer; }
+.clfile button { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--lane); font: var(--t-ui) var(--mono); cursor: pointer; }
 .clfile button:hover, .clfile button[aria-pressed="true"] { background: var(--raised); }
 .clfile button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clfile button svg.ic { width: 14px; height: 14px; flex: none; }
-.clfile small { flex: none; font: 15px var(--mono); color: var(--text-3); }
+.clfile small { flex: none; font: var(--t-ui) var(--mono); color: var(--text-3); }
 
 /* The hover card: a tooltip, so it never takes the pointer (ruling R6). It sits above the Change Log
    drawer (35), its header (36), the version menu (45) and the format pop (46). */
-.cuecard { position: fixed; z-index: 47; pointer-events: none; display: grid; width: max-content; gap: 2px; min-width: 200px; max-width: min(420px, calc(100vw - 32px)); padding: 8px 12px; background: var(--raised); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 12px 32px var(--shadow); color: var(--text); font-size: 15px; line-height: 1.4; }
+.cuecard { position: fixed; z-index: 47; pointer-events: none; display: grid; width: max-content; gap: 2px; min-width: 200px; max-width: min(420px, calc(100vw - 32px)); padding: 8px 12px; background: var(--raised); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: 0 12px 32px var(--shadow); color: var(--text); font-size: var(--t-ui); line-height: 1.4; }
 .cuecard b { font-weight: 600; overflow-wrap: anywhere; }
-.cuecard .m { font: 15px var(--mono); color: var(--text-2); }
-.cuecard .f { font: 15px var(--mono); overflow-wrap: anywhere; }
+.cuecard .m { font: var(--t-ui) var(--mono); color: var(--text-2); }
+.cuecard .f { font: var(--t-ui) var(--mono); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
   .chev svg.ic { transition: none; }

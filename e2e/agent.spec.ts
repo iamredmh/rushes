@@ -1626,7 +1626,8 @@ test("a long thread shows its last three, wraps, and Fixed in v2 goes to the fix
   await expect(c.locator(".nreply")).toHaveCount(0);
   const fix = badgeOf(c).getByRole("button", { name: "Fixed in v2" });
   await expect(fix).toBeVisible();
-  expect(await badgeOf(c).evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--done"));
+  // Task A (§4): the Fixed chip's text is the light green on the green tint, --done-ink.
+  expect(await badgeOf(c).evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--done-ink"));
   await noteFits(page, c);
   await shootNote(page, c, "note-thread-fixed-1440");
   await more.click();

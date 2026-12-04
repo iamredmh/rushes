@@ -3,7 +3,7 @@
 
 /* ---- top bar: one line, 44 px. The left part gives way (names cut short with an ellipsis); the workspaces stay whole
    and centred; More sits at the right. ---- */
-.top { position: relative; z-index: 37; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 44px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--app); font-size: var(--t-ui); }
+.top { position: relative; z-index: 37; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 44px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--bar); font-size: var(--t-ui); }
 .top [data-tip] { --tip-side: below; --tip-size: small; }
 .tleft { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .tright { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
@@ -37,7 +37,7 @@
 /* A cut newer than the one on screen. */
 .vnewer { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 /* §42.4: Preview or Final, a small tag after the cut's label. */
-.vtag { flex: none; font: 600 10.5px/1 var(--sans, inherit); letter-spacing: .03em; padding: 3px 5px; border-radius: 4px; color: var(--text-3); background: var(--tint); border: 1px solid var(--line); }
+.vtag { flex: none; font: 600 var(--t-meta)/1 var(--sans, inherit); letter-spacing: .03em; padding: 3px 5px; border-radius: 4px; color: var(--text-3); background: var(--tint); border: 1px solid var(--line); }
 .vtag.final { color: var(--done); background: var(--done-soft); border-color: var(--done-line); }
 .vtag.failed { color: var(--todo); background: var(--todo-soft); border-color: var(--todo-line); }
 .vwhen .vtag { margin-right: 6px; }
@@ -56,11 +56,11 @@
 @media (max-width: 640px) { .top .vdetail { grid-column: auto; grid-row: auto; } }
 
 /* ---- the workspaces: one segmented control in the middle of the bar ---- */
-.ws { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.ws { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--seg); }
 .ws .tab { gap: 6px; height: 28px; padding: 0 10px; margin: 0; border: 0; border-radius: 6px; color: var(--text-2); font-size: var(--t-ui); font-weight: 500; }
 .ws .tab .ic { width: 15px; height: 15px; }
 .ws .tab:hover { background: var(--hover); color: var(--text); }
-.ws .tab[aria-selected="true"] { background: var(--raised); color: var(--text); font-weight: 600; border-bottom-color: transparent; }
+.ws .tab[aria-selected="true"] { background: var(--seg-on); color: var(--text); font-weight: 600; border-bottom-color: transparent; }
 .ws .tab[data-locked="true"] { color: var(--text-4); }
 .ws .tab .pready { width: 14px; height: 14px; color: var(--done); }
 .wcount { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); font: 600 var(--t-small)/20px var(--mono); text-align: center; }
@@ -99,7 +99,7 @@
 .rtabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .rtabs .tab { gap: 6px; height: 30px; padding: 0 10px; margin: 0; border: 0; border-radius: 6px; font-size: var(--t-ui); }
 .rtabs .tab .ic { width: 15px; height: 15px; }
-.rtabs .tab[aria-selected="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
+.rtabs .tab[aria-selected="true"] { background: var(--tab-on); color: var(--text); font-weight: 600; }
 /* A tab's open-notes dot sits on its corner and takes no room, so nothing after the tabs (the format switch) moves when a note arrives. */
 .rtabs .tab { position: relative; }
 .rtabs .tab .dot { position: absolute; top: 5px; right: 3px; width: 6px; height: 6px; }
@@ -294,14 +294,14 @@
 .npanel[hidden] { display: none; }
 .nresize { position: absolute; left: 0; top: 0; bottom: 0; z-index: 2; width: 6px; border-radius: 3px; cursor: col-resize; touch-action: none; }
 .nresize:hover, .nresize:focus-visible { background: var(--accent-soft); outline: none; }
-.npanel > .ntabs, .npanel > .ntabpanel, .npanel > .nfoot { background: var(--raised); }
+.npanel > .ntabs, .npanel > .ntabpanel, .npanel > .nfoot { background: var(--app); }
 .ntabs { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 6px; border-radius: 8px 8px 0 0; border-bottom: 1px solid var(--line); }
 .ntablist { display: flex; align-items: center; gap: 2px; }
 .ntab { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--t-ui); font-weight: 500; cursor: pointer; }
 .ntab:hover { background: var(--hover); color: var(--text); }
-.ntab[aria-selected="true"] { background: var(--app); color: var(--text); font-weight: 600; }
+.ntab[aria-selected="true"] { background: var(--tab-on); color: var(--text); font-weight: 600; }
 .ntab .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--todo-soft); color: var(--todo); font: 600 var(--t-small)/20px var(--mono); text-align: center; }
-.ntab .cdot { position: absolute; top: 4px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--todo); }
+.ntab .cdot { position: absolute; top: 4px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
 /* §35.5: an Attention item open on this film: the dot in the alert colour, with a ring so it reads as more than news. */
 .ntab .cdot.alert { width: 8px; height: 8px; background: var(--over); box-shadow: 0 0 0 2px var(--over-soft); }
 /* §35.5: an Attention item in Activity: the alert icon and colour, never the normal line's look. */
@@ -312,11 +312,11 @@
 .lattn-go { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--text); text-align: start; font: 500 var(--t-small)/1.35 var(--sans); cursor: pointer; }
 .lattn-go:hover .lattn-text { text-decoration: underline; }
 .lattn-text { overflow-wrap: anywhere; }
-.lattn-sub { color: var(--over); font-weight: 500; font-size: 12px; }
+.lattn-sub { color: var(--over); font-weight: 500; font-size: var(--t-small); }
 .lattn-x { height: 26px; padding: 0 9px; font-size: var(--t-small); }
 .lattn-panel { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .lattn-cmd { display: flex; gap: 6px; align-items: center; }
-.lattn-cmd code { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 6px; background: var(--black); color: var(--on-black); font: 400 12px/1.4 var(--mono, monospace); overflow-x: auto; white-space: nowrap; user-select: all; }
+.lattn-cmd code { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 6px; background: var(--black); color: var(--on-black); font: 400 var(--t-small)/1.4 var(--mono, monospace); overflow-x: auto; white-space: nowrap; user-select: all; }
 .lattn-where { margin: 0; color: var(--text-2); font-size: var(--t-small); overflow-wrap: anywhere; }
 .ntabs .ibtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; }
 .ntabs .ibtn:hover { background: var(--hover); color: var(--text); }
@@ -624,13 +624,13 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .tool.proxytoggle { border: 1.5px solid var(--line-2); color: var(--text-2); background: transparent; }
 .tool.proxytoggle:hover { border-color: var(--text-3); color: var(--text); background: var(--hover); }
 .tool.proxytoggle[aria-pressed="true"], .tool.proxytoggle.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.tool.proxytoggle[aria-pressed="true"]:hover { background: var(--accent-2, var(--accent)); }
+.tool.proxytoggle[aria-pressed="true"]:hover { background: var(--accent-hover); }
 .tool.proxytoggle[aria-pressed="true"] .ic { fill: currentColor; }
 /* §42.3: the Live page, laid out at the cut's size and scaled onto the picture; clicks go to the overlay above it. */
 .frame .liveframe { position: absolute; border: 0; transform-origin: 0 0; background: var(--black); pointer-events: none; }
 /* §43.1: Live fell back: one line over the last render, on the scrim the corner label uses, so it reads on any picture. It
    wraps inside a narrow picture rather than running past its edges. */
-.frame .msg.liveback { inset: 10px auto auto 50%; transform: translateX(-50%); display: block; padding: 4px 10px; border-radius: 6px; background: var(--scrim); color: var(--on-black); font-size: 12px; line-height: 1.35; text-align: center; width: max-content; max-width: min(560px, calc(100% - 24px)); white-space: normal; overflow-wrap: anywhere; pointer-events: none; }
+.frame .msg.liveback { inset: 10px auto auto 50%; transform: translateX(-50%); display: block; padding: 4px 10px; border-radius: 6px; background: var(--scrim); color: var(--on-black); font-size: var(--t-small); line-height: 1.35; text-align: center; width: max-content; max-width: min(560px, calc(100% - 24px)); white-space: normal; overflow-wrap: anywhere; pointer-events: none; }
 
 /* §36.7: the notes panel's Proxies tab. */
 /* Fits the panel's width: it scrolls down when it must, never sideways (Red, 26 Nov). */
@@ -694,7 +694,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 
 /* §40: Share, first on the right of the top bar; its popover opens to the left like More's. */
 .sharebtn { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--t-ui); font-weight: 600; cursor: pointer; margin-right: 6px; }
-.sharebtn:hover { background: var(--accent-2); }
+.sharebtn:hover { background: var(--accent-hover); }
 .sharebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sharemenu .sharepop { left: auto; right: 0; min-width: 380px; padding: 12px; gap: 8px; }
 .sharepop .sp-head { display: grid; gap: 4px; }
@@ -745,7 +745,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .dock { display: contents; }
 
 .vswitch { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
-.vseg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.vseg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--seg); }
 .vseg button, .vsx { display: inline-flex; align-items: center; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); font: inherit; font-size: var(--t-ui); cursor: pointer; white-space: nowrap; }
 .vseg button:hover, .vsx:hover { color: var(--text); background: var(--hover); }
 .vseg button.on, .vseg button.on:hover { background: var(--accent); color: var(--on-accent); }
@@ -762,8 +762,11 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell.dv-theatre .tl > .dock,
 .shell.dv-theatre .monitor .tools {
   --app: transparent; --bg: transparent; --raised: var(--g-fill); --hover: var(--g-hover);
-  --line: var(--g-line); --line-2: var(--g-line-2); --accent-2: var(--g-accent);
-  --text: var(--k-text); --text-2: var(--k-text-2); --text-3: var(--k-text-3); color: var(--k-text);
+  --line: var(--g-line); --line-2: var(--g-line-2); --accent-2: var(--g-accent); --accent-3: var(--g-accent);
+  /* Task A: the surfaces the token set adds, on the glass. T sets the chosen states (the white pill). */
+  --bar: transparent; --seg: transparent; --seg-on: var(--g-fill); --tab-on: var(--g-tab-on); --field: var(--g-field);
+  /* Task A (§2): text on the glass is translucent white, never an opaque grey, so it takes on the picture. */
+  --text: var(--g-text); --text-2: var(--g-text-2); --text-3: var(--g-text-3); --text-4: var(--g-text-4); color: var(--g-text);
   /* Task V (Red, 4 Dec 2026): the panels glide into their places between views (captureGlide in views.tsx) instead of
      fading in; only H fades them. */
   transition: opacity 0.25s;
@@ -928,7 +931,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .frame .mkdraw { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .frame .mkdraw path { fill: none; stroke: var(--todo); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .frame .mkdraw.saved path { stroke: var(--accent); }
-.frame .mkno { position: absolute; min-width: 20px; height: 20px; margin: -26px 0 0 -2px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 700 12px/20px var(--sans); text-align: center; pointer-events: none; box-shadow: 0 1px 4px var(--shadow); }
+.frame .mkno { position: absolute; min-width: 20px; height: 20px; margin: -26px 0 0 -2px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 700 var(--t-small)/20px var(--sans); text-align: center; pointer-events: none; box-shadow: 0 1px 4px var(--shadow); }
 .npanel .note[data-note] { cursor: pointer; }
 
 /* ---- Round 3, Task T (Red, 4 Dec 2026): the timeline's look, from the desk-views mockup. ---- */
@@ -997,27 +1000,27 @@ span.knm, span.knm:hover { cursor: default; background: none; }
    To check, Done), each note a card: who wrote it in a circle and by name, its time, its mark ("Box 1", as numbered on the
    picture) and, on the right, Fixed in <v> or Kept · <v>. A fix to check is tinted amber. The Picks tab lists the takes
    the cut uses; folded, the panel leaves a slim tab on the window's right edge; Undo sits at the foot of the tool strip. ---- */
-.ngrp { margin: 12px 4px 6px; color: var(--text-3); font: 500 var(--t-small)/1.3 var(--sans); }
+.ngrp { margin: 12px 4px 6px; color: var(--text-3); font: 400 var(--t-small)/1.3 var(--sans); }
 .list > .ngrp:first-child { margin-top: 6px; }
 .npanel .list { padding: 4px 10px 10px; }
 .npanel .note { margin-bottom: 8px; padding: 10px 10px 10px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); }
 .npanel .note:hover { background: var(--hover); }
-.npanel .note.tocheck { border-color: var(--todo-line); background: var(--todo-soft); }
+.npanel .note.tocheck { border-color: var(--check-line); background: var(--check-soft); }
 .npanel .note[aria-current="true"] { border-color: var(--accent); box-shadow: none; }
 .npanel .chk { margin-top: 3px; }
 .nt.nhead { align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .nt.nhead .t { flex: none; }
 .nt.non { grid-column: 2; gap: 6px; }
 .npanel .nt .from { font-size: var(--t-small); }
-.nav { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--on-accent); font: 700 11px/1 var(--sans); }
-.nav.you { background: var(--accent); }
-.nav.guest { background: var(--sfx); }
-.nav.agent { background: var(--music); }
+.nav { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--on-accent); font: 700 var(--t-meta)/1 var(--sans); }
+.nav.you { background: var(--av-you); }
+.nav.guest { background: var(--av-guest); }
+.nav.agent { background: var(--av-agent); }
 .nby { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
 .nt .nby.guest { padding: 0; border-radius: 0; background: none; color: var(--text); font-size: inherit; }
 .nmk { flex: none; color: var(--text-3); font: 500 var(--t-small) var(--mono); }
 .nmk::before { content: "· "; }
-.note .nbadge.nchip { flex: none; margin: 0 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--done-soft); color: var(--done); font: 600 12px/1.35 var(--sans); white-space: nowrap; }
+.note .nbadge.nchip { flex: none; margin: 0 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--done-soft); color: var(--done-ink); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
 .nbadge.nchip .nfix { text-decoration: none; }
 .nbadge.nchip .nfix:hover { text-decoration: underline; }
 .nchip [data-tip] { --tip-side: below; --tip-size: small; }
@@ -1040,7 +1043,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .nedge:hover { color: var(--text); background: var(--hover); }
 .nedge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .nedge-l { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.02em; }
-.nedge-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 11px/1 var(--mono); }
+.nedge-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 var(--t-meta)/1 var(--mono); }
 .nedge[data-tip] { position: fixed; --tip-side: above; --tip-size: small; }
 .shell.dv-theatre .nedge { right: 16px; width: 36px; min-height: 150px; border: 1px solid var(--g-edge); border-radius: 14px; background: var(--g-bg); color: var(--k-text); box-shadow: 0 18px 40px -16px var(--g-shadow); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
 .shell.dv-theatre .nedge:hover { background: var(--g-hover); }
@@ -1050,22 +1053,22 @@ span.knm, span.knm:hover { cursor: default; background: none; }
    and the title bar over the picture. */
 .cbin { flex: none; width: 232px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--app); border-right: 1px solid var(--line); color: var(--text-2); }
 .monitor:fullscreen .cbin { display: none; }
-.cbin .cbh { margin: 0; padding: 10px 12px 6px; font-size: var(--t-small); font-weight: 600; color: var(--text-3); }
+.cbin .cbh { margin: 0; padding: 10px 12px 6px; font-size: var(--t-chip); font-weight: 600; color: var(--text-3); }
 .cbin [role="list"] { display: flex; flex-direction: column; }
 .cbrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .cbrow:hover { background: var(--hover); }
-.cbrow.on { background: var(--accent-soft); }
+.cbrow.on { background: var(--row-on); }
 .cbrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cbthumb { flex: none; width: 64px; height: 36px; border-radius: 5px; overflow: hidden; background: var(--black); }
 .cbthumb canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
 .cbtext { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-.cbtext b { font-weight: 600; color: var(--text); }
-.cbtext small { font-size: var(--t-small); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbtext b { font-weight: 600; color: var(--text-name); }
+.cbtext small { font-size: var(--t-chip); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cbname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
 .cbstate.check { color: var(--todo); }
 .cbstate.ok { color: var(--done); }
 .cbstate[data-tip] { --tip-size: small; }
-.cbmade { display: flex; flex-direction: column; gap: 2px; margin: 8px 12px 4px; padding: 9px 10px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); font-size: var(--t-small); line-height: 1.4; overflow-wrap: anywhere; }
+.cbmade { display: flex; flex-direction: column; gap: 2px; margin: 8px 12px 4px; padding: 9px 10px; border-radius: 8px; background: var(--made); border: 1px solid var(--line-made); font-size: var(--t-small); line-height: 1.4; overflow-wrap: anywhere; }
 .cbmade b { color: var(--text); font-weight: 600; }
 .cbmade q { color: var(--text-2); }
 .cbmade [data-tip] { --tip-size: small; --tip-wrap: wrap; }
