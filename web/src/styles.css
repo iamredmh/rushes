@@ -266,6 +266,23 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
    standard button size, matching every other .btn icon in the app. */
 .emptypage .btn svg.ic { width: 18px; height: 18px; color: inherit; }
 
+/* Red, 4 Dec 2026: an empty Brief or Storyboard asks once: what it's for, where things stand, one button, and the prompt
+   behind See the prompt. */
+.emptypage.pempty { max-width: 520px; margin-top: 10vh; gap: 6px; }
+.pempty .eic { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: 12px; background: var(--raised); }
+.pempty .eic svg.ic { width: 22px; height: 22px; color: var(--text-2); }
+.pempty h2 { margin-bottom: 4px; }
+.pempty p { font-size: 14px; }
+.pempty .wait { color: var(--text-3); font-size: 13px; }
+.pempty .go { margin-top: 14px; }
+.pempty .pseeline { display: flex; gap: 16px; justify-content: center; margin-top: 8px; }
+.pempty .see { padding: 2px 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pempty .see:hover, .pempty .see:focus-visible { color: var(--text); }
+.pempty .pprompt { display: grid; gap: 6px; justify-items: end; width: 100%; margin-top: 8px; }
+.pempty .pprompt .btn { height: 30px; padding: 0 10px; font-size: 13px; gap: 6px; }
+.pempty .pprompt .btn svg.ic { width: 14px; height: 14px; }
+.pempty .promptbox { width: 100%; box-sizing: border-box; min-height: 96px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; font-size: 13px; line-height: 1.55; color: var(--text); text-align: left; }
+
 /* Assets' list beside its preview. */
 .abody.split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: stretch; }
 /* player */
@@ -445,7 +462,24 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .planready { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .planready .rd { display: flex; gap: 6px; align-items: center; color: var(--done); font-weight: 600; font-size: 13px; white-space: nowrap; }
 .planready .rd .ic { width: 15px; height: 15px; }
-.ptabs .tab .pready { width: 14px; height: 14px; color: var(--done); }
+/* Red, 4 Dec 2026: Brief, Script and Storyboard are numbered steps with an arrow between each; each says where it stands.
+   The tick takes the number's place once a step is approved; the page on show has a blue number. */
+.ptabs .tab.pstep { gap: 7px; padding: 0 10px 0 7px; }
+.ptabs .pstep .sn { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--raised); color: var(--text-2); font-size: 10.5px; font-weight: 700; line-height: 1; }
+.ptabs .pstep[aria-selected="true"] { background: var(--raised); }
+.ptabs .pstep[aria-selected="true"] .sn { background: var(--accent); color: var(--on-accent); }
+.ptabs .pstep.done .sn { background: var(--done-soft-2); color: var(--done); }
+.ptabs .pstep .sn .ic.pready { width: 11px; height: 11px; color: var(--done); }
+.ptabs .pstep .pnote { color: var(--text-3); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.ptabs .parr { flex: none; width: 12px; height: 12px; margin: 0 2px; color: var(--text-4); }
+/* House rules is not a step: its own button at the row's right end, with how many rules are on. */
+.planrow .prules { position: relative; margin-left: auto; height: 30px; gap: 6px; padding: 0 8px 0 10px; border: 1px solid var(--line); background: transparent; font-size: var(--t-ui); font-weight: 500; }
+.planrow .planready + .prules { margin-left: 8px; }
+.planrow .prules .ic { width: 15px; height: 15px; }
+.planrow .prules.on { background: var(--raised); border-color: var(--line-2); color: var(--text); font-weight: 600; }
+.planrow .prules .pcount { min-width: 18px; padding: 1px 6px; border-radius: 8px; background: var(--raised); color: var(--text-2); font-size: 11px; font-weight: 600; text-align: center; }
+.planrow .prules.on .pcount { background: var(--hover); color: var(--text); }
+.planrow .prules .dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--todo); }
 .ib.okd[aria-pressed="true"] { background: var(--done-soft); color: var(--done); }
 .ib.flagd[aria-pressed="true"] { background: var(--todo-soft); color: var(--todo); }
 /* A native `disabled` button never matches :hover in any browser (regardless of
@@ -996,7 +1030,12 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .hrmeta { margin: 0; font-size: 13px; color: var(--text-3); }
 .hractions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .hrrule .hractions { flex: none; }
-.hrrule .aswitch { margin-right: 4px; }
+.hrrule .aswitch { flex: none; margin-top: 2px; }
+/* Red, 4 Dec 2026: Edit and Remove show when you hover or work in a rule (always, on a screen with no hover). */
+.hrrule .hrhover { opacity: 0; transition: opacity 0.12s; }
+.hrrule:hover .hrhover, .hrrule:focus-within .hrhover { opacity: 1; }
+@media (hover: none) { .hrrule .hrhover { opacity: 1; } }
+.wsmain.hrwide { padding: 8px 0 24px; }
 .hrfield { display: grid; gap: 8px; }
 .hrfield textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--bg); }
 .hrfield .hractions { justify-content: flex-end; }

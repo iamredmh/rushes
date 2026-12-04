@@ -25,7 +25,7 @@ import { Icon, STAGE_ICONS } from "./Icon.js";
 import { AskAgent } from "./AskAgent.js";
 import { Picture } from "./Picture.js";
 import { Storyboard } from "./Storyboard.js";
-import { PLAN_PANEL_ID, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
+import { PLAN_PANEL_ID, PlanEmpty, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
 import { Script } from "./Script.js";
 import { VariantTab } from "./VariantTab.js";
 import { Voice } from "./Voice.js";
@@ -275,7 +275,8 @@ export function App() {
   const cutView = useCutView(projectId() ?? "", "cutting");
   /** The view in force, or null where there is none (no cut on screen, another tab, a narrow window). Read by the keys. */
   const dvRef = useRef<CutView | null>(null);
-  const panelHere = !!stage && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
+  // House rules has no notes panel (Red, 4 Dec 2026): it is full width.
+  const panelHere = !!stage && stage !== "rules" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
   // §31.5: the "new" dot is the film's: its newest line among those its Activity shows, seen per film.
   const filmOnScreen = state?.project.videos.find((v) => v.id === videoId) ?? state?.project.videos.find(inPlay);
   const filmHead = filmOnScreen && state?.films?.[filmOnScreen.id] ? state.films[filmOnScreen.id].log : state?.log;
@@ -749,13 +750,39 @@ export function App() {
   const planning = fstate.build.started && !hasCut;
   const scriptTodo = tab("script")?.todo ?? 0;
   const rules = state.rules ?? [];
+  // Red, 4 Dec 2026: each step on the Plan row says where it stands, in place of a lock.
+  const lines = fstate.script.sections;
+  const linesOk = lines.filter((x) => x.status === "approved").length;
+  const sbView = fstate.storyboard;
   const planRows: PlanTabRow[] = [
-    { page: "brief", name: "Brief", icon: "brief", unlocked: briefOpen, ask: LOCKED_BRIEF.ask, approved: progress.brief === "ok", open: fstate.brief.changed },
-    { page: "script", name: "Script", icon: STAGE_ICONS.script, unlocked: !!tab("script")?.unlocked, ask: LOCKED_TAB.script.ask, approved: progress.script === "ok", open: scriptTodo },
-    { page: "storyboard", name: "Storyboard", icon: "story", unlocked: fstate.storyboard.exists, ask: LOCKED_STORYBOARD.ask, approved: progress.storyboard === "ok", open: fstate.storyboard.changed },
-    // §41: the project's house rules: always open (a page to add the first one). Its dot is an offer waiting.
-    { page: "rules", name: "House rules", icon: "rules", unlocked: true, ask: "", approved: false, open: rules.filter((r) => r.status === "offered").length },
+    {
+      page: "brief",
+      name: "Brief",
+      note: progress.brief === "ok" ? "Approved" : fstate.brief.exists ? "Draft" : briefOpen ? "Project brief" : "Not started",
+      approved: progress.brief === "ok",
+      open: fstate.brief.changed,
+    },
+    {
+      page: "script",
+      name: "Script",
+      note: progress.script === "ok" ? "Approved" : lines.length > 0 ? `${linesOk} of ${lines.length} approved` : "Not started",
+      approved: progress.script === "ok",
+      open: scriptTodo,
+    },
+    {
+      page: "storyboard",
+      name: "Storyboard",
+      note: progress.storyboard === "ok"
+        ? "Approved"
+        : sbView.exists
+          ? sbView.total > 0 ? `${sbView.approved} of ${sbView.total} approved` : "Draft"
+          : progress.script === "ok" ? "Ready to sketch" : "After the script",
+      approved: progress.storyboard === "ok",
+      open: sbView.changed,
+    },
   ];
+  // §41: the project's house rules: the count is the rules on; the dot is an offer waiting.
+  const rulesButton = { on: rules.filter((r) => r.status === "on").length, offers: rules.filter((r) => r.status === "offered").length };
   const planOpen = fstate.brief.changed + fstate.storyboard.changed + scriptTodo;
 
   // §27: where the view sits on the desk, and each sound's takes on this film.
@@ -780,7 +807,7 @@ export function App() {
   // edits wait, else Review.
   const planOnly = fstate.notes.notes.every((n) => n.stage === "script" || n.status !== "todo" || n.batch !== null || (!!n.video && !inPlayIds.has(n.video)));
   const sendTo: View = planOnly && unsent > 0 && (fstate.brief.changed + fstate.storyboard.changed + (tab("script")?.todo ?? 0)) > 0
-    ? (isPlanPage(stage) ? stage : planLast)
+    ? (isPlanPage(stage) && stage !== "rules" ? stage : planLast !== "rules" ? planLast : "script")
     : reviewLast;
   // Red, round 2: the status bar no longer says what is next. It keeps one thing: on a page with no notes panel, a way to
   // Send what waits, since Send lives in the panel.
@@ -1002,7 +1029,7 @@ export function App() {
         workspaces={
           <Workspaces
             current={place.workspace}
-            plan={{ approved, open: planOpen, locked: planRows.every((r) => r.page === "rules" || !r.unlocked) }}
+            plan={{ approved, open: planOpen, locked: !briefOpen && !tab("script")?.unlocked && !fstate.storyboard.exists }}
             hasVisuals={!!tab("visuals")?.unlocked}
             assetsUnlocked={assetsUnlocked}
             found={foundUnseen ? { count: foundTotal(state.found?.counts), text: chip! } : null}
@@ -1134,16 +1161,17 @@ export function App() {
 
         {place.workspace === "plan" && (
           <div class="rtabrow planrow">
-            <PlanSwitch rows={planRows} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)} />
-            {planning && fstate.build.ready && (
-              <div class="planready">
-                <span class="rd">
-                  <Icon name="check" />
-                  Ready to build
-                </span>
-                <AskAgent prompt={readyPrompt(state.project.name, video?.name ?? null, paths)} label={`building ${video?.name ?? "the film"}`} video={video?.id ?? null} toast={toast} small />
-              </div>
-            )}
+            <PlanSwitch rows={planRows} rules={rulesButton} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
+              {planning && fstate.build.ready && (
+                <div class="planready">
+                  <span class="rd">
+                    <Icon name="check" />
+                    Ready to build
+                  </span>
+                  <AskAgent prompt={readyPrompt(state.project.name, video?.name ?? null, paths)} label={`building ${video?.name ?? "the film"}`} video={video?.id ?? null} toast={toast} small />
+                </div>
+              )}
+            </PlanSwitch>
           </div>
         )}
         {reviewTabsShown && (
@@ -1156,7 +1184,10 @@ export function App() {
 
         <main class={`body${video?.shelved ? " fshelved" : ""}`} ref={bodyRef}>
           {stage === "rules" ? (
-            withPanel(<HouseRules rules={rules} toast={toast} onChanged={() => void refresh()} />, planPanel)
+            // Red, 4 Dec 2026: House rules applies to every film and has no notes of its own, so it opens full width.
+            <div class="wsmain hrwide">
+              <HouseRules rules={rules} toast={toast} onChanged={() => void refresh()} />
+            </div>
           ) : stage === "assets" ? (
             unlocked ? (
               <Assets
@@ -1172,6 +1203,26 @@ export function App() {
               />
             ) : (
               <Locked tab="assets" projectName={state.project.name} filmName={video?.name ?? null} found={state.found?.counts} onReview={openFound} toast={toast} />
+            )
+          ) : !unlocked && (stage === "brief" || stage === "storyboard") ? (
+            withPanel(
+              <PlanEmpty
+                page={stage}
+                what={stage === "brief" ? LOCKED_BRIEF.what : LOCKED_STORYBOARD.what}
+                wait={
+                  stage === "brief"
+                    ? "Best first: the script and the storyboard build on it."
+                    : progress.script === "ok"
+                      ? "The script is approved."
+                      : lines.length > 0
+                        ? `Best after the script: ${linesOk} of ${lines.length} ${lines.length === 1 ? "line" : "lines"} approved.`
+                        : "Best after the script, which isn't written yet."
+                }
+                prompt={stage === "brief" ? briefPrompt(state.project.name, video?.name ?? null, paths) : storyboardPrompt(state.project.name, video?.name ?? null, paths)}
+                label={`${stage}${video?.name ? ` for ${video.name}` : ""}`}
+                video={video?.id ?? null}
+                toast={toast}
+              />,
             )
           ) : !unlocked ? (
             withPanel(<Locked tab={stage} projectName={state.project.name} filmName={video?.name ?? null} video={video?.id ?? null} found={state.found?.counts} onReview={openFound} toast={toast} paths={paths} />)

@@ -19,10 +19,10 @@ export async function copyText(text: string, toast: (m: string) => void, lead = 
 }
 
 /**
- * `label` names the agent's turn in Activity ("the EU only brief"). `small` is for a line inside a card. `copyWords` is
- * Copy's words when it is the main button. `quiet` is for a page whose main action is something else: no button is primary.
+ * The ask action a prompt's buttons share: whether Send to AI is on (and to which agent), Send (the prompt to the agent, a
+ * request batch with no notes; refused, it is copied instead), Copy, and the way to turn Send to AI on when it is off.
  */
-export function AskAgent({ prompt, label, video = null, toast, small = false, quiet = false, copyWords = "Copy prompt for your agent", onCopyRefused }: { prompt: string; label: string; video?: string | null; toast(m: string): void; small?: boolean; quiet?: boolean; copyWords?: string; /** The clipboard was refused: what to do instead (select the prompt), and what to say. */ onCopyRefused?(): string }) {
+export function useAskAgent({ prompt, label, video = null, toast, onCopyRefused }: { prompt: string; label: string; video?: string | null; toast(m: string): void; onCopyRefused?(): string }) {
   const panel = useContext(PanelContext);
   const status = panel?.agent?.status ?? null;
   const on = !!status?.on && !!status.agent;
@@ -40,31 +40,46 @@ export function AskAgent({ prompt, label, video = null, toast, small = false, qu
       setSending(false);
     }
   };
+  return {
+    on,
+    /** The agent's name ("Claude Code") while Send to AI is on. */
+    agent: on ? agentName(status!.agent) : null,
+    sending,
+    send,
+    copy: () => void copyText(prompt, toast, "Prompt copied", onCopyRefused),
+    /** Turns Send to AI on (its menu once asked, else the first-Send sheet); null where the desk has no agent row. */
+    setUp: panel?.agent ? () => (status?.asked ? panel.agent!.menu.current?.() : panel.agent!.onSetUp()) : null,
+  };
+}
+
+/**
+ * `label` names the agent's turn in Activity ("the EU only brief"). `small` is for a line inside a card. `copyWords` is
+ * Copy's words when it is the main button. `quiet` is for a page whose main action is something else: no button is primary.
+ */
+export function AskAgent({ prompt, label, video = null, toast, small = false, quiet = false, copyWords = "Copy prompt for your agent", onCopyRefused }: { prompt: string; label: string; video?: string | null; toast(m: string): void; small?: boolean; quiet?: boolean; copyWords?: string; /** The clipboard was refused: what to do instead (select the prompt), and what to say. */ onCopyRefused?(): string }) {
+  const ask = useAskAgent({ prompt, label, video, toast, onCopyRefused });
   const cls = small ? " sm" : "";
   return (
     <span class={`askagent${cls}`}>
-      {on ? (
+      {ask.on ? (
         <>
-          <button class={`btn${quiet ? "" : " primary"}`} disabled={sending} onClick={() => void send()}>
+          <button class={`btn${quiet ? "" : " primary"}`} disabled={ask.sending} onClick={() => void ask.send()}>
             <Icon name="send" />
-            Send to {agentName(status!.agent)}
+            Send to {ask.agent}
           </button>
-          <button class="btn ghost" onClick={() => void copyText(prompt, toast, "Prompt copied", onCopyRefused)}>
+          <button class="btn ghost" onClick={ask.copy}>
             <Icon name="copy" />
             Copy prompt
           </button>
         </>
       ) : (
         <>
-          <button class={`btn${small || quiet ? "" : " primary"}`} onClick={() => void copyText(prompt, toast, "Prompt copied", onCopyRefused)}>
+          <button class={`btn${small || quiet ? "" : " primary"}`} onClick={ask.copy}>
             <Icon name="copy" />
             {copyWords}
           </button>
-          {panel?.agent && (
-            <button
-              class="btn ghost"
-              onClick={() => (status?.asked ? panel.agent!.menu.current?.() : panel.agent!.onSetUp())}
-            >
+          {ask.setUp && (
+            <button class="btn ghost" onClick={ask.setUp}>
               <Icon name="send" />
               Turn on Send to AI
             </button>

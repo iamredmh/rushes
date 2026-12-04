@@ -72,8 +72,8 @@ test("switching films changes Plan's Brief, Script and Storyboard (§31.3, §31.
   await expect(page.locator(".bcards").getByText("Meet brief")).toBeVisible();
   await openPlanPage(page, "Script");
   await expect(page.locator(".prows textarea").first()).toHaveValue("Meet the agents line");
-  // Meet your agents has no storyboard: its tab is locked, even though Five views has one.
-  await expect(page.getByRole("tablist", { name: "Plan" }).getByRole("tab", { name: /^Storyboard/ })).toContainText("Locked");
+  // Meet your agents has no storyboard: its step says it waits, even though Five views has one.
+  await expect(page.getByRole("tablist", { name: "Plan" }).getByRole("tab", { name: /^Storyboard/ })).toContainText(/After the script|Ready to sketch/);
   await pickFilm(page, FIVE);
   await expect(page.locator(".prows textarea").first()).toHaveValue("Five ways to look line");
   await openPlanPage(page, "Brief");

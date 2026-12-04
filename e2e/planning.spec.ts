@@ -27,7 +27,9 @@ test("Plan is one workspace with a switch holding Brief, Script, Storyboard and 
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
   // The pages are on the switch in the work area, not in the top bar, and there is no menu of them any more.
   await expect(page.getByRole("tablist", { name: "Workspaces" }).getByRole("tab", { name: /Script/ })).toHaveCount(0);
-  await expect(planSwitch(page).getByRole("tab")).toHaveText([/Brief/, /Script/, /Storyboard/, /House rules/]);
+  // Red, 4 Dec 2026: three numbered steps, and House rules on its own at the row's right end.
+  await expect(planSwitch(page).getByRole("tab")).toHaveText([/Brief/, /Script/, /Storyboard/]);
+  await expect(planTab(page, "House rules")).toBeVisible();
   await expect(planTab(page, "Brief")).toHaveAttribute("aria-selected", "true");
   await planTab(page, "Script").click();
   await expect(page.getByRole("heading", { name: "Script" })).toBeVisible();
@@ -52,7 +54,7 @@ test("the switch is keyboard-driven: arrows move between its pages, Enter opens 
   await page.keyboard.press("Home");
   await expect(planTab(page, "Brief")).toBeFocused();
   await page.keyboard.press("End");
-  await expect(planTab(page, "House rules")).toBeFocused();
+  await expect(planTab(page, "Storyboard")).toBeFocused();
 });
 
 test("Brief edits are saved to brief.md, marked as changed, and can be reverted", async ({ page, rushes }) => {
@@ -105,15 +107,18 @@ test("a change the agent makes to brief.md shows up without a reload, and become
   await expect(tone).not.toHaveClass(/changed/);
 });
 
-test("with no brief.md, Brief is a locked page that says what to ask the agent", async ({ page, rushes }) => {
+test("with no brief.md, Brief is an empty page that asks once, its prompt behind See the prompt", async ({ page, rushes }) => {
   await rushes.api("PUT", "/api/script", SCRIPT);
   await page.goto(rushes.url);
   await openWorkspace(page, "Plan");
   const brief = planTab(page, "Brief");
-  await expect(brief).toHaveAttribute("data-locked", "true");
+  // No lock on a page you can open: the step says where it stands (Red, 4 Dec 2026).
+  await expect(brief).toContainText("Not started");
+  await expect(page.locator(".planrow .lk")).toHaveCount(0);
   await brief.click();
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
-  await expect(page.getByLabel("Prompt for your agent")).toHaveValue(/start a brief/);
+  // One button that asks; the prompt itself is hidden until asked for.
+  await expect(page.locator(".pempty .btn.primary")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Copy prompt for your agent" })).toBeVisible();
 });
 
@@ -383,6 +388,7 @@ test("picking a page on the Plan switch with the keyboard leaves focus on its ta
   await planTab(page, "Brief").focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "See the prompt" }).click();
   await expect(page.getByRole("heading", { name: "Script" })).toBeVisible();
   await expect(planTab(page, "Script")).toBeFocused();
 });
