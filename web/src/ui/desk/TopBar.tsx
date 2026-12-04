@@ -1,5 +1,6 @@
 // §27, 5.2: the top bar, one line of 44 px. Left to right: the logo and the project's name, the Film menu, the Cut menu;
-// the workspaces centred; at the right, the agent's chip while it has a run (§28), the notes panel's toggle and More.
+// the workspaces centred; at the right, the agent's chip while it has a run (§28), the notes panel's toggle and More. In
+// the desk views the notes toggle sits in the view switch's group of toggles instead (Red, 4 Dec 2026, the mockup's).
 // §40: Share sits before the agent's chip when the desk has Rushes Cloud.
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";

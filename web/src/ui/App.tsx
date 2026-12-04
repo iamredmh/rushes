@@ -1140,9 +1140,17 @@ export function App() {
           />
           </>
         }
-        view={dv ? <ViewSwitch state={cutView} pip={stage === "picture"} bin={stage === "picture" ? <CutsBinToggle shown={cutsBin.shown} onToggle={() => binToggle.current()} /> : null} /> : null}
+        view={dv ? (
+          <ViewSwitch
+            state={cutView}
+            pip={stage === "picture"}
+            bin={stage === "picture" ? <CutsBinToggle shown={cutsBin.shown} onToggle={() => binToggle.current()} /> : null}
+            // Red, 4 Dec 2026 (round 3 fixes): in the desk views Notes sits with the other toggles, left of the views.
+            notes={panelHere ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} inViews /> : null}
+          />
+        ) : null}
         share={<ShareMenu video={video} toast={(m) => toast(m)} />}
-        notesToggle={panelHere ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} /> : null}
+        notesToggle={panelHere && !dv ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} /> : null}
         more={
           <MoreMenu
             found={chip}

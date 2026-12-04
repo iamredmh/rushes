@@ -1109,3 +1109,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .frame .mkdraw path.pen-green, .frame .mkdraw path.pen-red, .frame .mkdraw path.pen-blue { stroke: var(--sw); stroke-width: 3.5px; }
 .chipx .pendots { display: inline-flex; gap: 3px; }
 .chipx .pendot { width: 8px; height: 8px; border-radius: 50%; background: var(--sw); }
+
+/* Round 3 fixes (Red, 4 Dec 2026): the mockup's top bar, one group of toggles (Cuts bin, Notes, Small picture, Hide
+   panels) left of the view switch. */
+.vswitch .vtg { display: inline-flex; align-items: center; gap: 2px; margin-right: 4px; }

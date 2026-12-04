@@ -155,11 +155,18 @@ export function useAllTabs(): [boolean, (on: boolean) => void] {
 const HIDE = "Hide the notes panel · N";
 const SHOW = "Show the notes panel · N";
 
-export function PanelToggle({ shown, onToggle, buttonRef }: { shown: boolean; onToggle(): void; buttonRef?: RefObject<HTMLButtonElement> }) {
+export function PanelToggle({ shown, onToggle, buttonRef, inViews = false }: {
+  shown: boolean;
+  onToggle(): void;
+  buttonRef?: RefObject<HTMLButtonElement>;
+  /** In the desk views' group of toggles, left of the view switch (Red, 4 Dec 2026), drawn as its neighbours. */
+  inViews?: boolean;
+}) {
   const name = shown ? HIDE : SHOW;
+  // A speech bubble (Red, 4 Dec 2026, the mockup's): the Note tool keeps the note icon.
   return (
-    <button ref={buttonRef} type="button" class="ibtn ntoggle" aria-label={name} data-tip={name} aria-pressed={shown} onClick={onToggle}>
-      <Icon name="note" />
+    <button ref={buttonRef} type="button" class={inViews ? "vsx ntoggle" : "ibtn ntoggle"} aria-label={name} data-tip={name} aria-pressed={shown} onClick={onToggle}>
+      <Icon name="chat" />
     </button>
   );
 }

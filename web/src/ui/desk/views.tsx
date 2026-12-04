@@ -230,34 +230,47 @@ export function captureGlide(): (() => void) | null {
  * The top bar's view switch: an icon per view, the one in use named, and Hide panels. Cutting room adds the Cuts bin's
  * button, Tracks Small picture on the Timeline tab (`pip`; a sound tab's Tracks has its preview already).
  */
-export function ViewSwitch({ state, pip = true, bin }: { state: CutViewState; pip?: boolean; /** Cutting room's Cuts button (round 3). */ bin?: ComponentChildren }) {
+export function ViewSwitch({ state, pip = true, bin, notes }: {
+  state: CutViewState;
+  pip?: boolean;
+  /** Cutting room's Cuts button (round 3). */
+  bin?: ComponentChildren;
+  /** The notes panel's toggle (PanelToggle), in every view. */
+  notes?: ComponentChildren;
+}) {
   const { view } = state;
+  // Red, 4 Dec 2026 (round 3 fixes, as the mockup's top bar): one group of toggles left of the views, Cuts bin (Cutting
+  // room), Notes (every view), Small picture (Tracks) and Hide panels (every view), then Theatre / Cutting room / Tracks.
   return (
     <div class="vswitch" role="group" aria-label="View">
-      {view === "cutting" && bin}
-      {view === "tracks" && pip && (
+      <span class="vtg">
+        {view === "cutting" && bin}
+        {notes}
+        {view === "tracks" && pip && (
+          <button
+            type="button"
+            class="vsx"
+            aria-pressed={state.pip}
+            aria-label="Small picture"
+            data-tip="Small picture · P"
+            onClick={() => state.setPip(!state.pip)}
+          >
+            <Icon name="image" />
+          </button>
+        )}
+        {/* Red, 4 Dec 2026 (round 3): H hides the panels in every view, not only Theatre. An open eye, pressed while they're
+            hidden, as the mockup's. */}
         <button
           type="button"
           class="vsx"
-          aria-pressed={state.pip}
-          aria-label="Small picture"
-          data-tip="Small picture · P"
-          onClick={() => state.setPip(!state.pip)}
+          aria-pressed={state.hidden}
+          aria-label="Hide panels"
+          data-tip="Hide panels · H"
+          onClick={() => state.setHidden(!state.hidden)}
         >
-          <Icon name="image" />
+          <Icon name="eye" />
         </button>
-      )}
-      {/* Red, 4 Dec 2026 (round 3): H hides the panels in every view, not only Theatre. */}
-      <button
-        type="button"
-        class="vsx"
-        aria-pressed={state.hidden}
-        aria-label="Hide panels"
-        data-tip="Hide panels · H"
-        onClick={() => state.setHidden(!state.hidden)}
-      >
-        <Icon name="eyeoff" />
-      </button>
+      </span>
       <span class="vseg">
         {VIEWS.map((v) => (
           <button

@@ -268,3 +268,39 @@ test("a sound tab in each view: below the Timeline's picture in Cutting room, in
   await expect(page.locator(".takes .kuse, .takes .kinuse")).toHaveCount(0);
   await expect(page.locator(".rrow").getByRole("button", { name: "Blind" })).toBeVisible();
 });
+
+// Round 3 fixes (Red, 4 Dec 2026, the mockup's top bar): one group of toggles left of the views, Cuts bin (Cutting room),
+// Notes (every view), Small picture (Tracks) and Hide panels (every view); outside the desk views Notes stays as it was.
+test("the top bar's right side: the toggles, then the views, in each view's order", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  const order = () => page.locator("header.top .vswitch button").evaluateAll((bs) => bs.map((b) => (b.getAttribute("aria-label") ?? "").replace(/^(Show|Hide) the notes panel · N$/, "Notes")));
+  const views = ["Theatre", "Cutting room", "Tracks"];
+  await expect.poll(order).toEqual(["Cuts", "Notes", "Hide panels", ...views]);
+  await viewButton(page, "Theatre").click();
+  await expect.poll(order).toEqual(["Notes", "Hide panels", ...views]);
+  await viewButton(page, "Tracks").click();
+  await expect.poll(order).toEqual(["Notes", "Small picture", "Hide panels", ...views]);
+  // One notes toggle, a speech bubble, in the group; the toggles come before the views.
+  await expect(page.locator("header.top .ntoggle")).toHaveCount(1);
+  await expect(page.locator("header.top .vswitch .vtg .ntoggle")).toHaveCount(1);
+  // (Polled: the view's name glides open as it's picked.)
+  await expect.poll(async () => {
+    const tg = (await page.locator("header.top .vswitch .vtg").boundingBox())!;
+    const seg = (await page.locator("header.top .vswitch .vseg").boundingBox())!;
+    return seg.x - (tg.x + tg.width);
+  }).toBeGreaterThanOrEqual(0);
+  // Hide panels is an open eye, pressed while the panels are hidden.
+  await expect(viewButton(page, "Hide panels")).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("h");
+  await expect(viewButton(page, "Hide panels")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("h");
+  // The group's Notes still opens and closes the notes.
+  await page.keyboard.press("2");
+  await page.locator("header.top .vtg .ntoggle").click();
+  await expect(page.locator("header.top .vtg .ntoggle")).toHaveAttribute("aria-label", "Show the notes panel · N");
+  await page.locator("header.top .vtg .ntoggle").click();
+  await expect(page.locator("header.top .vtg .ntoggle")).toHaveAttribute("aria-label", "Hide the notes panel · N");
+});
