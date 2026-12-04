@@ -1860,7 +1860,8 @@ for (const tab of ["Music", "Voice"] as const) {
     const engine = () => page.evaluate(() => (window as unknown as { __rushesAudio: { inspect(): { playing: boolean; media: string[] } | null } }).__rushesAudio.inspect());
     await expect.poll(async () => (await engine())?.media.length ?? 0, { timeout: 10_000 }).toBe(1);
     await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
-    const preview = page.locator(".spreview video");
+    // Red, 4 Dec 2026: in Cutting room a sound tab keeps the picture in the monitor, so the "preview" is the monitor's video.
+    const preview = page.locator(".monitor video").first();
     const before = await preview.evaluate((v: HTMLVideoElement) => v.currentSrc);
     await page.keyboard.press(" ");
     await expect.poll(async () => (await engine())?.playing).toBe(true);
