@@ -60,6 +60,9 @@
   --g-line-2: rgba(255, 255, 255, 0.2);
   --g-shadow: rgba(0, 0, 0, 0.6);
   --g-pill: rgba(14, 14, 16, 0.6);
+  /* Assets, round 2: a cut's chip over its picture, readable on the dark pill in either theme. */
+  --pic-todo: #ffd257;
+  --pic-done: #9ff0c0;
   --g-accent: #6ea4ff;
   /* Round 2: the tab you're on in Theatre's Review flyout, and the note field on the glass. */
   --g-chosen: rgba(255, 255, 255, 0.92);
@@ -134,6 +137,8 @@
   --g-line-2: rgba(255, 255, 255, 0.2);
   --g-shadow: rgba(0, 0, 0, 0.6);
   --g-pill: rgba(14, 14, 16, 0.6);
+  --pic-todo: #ffd257;
+  --pic-done: #9ff0c0;
   --g-accent: #6ea4ff;
   /* Round 2: the tab you're on in Theatre's Review flyout, and the note field on the glass. */
   --g-chosen: rgba(255, 255, 255, 0.92);
@@ -602,7 +607,67 @@ kbd { font: 500 12px var(--mono); background: var(--bg); border-radius: 6px; pad
 .aact { display: flex; gap: 4px; flex: none; }
 .aconfirm { display: flex; gap: 4px; flex: none; }
 
+/* Assets, round 2 (Red, 4 Dec 2026). The folders dock to the left edge, full height, like the Cuts bin; the folder on
+   the right scrolls on its own. */
+.body:has(> .assets-lib) { padding: 0; overflow: hidden; }
+.assets-lib { max-width: none; margin: 0; height: max(var(--work-h, calc(100vh - 100px)), 360px); grid-template-columns: 232px minmax(0, 1fr); gap: 0; align-items: stretch; }
+.asidebar { display: flex; flex-direction: column; gap: 1px; position: static; min-height: 0; overflow: auto; padding: 10px 0; border-radius: 0; border-right: 1px solid var(--line); background: var(--app); }
+.asidebar .afolder-btn { flex: none; border-radius: 0; padding: 8px 16px; font-size: 14px; }
+.asidebar .afolder-btn .count { font-size: 13px; }
+.asidebar .afolder-root { flex: none; margin: 8px 0 0; padding: 10px 16px; border-radius: 0; font-size: 14px; }
+.assets-lib > .amain { min-height: 0; overflow: auto; padding: 18px 24px 32px; align-content: start; }
+.assets-lib > .emptypage { align-self: start; }
+
+/* A cut card: the picture edge to edge on top, its chip, and on hover or focus Open in Review and ⋯ over the picture. */
+.acard { position: relative; padding: 0; gap: 0; border: 1px solid var(--line); }
+.acth { position: relative; }
+.acard .shot-thumb { aspect-ratio: 16 / 9; border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0; }
+.acard .shot-meta { padding: 10px 12px 12px; gap: 2px; }
+.acard .atitle { font-weight: 600; }
+.acard .asub, .acard .ameta { font-size: 13px; }
+.acard .ameta { color: var(--text-3); }
+.astate { flex: none; font-size: 12px; font-weight: 600; line-height: 18px; padding: 1px 8px; border-radius: 99px; white-space: nowrap; background: var(--hover); }
+.astate.check { color: var(--todo); }
+.astate.ok { color: var(--done); }
+/* Over the picture the chip is always dark, whatever the theme. */
+.acth .astate { position: absolute; left: 8px; top: 8px; background: var(--g-pill); }
+.acth .astate.check { color: var(--pic-todo); }
+.acth .astate.ok { color: var(--pic-done); }
+.ahov { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 8px; border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0; background: linear-gradient(transparent 40%, var(--scrim)); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.ahov > * { pointer-events: auto; }
+.acard:hover .ahov, .acard:focus-within .ahov { opacity: 1; }
+.aopen { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--on-black); color: var(--black); font: 600 13px/28px var(--sans); white-space: nowrap; cursor: pointer; }
+.amore-btn { flex: none; width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: var(--g-pill); color: var(--on-black); cursor: pointer; }
+.amore-btn svg.ic { width: 16px; height: 16px; }
+.amore .dmenu { left: auto; right: 0; min-width: 220px; }
+.ahov [data-tip], .ahover [data-tip], .astate[data-tip] { --tip-size: small; }
+.afmenu a.mi { text-decoration: none; }
+.afmenu .apath { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 400; }
+.amade { margin-top: 8px; padding: 7px 9px; border-radius: 7px; background: var(--app); color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
+.amade b { color: var(--text); font-weight: 600; }
+
+/* A row's Open in … and ⋯ show on hover or focus; Voiceover, Music and Sound effects read as one list, In use marked. */
+.arow .ahover { opacity: 0; transition: opacity 0.15s; align-items: center; }
+.arow:hover .ahover, .arow:focus-within .ahover { opacity: 1; }
+.arow .aopen { background: transparent; color: var(--text); border: 1px solid var(--line-2); font-weight: 600; }
+.arow .aopen:hover { background: var(--hover); }
+.arow .amore-btn { background: var(--hover); color: var(--text); }
+.arows:has(> .atake) { gap: 0; border-top: 1px solid var(--line); }
+.arow.atake { gap: 12px; padding: 10px 8px; border-radius: 0; background: transparent; border-bottom: 1px solid var(--line); }
+.arow.atake:hover { background: var(--app); }
+.atake .aplay { width: 32px; height: 32px; border-radius: 50%; background: var(--raised); }
+.atake .ainfo { gap: 2px; }
+.atake .atitle { font-weight: 600; }
+.atake .atrackmeta, .atake .ameta { font-size: 13px; }
+.iu { flex: none; font-size: 12px; font-weight: 600; line-height: 18px; padding: 1px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-2); }
+@media (hover: none) {
+  .ahov, .arow .ahover { opacity: 1; }
+}
+
 @media (max-width: 860px) {
+  .body:has(> .assets-lib) { overflow: auto; }
+  .assets-lib { height: auto; }
+  .asidebar { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); }
   .assets-lib { grid-template-columns: minmax(0, 1fr); }
   .asidebar { position: static; grid-auto-flow: column; overflow-x: auto; }
   .afolder-root { border-top: 0; }

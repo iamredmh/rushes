@@ -6,9 +6,11 @@ import {
   FOLDERS, filmFilterOn, type FolderDef, type FolderId, folderItems, foundChip, foundTotal, groupByFilm, isPreviewable, PREVIEW_FOLDER_IDS,
 } from "../lib.js";
 import { safeMarkdownHtml } from "../markdown.js";
-import type { Asset, FoundKind, State, Video } from "../types.js";
+import { SOUND_STAGE, SOUND_TAB, soundFilm, soundInUse, soundReview } from "../assetStatus.js";
+import type { JumpTarget } from "../changelog.js";
+import type { Asset, FoundKind, Note, State, Video } from "../types.js";
 import {
-  AssetRow, AudioRow, Lightbox, PosterTile, PreviewRow, ProxyRow, ShotTile,
+  AssetRow, AudioRow, type CutLinks, Lightbox, PosterTile, PreviewRow, ProxyRow, ShotTile,
 } from "./AssetViews.js";
 import { Found } from "./Found.js";
 import { Icon } from "./Icon.js";
@@ -39,6 +41,10 @@ export interface AssetsProps {
   onFoundRequestUsed(): void;
   /** Reports what the server had found while Found was open (see Found's `onSeen`). */
   onFoundSeen(signature: string): void;
+  /** Every film's notes (`state` holds only the film on screen's): a cut card's chip and what it was made from. */
+  notes: readonly Note[];
+  /** Red, 4 Dec 2026: Open in Review on a cut, Open in Voice / Music / Effects on a take. */
+  onOpen(to: JumpTarget): void;
   toast(message: string, ms?: number): void;
   /** Called after an action (Export notes) writes a file the server's own change events won't
    *  otherwise announce quickly -- the same pattern Picture.tsx uses after a grab. */
@@ -110,7 +116,7 @@ async function fetchPreview(path: string): Promise<{ text: string; truncated: bo
 /** The Assets library (§16): a folder sidebar, search/sort/film/grid-list controls, and a
  *  folder-specific view -- thumbnail grids, poster-frame grids, inline-audio lists or
  *  list+preview splits -- over every registered or auto-discovered project file. */
-export function Assets({ assets, videos, state, film: selectedFilm = null, foundRequest, onFoundRequestUsed, onFoundSeen, toast, onChanged }: AssetsProps) {
+export function Assets({ assets, videos, state, film: selectedFilm = null, foundRequest, onFoundRequestUsed, onFoundSeen, notes, onOpen, toast, onChanged }: AssetsProps) {
   // §31.5: the film a folder opens on: the selected one, with several films; with one, every file (as it always was).
   const defaultFilm = videos.length > 1 ? selectedFilm : null;
   const visibleFolders = useMemo(
@@ -349,6 +355,12 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
   };
 
   // §31.5: a folder's count is what it lists on the film chosen (the one in the top bar, unless All films is picked).
+  // What a cut card or row says about its cut, and where its Open in Review goes.
+  const links: CutLinks = { notes, onOpen };
+  // §27.6: a take's "In use" is its film's: the film the folder is showing, else the one in the top bar.
+  const soundOn = film ?? selectedFilm;
+  const filmName = (id: string | null) => videos.find((v) => v.id === id)?.name ?? null;
+
   const countFor = (f: FolderDef) => folderItems(assets, f, { film: filmFilterOn(f, videos.length) ? film : null, videos }).length;
 
   const renderGrid = () => {
@@ -366,7 +378,7 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
     if (GRID_POSTER_FOLDERS.has(folder.id)) {
       return (
         <div class="shots-grid">
-          {items.map((a) => <PosterTile key={a.path} asset={a} videos={videos} toast={toast} />)}
+          {items.map((a) => <PosterTile key={a.path} asset={a} videos={videos} toast={toast} links={links} />)}
         </div>
       );
     }
@@ -382,17 +394,28 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
     if (AUDIO_FOLDERS.has(folder.id)) {
       return (
         <div class="arows">
-          {items.map((a) => (
-            <AudioRow
-              key={a.path}
-              asset={a}
-              playing={audioState.path === a.path}
-              paused={audioState.paused}
-              onToggle={toggleAudio}
-              videos={videos}
-              toast={toast}
-            />
-          ))}
+          {items.map((a) => {
+            const stage = SOUND_STAGE[a.kind] as keyof typeof SOUND_TAB | undefined;
+            const on = soundFilm(a, soundOn);
+            // With several films, the tip names whose take it is, since another film may use another.
+            const named = videos.length > 1 ? filmName(on) : null;
+            return (
+              <AudioRow
+                key={a.path}
+                asset={a}
+                playing={audioState.path === a.path}
+                paused={audioState.paused}
+                onToggle={toggleAudio}
+                videos={videos}
+                toast={toast}
+                inUse={soundInUse(a, state.picks, soundOn)}
+                inUseTip={named ? `The take ${named} uses` : "The take the cut uses"}
+                review={soundReview(a, soundOn)}
+                tab={stage ? SOUND_TAB[stage] : null}
+                onOpen={onOpen}
+              />
+            );
+          })}
         </div>
       );
     }
@@ -414,7 +437,7 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
     }
     return (
       <div class="arows">
-        {items.map((a) => <AssetRow key={a.path} asset={a} videos={videos} toast={toast} />)}
+        {items.map((a) => <AssetRow key={a.path} asset={a} videos={videos} toast={toast} links={links} />)}
       </div>
     );
   };

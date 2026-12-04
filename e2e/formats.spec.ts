@@ -1144,7 +1144,7 @@ test("the Other formats row follows the To do and Done filter", async ({ page, r
   await expect(page.locator(".otherrow")).toHaveCount(0);
 });
 
-test("Assets › Cuts lists a cut's formats under it, each with download, reveal and open", async ({ page, rushes }) => {
+test("Assets › Cuts lists a cut's formats under it, each with download, reveal and open in its ⋯ menu", async ({ page, rushes }) => {
   await rushes.addFormatsCut([WIDE, TALL, SQUARE]);
   await page.goto(rushes.url);
   await openWorkspace(page, "Assets");
@@ -1155,12 +1155,17 @@ test("Assets › Cuts lists a cut's formats under it, each with download, reveal
   await expect(rows.nth(0)).not.toHaveClass(/\bsub\b/);
   const tall = rows.nth(1);
   await expect(tall).toHaveClass(/\bsub\b/);
-  await expect(tall.getByRole("link", { name: "Download" })).toHaveAttribute("href", /renders%2Fhero_v1_180x320\.mp4.*download=1/);
+  // Red, 4 Dec 2026: a cut's file actions are in its ⋯ menu.
+  const more = tall.getByRole("button", { name: /^Actions for / });
+  const menu = page.getByRole("menu", { name: /^Actions for / });
+  await more.click();
+  await expect(menu.getByRole("menuitem", { name: "Download" })).toHaveAttribute("href", /renders%2Fhero_v1_180x320\.mp4.*download=1/);
   const reveal = page.waitForResponse((r) => r.url().endsWith("/api/reveal") && r.status() === 200);
-  await tall.getByRole("button", { name: /Show in|Open folder/ }).click();
+  await menu.getByRole("menuitem", { name: /Show in|Open folder/ }).click();
   await reveal;
   const open = page.waitForResponse((r) => r.url().endsWith("/api/open") && r.status() === 200);
-  await tall.getByRole("button", { name: "Open", exact: true }).click();
+  await more.click();
+  await menu.getByRole("menuitem", { name: "Open", exact: true }).click();
   await open;
   // The sub-row sits indented under its cut.
   const [cutBox, subBox] = await Promise.all([rows.nth(0).boundingBox(), tall.boundingBox()]);
