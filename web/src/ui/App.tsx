@@ -41,6 +41,7 @@ import { NotesPanel, PanelContext, PanelToggle, usePanelPlace, type NotesPanelPr
 import { ReviewTabs, type ReviewTabRow } from "./desk/ReviewTabs.js";
 import { StatusBar } from "./desk/StatusBar.js";
 import { TopBar } from "./desk/TopBar.js";
+import { CutViewContext, HiddenPill, useCutView, VIEWS, ViewSwitch, type CutView } from "./desk/views.js";
 import { AgentChip } from "./agent/AgentChip.js";
 import { RenderChip } from "./agent/RenderChip.js";
 import { useNewCut, useNewLive, usePlaying } from "./agent/useNewCut.js";
@@ -269,6 +270,11 @@ export function App() {
   // §27, 5.7: the notes panel, in Review and Plan: its width and whether it is shown, and its Activity tab (the Change Log),
   // whose dot says lines arrived since it was last on screen.
   const panel = usePanelPlace();
+  // Red, 3 Dec 2026: the cut's three views (Theatre, Cutting room, Tracks), remembered per project. Cutting room is the
+  // desk as it was, so a project opens there until someone picks another view.
+  const cutView = useCutView(projectId() ?? "", "cutting");
+  /** The view in force, or null where there is none (no cut on screen, another tab, a narrow window). Read by the keys. */
+  const dvRef = useRef<CutView | null>(null);
   const panelHere = !!stage && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
   // §31.5: the "new" dot is the film's: its newest line among those its Activity shows, seen per film.
   const filmOnScreen = state?.project.videos.find((v) => v.id === videoId) ?? state?.project.videos.find(inPlay);
@@ -564,6 +570,26 @@ export function App() {
         return;
       }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      // The cut's views: Shift 1-3 pick one (by key position, so any layout), ` goes to Theatre and back, H hides Theatre's panels.
+      const dv = dvRef.current;
+      if (dv && !e.repeat) {
+        const n = e.shiftKey && /^Digit[123]$/.test(e.code) ? Number(e.code.slice(5)) : 0;
+        if (n) {
+          e.preventDefault();
+          cutView.setView(VIEWS[n - 1].id);
+          return;
+        }
+        if (e.key === "`") {
+          e.preventDefault();
+          cutView.flip();
+          return;
+        }
+        if (dv === "theatre" && !e.shiftKey && (e.key === "h" || e.key === "H")) {
+          e.preventDefault();
+          cutView.setHidden(!cutView.hidden);
+          return;
+        }
+      }
       // §27, 5.3: the number keys keep their places. 1 Plan (the page last used), 2 and 6 the timeline, 3 to 5 the sounds, 7 Visuals, 8 Assets.
       const to = viewForKey(e.key, planLast);
       if (e.key === "1") planKey();
@@ -584,6 +610,7 @@ export function App() {
       if (e.key === "Escape") {
         setKeysOpen(false);
         setSent(null);
+        if (cutView.hidden) cutView.setHidden(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -778,6 +805,10 @@ export function App() {
   }));
   // §27, 5.3: before there is anything to review (no cut, no takes), Review is the page that asks for cut 1, with no tabs.
   const reviewTabsShown = place.workspace === "review" && reviewRows.some((r) => !r.locked);
+  // Theatre and Tracks need a cut on the Timeline tab and room: elsewhere the desk is as it always was.
+  const dv: CutView | null = stage === "picture" && !!video && !!version && !soundOnly && !panel.narrow ? cutView.view : null;
+  dvRef.current = dv;
+  const dvClass = dv ? ` dv-${dv}${dv === "theatre" && cutView.hidden ? " dv-hid" : ""}${dv === "tracks" && cutView.pip ? " dv-pip" : ""}` : "";
   // The format on screen; with one format, that one.
   const formatLabel = (views.find((f) => f.id === format) ?? views.find((f) => f.primary) ?? views[0])?.label ?? null;
   const foundUnseen = chip !== null && foundSignature(state.found) !== foundSeen && foundTotal(state.found?.counts) > 0;
@@ -934,7 +965,8 @@ export function App() {
 
   return (
     <PanelContext.Provider value={panelShared}>
-    <div class={`shell${panelHere && !panel.narrow && !panel.shown ? " nhidden" : ""}`} style={{ "--notes-w": `${panel.width}px` }}>
+    <CutViewContext.Provider value={{ view: dv, hidden: dv === "theatre" && cutView.hidden }}>
+    <div class={`shell${panelHere && !panel.narrow && !panel.shown ? " nhidden" : ""}${dvClass}`} style={{ "--notes-w": `${panel.width}px` }}>
       <TopBar
         barRef={headRef}
         project={state.project.name}
@@ -998,6 +1030,7 @@ export function App() {
           />
           </>
         }
+        view={dv ? <ViewSwitch state={cutView} /> : null}
         share={<ShareMenu video={video} toast={(m) => toast(m)} />}
         notesToggle={panelHere ? <PanelToggle shown={panel.shown} onToggle={panel.toggle} buttonRef={panelToggle} /> : null}
         more={
@@ -1063,6 +1096,9 @@ export function App() {
             <span><kbd>Shift</kbd> <kbd>S</kbd></span><span>Shelve or restore the film</span>
             <span><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Previous or next format</span>
             <span><kbd>\\</kbd></span><span>Hide or show the notes panel</span>
+            <span><kbd>Shift</kbd> <kbd>1</kbd>–<kbd>3</kbd></span><span>Theatre, Cutting room, Tracks</span>
+            <span><kbd>`</kbd></span><span>Theatre, or back to your last view</span>
+            <span><kbd>H</kbd></span><span>Hide Theatre's panels</span>
             <span><kbd>?</kbd></span><span>Shortcuts</span>
             <span><kbd>Esc</kbd></span><span>Close</span>
           </div>
@@ -1266,7 +1302,9 @@ export function App() {
         shapes={stage === "picture" && video && version && chips.length === 1 ? { prompt: formatPrompt(state.project.name, video.name, version.id), toast } : null}
       />
       {state.version && <span class="ver" aria-label={`Rushes version ${state.version}`}>v{state.version}</span>}
+      {dv === "theatre" && cutView.hidden && <HiddenPill onShow={() => cutView.setHidden(false)} />}
     </div>
+    </CutViewContext.Provider>
     </PanelContext.Provider>
   );
 }

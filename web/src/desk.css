@@ -543,7 +543,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .body:has(.deskcols > .tl) .npanel .ntabs, .body:has(.deskcols.soundcols) .npanel:not(.drawer) .ntabs { border-radius: 0; }
 
 /* The timeline panel: the ruler, the tracks (scrolling inside themselves once sized past the panel) and the zoom bar. */
-.tl > .tlpanel.deskpanel { display: flex; flex-direction: column; max-height: none; overflow: hidden; }
+.tl > .dock > .tlpanel.deskpanel { display: flex; flex-direction: column; max-height: none; overflow: hidden; }
 .deskpanel > .rrow, .deskpanel > .zrow { flex: none; }
 .deskpanel .thead .tbtn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
 .deskpanel .thead .tbtn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
@@ -737,3 +737,83 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .note .nbackin { min-height: 0; height: 28px; padding: 4px 8px; border-radius: 6px; font-size: var(--t-small); }
 .nbadge .nkept { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--text-3); }
 .nline.user .nwho svg.ic { width: 14px; height: 14px; color: var(--todo); }
+
+/* ---- The cut's three views (Red, 3 Dec 2026, from the desk-views prototype). One desk, the same panels in the same places:
+   Cutting room docks them around the picture in its own box (the desk as it was), Theatre floats them on glass over a
+   full-screen picture, and Tracks puts the picture away so the tracks get the room. App sets dv-theatre, dv-tracks,
+   dv-hid (Theatre's panels hidden, H) and dv-pip (Timeline's small picture) on the shell, only with a cut on screen. */
+.dock { display: contents; }
+
+.vswitch { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
+.vseg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.vseg button, .vsx { display: inline-flex; align-items: center; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); font: inherit; font-size: var(--t-ui); cursor: pointer; white-space: nowrap; }
+.vseg button:hover, .vsx:hover { color: var(--text); background: var(--hover); }
+.vseg button.on, .vseg button.on:hover { background: var(--accent); color: var(--on-accent); }
+.vseg .vname { max-width: 0; overflow: hidden; transition: max-width 0.3s, margin 0.3s; }
+.vseg button.on .vname { max-width: 120px; margin-left: 6px; font-weight: 600; }
+.vswitch .ic { width: 15px; height: 15px; }
+.vsx[aria-pressed="true"] { color: var(--accent-2); background: var(--accent-soft); }
+.vseg button:focus-visible, .vsx:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Theatre: the picture fills the window and everything else floats over it on glass. Always dark, in either theme. */
+.shell.dv-theatre { position: relative; grid-template-rows: minmax(0, 1fr); background: var(--black); --glass: var(--g-bg); --glass-line: var(--g-edge); }
+.shell.dv-theatre > .top,
+.shell.dv-theatre .npanel,
+.shell.dv-theatre .tl > .dock,
+.shell.dv-theatre .monitor .tools {
+  --app: transparent; --bg: transparent; --raised: var(--g-fill); --hover: var(--g-hover);
+  --line: var(--g-line); --line-2: var(--g-line-2); --accent-2: var(--g-accent);
+  --text: var(--k-text); --text-2: var(--k-text-2); --text-3: var(--k-text-3); color: var(--k-text);
+  transition: opacity 0.25s; animation: dvin 0.35s ease-out;
+}
+/* A menu or dialog opened from a glass panel stays solid, so it reads over any picture. */
+.shell.dv-theatre :is(.top, .npanel, .dock) :is([role="menu"], [role="dialog"], [role="listbox"], .dmenu) {
+  --app: var(--k-app); --bg: var(--k-bg); --raised: var(--k-raised); --hover: var(--k-hover); --line: var(--k-line); --line-2: var(--k-line-2);
+  background-color: var(--k-raised);
+}
+@keyframes dvin { from { opacity: 0; } }
+.shell.dv-theatre > .top { position: absolute; top: 12px; left: 12px; right: 12px; height: 44px; padding: 0; border: 0; background: transparent; }
+.shell.dv-theatre > .top > .tleft,
+.shell.dv-theatre > .top > .ws,
+.shell.dv-theatre > .top > .tright,
+.shell.dv-theatre .tl > .dock,
+.shell.dv-theatre .deskcols > .npanel,
+.shell.dv-theatre .monitor .tools {
+  border: 1px solid var(--glass-line); background: var(--glass); box-shadow: 0 18px 40px -16px var(--g-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+}
+.shell.dv-theatre > .top > .tleft, .shell.dv-theatre > .top > .ws, .shell.dv-theatre > .top > .tright { height: 44px; padding: 0 6px; border-radius: 14px; }
+.shell.dv-theatre > .top > .tleft { justify-self: start; max-width: 100%; }
+.shell.dv-theatre > .top > .tright { justify-self: end; max-width: 100%; }
+.shell.dv-theatre > .work { grid-row: 1; }
+.shell.dv-theatre .rtabrow, .shell.dv-theatre > .status { display: none; }
+.shell.dv-theatre .body { padding: 0; }
+.shell.dv-theatre .body .deskcols { display: block; position: relative; height: max(var(--work-h, 100vh), 360px); }
+.shell.dv-theatre .body .deskcols > .tl { position: absolute; inset: 0; display: block; height: auto; border: 0; border-radius: 0; background: var(--black); overflow: hidden; }
+.shell.dv-theatre .tl > .monitor { position: absolute; inset: 0; }
+.shell.dv-theatre .monitor .framebox { position: absolute; inset: 0; }
+.shell.dv-theatre .monitor .fitbox { inset: 0; }
+.shell.dv-theatre .monitor .frame { border-radius: 0; }
+.shell.dv-theatre .monitor .tools { position: absolute; z-index: 20; left: 16px; top: 50%; transform: translateY(-50%); width: 52px; padding: 6px 0; border-radius: 16px; }
+.shell.dv-theatre .tl > .dock { display: flex; flex-direction: column; position: absolute; z-index: 20; left: 84px; right: calc(var(--notes-w, 360px) + 32px); bottom: 16px; height: clamp(200px, 32%, 300px); border-radius: 18px; overflow: hidden; }
+.shell.dv-theatre.nhidden .tl > .dock { right: 16px; }
+.shell.dv-theatre .dock > .transport { border: 0; background: transparent; }
+.shell.dv-theatre .dock > .tlsplit, .shell.dv-theatre .dock .zrow { display: none; }
+.shell.dv-theatre .dock > .tlpanel { flex: 1 1 auto; height: auto !important; min-height: 0; background: transparent; }
+.shell.dv-theatre .deskpanel .ruler { height: 34px; }
+.shell.dv-theatre .body .deskcols > .npanel { position: absolute; z-index: 25; top: 68px; right: 16px; bottom: 16px; width: var(--notes-w, 360px); height: auto; padding: 0; border-radius: 18px; overflow: hidden; }
+.shell.dv-theatre .npanel > .ntabs, .shell.dv-theatre .npanel > .ntabpanel, .shell.dv-theatre .npanel > .nfoot { background: transparent; }
+
+/* The covered corner: with the box tool on, a panel under the pointer turns to a ghost (seeThrough in views.tsx); H hides them all. */
+.shell.dv-theatre .ghost { opacity: 0.08 !important; pointer-events: none !important; transition: opacity 0.15s; }
+.shell.dv-hid > .top, .shell.dv-hid .npanel, .shell.dv-hid .tl > .dock, .shell.dv-hid .monitor .tools { opacity: 0; pointer-events: none; }
+.dvpill { position: absolute; left: 50%; bottom: 22px; z-index: 41; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--g-edge); border-radius: 99px; background: var(--g-pill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: var(--k-text); font: inherit; font-size: var(--t-ui); cursor: pointer; animation: dvquiet 3s ease-in forwards; }
+.dvpill:hover, .dvpill:focus-visible { animation: none; opacity: 1; }
+.dvpill kbd { background: var(--g-hover); border-color: var(--g-line-2); color: var(--k-text); }
+@keyframes dvquiet { 0%, 70% { opacity: 1; } 100% { opacity: 0.35; } }
+
+/* Timeline: the picture goes away and the tracks take the column; Small picture brings a monitor back above them. */
+.shell.dv-tracks .tl > .monitor { flex: 0 0 0; min-height: 0; overflow: hidden; }
+.shell.dv-tracks.dv-pip .tl > .monitor { flex: 0 0 30%; min-height: 160px; }
+.shell.dv-tracks .dock > .tlsplit { display: none; }
+.shell.dv-tracks .dock > .tlpanel { flex: 1 1 auto; height: auto !important; }

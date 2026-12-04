@@ -14,6 +14,7 @@ import { FormatScope } from "./FormatScope.js";
 import { Icon } from "./Icon.js";
 import { inFilter, keepFix } from "./Notes.js";
 import { escapeIsFree, NotesPanel, PanelContext, useNoteBox } from "./desk/NotesPanel.js";
+import { CutViewContext, seeThrough } from "./desk/views.js";
 import { takeNotesOf } from "./desk/useTakeSelection.js";
 import { tabLabel, timelineNotes } from "../tabNotes.js";
 import { OtherFormats } from "./OtherFormats.js";
@@ -196,6 +197,10 @@ export function Picture({
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const [range, setRange] = useState<{ in: number | null; out: number | null }>({ in: null, out: null });
   const [boxMode, setBoxMode] = useState(false);
+  // Theatre's covered-corner fix: while the box tool is on, a floating panel under the pointer turns to a ghost and lets
+  // the box through to the picture. Drawing one turns the tool off (up, below), and the panels come back.
+  const cutView = useContext(CutViewContext);
+  useEffect(() => (cutView.view === "theatre" && boxMode ? seeThrough() : undefined), [cutView.view, boxMode]);
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null);
   // The overlay's size, kept only so the picture's rect (below) follows a resized window.
   const [overlaySize, setOverlaySize] = useState({ w: 0, h: 0 });
@@ -1087,6 +1092,8 @@ export function Picture({
           </div>
         </div>
 
+        {/* Theatre floats these three as one glass dock; elsewhere the wrapper is display: contents and changes nothing. */}
+        <div class="dock">
         <Transport
           t={t}
           duration={duration}
@@ -1100,7 +1107,8 @@ export function Picture({
           onVolume={(level) => setSound({ level, muted: level === 0 ? sound.muted : false })}
           onMute={() => setSound({ ...sound, muted: !sound.muted })}
           onFullScreen={fullScreen}
-          loudness={mix.inUse ? <LoudnessReadout loudness={mix.loudness} balance={mix.balance} /> : null}
+          // Red, 4 Dec 2026: loudness and Balance are Cutting room's tools; Theatre and Tracks leave them out.
+          loudness={mix.inUse && (cutView.view === null || cutView.view === "cutting") ? <LoudnessReadout loudness={mix.loudness} balance={mix.balance} /> : null}
         />
 
         <SplitDivider column={columnRef} split={split} />
@@ -1152,6 +1160,7 @@ export function Picture({
           />
           </div>
           <ZoomRow tv={tv} duration={duration} t={t} />
+        </div>
         </div>
       </div>
 

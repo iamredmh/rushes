@@ -51,6 +51,16 @@
   --k-text: #e8e8e8;
   --k-text-2: #a8a8a8;
   --k-text-3: #8a8a8a;
+  /* Theatre's glass, dark in both modes: the picture is always behind it. */
+  --g-bg: rgba(22, 22, 26, 0.56);
+  --g-edge: rgba(255, 255, 255, 0.14);
+  --g-fill: rgba(255, 255, 255, 0.07);
+  --g-hover: rgba(255, 255, 255, 0.12);
+  --g-line: rgba(255, 255, 255, 0.12);
+  --g-line-2: rgba(255, 255, 255, 0.2);
+  --g-shadow: rgba(0, 0, 0, 0.6);
+  --g-pill: rgba(14, 14, 16, 0.6);
+  --g-accent: #6ea4ff;
   --shadow: rgba(0, 0, 0, 0.6);
   --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -111,6 +121,16 @@
   --k-text: #e8e8e8;
   --k-text-2: #a8a8a8;
   --k-text-3: #8a8a8a;
+  /* Theatre's glass, dark in both modes: the picture is always behind it. */
+  --g-bg: rgba(22, 22, 26, 0.56);
+  --g-edge: rgba(255, 255, 255, 0.14);
+  --g-fill: rgba(255, 255, 255, 0.07);
+  --g-hover: rgba(255, 255, 255, 0.12);
+  --g-line: rgba(255, 255, 255, 0.12);
+  --g-line-2: rgba(255, 255, 255, 0.2);
+  --g-shadow: rgba(0, 0, 0, 0.6);
+  --g-pill: rgba(14, 14, 16, 0.6);
+  --g-accent: #6ea4ff;
   --shadow: rgba(0, 0, 0, 0.2);
 }
 

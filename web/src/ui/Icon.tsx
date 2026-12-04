@@ -23,6 +23,10 @@ const PATHS: Record<string, string> = {
   next: '<path d="M9 6l6 6-6 6"/>',
   in: '<path d="M10 5H6v14h4"/><path d="M14 12h6M17 9l3 3-3 3"/>',
   out: '<path d="M14 5h4v14h-4"/><path d="M4 12h6M7 9l3 3-3 3"/>',
+  // The desk's three views (Red, 3 Dec 2026): Theatre, a picture with play; Cutting room, docked panels; Timeline, lanes.
+  theatre: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>',
+  cutroom: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8.5 4v10M15.5 4v10M3 14h18"/>',
+  lanes: '<path d="M4 6h9M4 10h16M4 14h7M4 18h13"/>',
   // A marquee (Red, 16 Nov): a dashed box, so it never reads as Full screen.
   box: '<rect x="4" y="5" width="16" height="14" stroke-linecap="butt" stroke-linejoin="miter" stroke-dasharray="3 2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',

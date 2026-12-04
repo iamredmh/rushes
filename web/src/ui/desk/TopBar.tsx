@@ -41,6 +41,8 @@ export interface TopBarProps {
   film: ComponentChildren;
   cut: ComponentChildren;
   workspaces: ComponentChildren;
+  /** The cut's view switch (Theatre, Cutting room, Timeline), first on the right, where a cut is on screen. */
+  view?: ComponentChildren;
   /** §40: Share (ShareMenu), first on the right; renders nothing without Rushes Cloud. */
   share?: ComponentChildren;
   /** §28: the agent's chip (AgentChip), before the notes toggle. */
@@ -50,7 +52,7 @@ export interface TopBarProps {
   more: ComponentChildren;
 }
 
-export function TopBar({ barRef, project, projectId, film, cut, workspaces, share, agent, notesToggle, more }: TopBarProps) {
+export function TopBar({ barRef, project, projectId, film, cut, workspaces, view, share, agent, notesToggle, more }: TopBarProps) {
   const left = useRef<HTMLDivElement>(null);
   useTight(left, barRef);
   return (
@@ -65,7 +67,7 @@ export function TopBar({ barRef, project, projectId, film, cut, workspaces, shar
         {cut}
       </div>
       {workspaces}
-      <div class="tright">{share}{agent}{notesToggle}{more}</div>
+      <div class="tright">{view}{share}{agent}{notesToggle}{more}</div>
     </header>
   );
 }
