@@ -124,6 +124,15 @@ function Row({ section, wps, video, toast, onChanged, onPick }: { section: Secti
       </div>
       <div class="sact">
         <button
+          class={`btn ib flagd${section.status === "flagged" ? "" : " ghost"}`}
+          data-tip={section.status === "flagged" ? "Unflag" : "Flag"}
+          aria-label="Flag"
+          aria-pressed={section.status === "flagged"}
+          onClick={() => void patch({ status: section.status === "flagged" ? "draft" : "flagged" })}
+        >
+          <Icon name="flag" />
+        </button>
+        <button
           class="btn ib okd"
           // A toggle: its name stays "Approve" and aria-pressed says whether it is on; the tooltip is its name.
           data-tip="Approve"
@@ -132,15 +141,6 @@ function Row({ section, wps, video, toast, onChanged, onPick }: { section: Secti
           onClick={() => void patch({ status: approved ? "draft" : "approved" })}
         >
           <Icon name="check" />
-        </button>
-        <button
-          class={`btn ib flagd${section.status === "flagged" ? "" : " ghost"}`}
-          data-tip={section.status === "flagged" ? "Unflag" : "Flag"}
-          aria-label="Flag"
-          aria-pressed={section.status === "flagged"}
-          onClick={() => void patch({ status: section.status === "flagged" ? "draft" : "flagged" })}
-        >
-          <Icon name="flag" />
         </button>
       </div>
     </div>
