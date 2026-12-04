@@ -82,7 +82,8 @@ export function NoCutTimeline({ state, assets, video, notes, prompt, readOnly = 
       toggle();
     } else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
     else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
-    else if (e.key.toLowerCase() === "n" && !readOnly) { e.preventDefault(); openNoteBox(); }
+    // M is the note (Red, 4 Dec 2026); N folds the notes.
+    else if (e.key.toLowerCase() === "m" && !e.shiftKey && !readOnly) { e.preventDefault(); openNoteBox(); }
   };
   useLayoutEffect(() => {
     const k = (e: KeyboardEvent) => onKey.current(e);

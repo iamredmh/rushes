@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clampView, followView, fullView, isFull, panView, viewPct, viewTime, zoomView } from "../../web/src/desk.js";
-import { defaultTake, deskPlace, markNumbers, simplifyStroke, strokePath, STROKE_MAX_POINTS, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
+import { defaultTake, deskPlace, markHint, markNumbers, simplifyStroke, strokePath, STROKE_MAX_POINTS, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
 import type { Batch, Lane, Note, Variant } from "../../web/src/types.js";
 
 describe("deskPlace", () => {
@@ -19,6 +19,14 @@ describe("deskPlace", () => {
   it("keeps Visuals and Assets as workspaces of their own", () => {
     expect(deskPlace("visuals")).toEqual({ workspace: "visuals", tab: null });
     expect(deskPlace("assets")).toEqual({ workspace: "assets", tab: null });
+  });
+});
+
+describe("markHint", () => {
+  it("says what to do with a marking tool, and in Theatre that the panels go see-through", () => {
+    expect(markHint("box", false)).toBe("Box: drag on the picture.");
+    expect(markHint("pin", false)).toBe("Point: click the picture.");
+    expect(markHint("pen", true)).toBe("Draw: drag on the picture. Panels go see-through as you pass over them.");
   });
 });
 

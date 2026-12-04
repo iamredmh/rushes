@@ -490,7 +490,8 @@ export function Visuals({ state, toast, onChanged, onPendingChange }: { state: S
       } else if (e.key === "r" || e.key === "R") {
         const ratios = newestRatios(visual, view);
         if (ratios.length > 1) setView(visual, { ratio: ratios[(ratios.indexOf(view.ratio) + 1) % ratios.length] });
-      } else if (e.key === "n" || e.key === "N") {
+      } else if (e.key === "m" || e.key === "M") {
+        // M is the note everywhere (Red, 4 Dec 2026); N folds the notes where there is a notes panel.
         e.preventDefault();
         text.current?.focus();
       } else if (e.key === "Escape") setDraft(null);

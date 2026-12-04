@@ -151,11 +151,12 @@ export function useAllTabs(): [boolean, (on: boolean) => void] {
 }
 
 /** The top bar's button that hides and shows the panel (opens and closes the drawer under 1100 px). */
-const HIDE = "Hide the notes panel · \\";
-const SHOW = "Show the notes panel · \\";
+// Red, 4 Dec 2026 (round 3): N folds the notes (\\ still does).
+const HIDE = "Hide the notes panel · N";
+const SHOW = "Show the notes panel · N";
 
 export function PanelToggle({ shown, onToggle, buttonRef }: { shown: boolean; onToggle(): void; buttonRef?: RefObject<HTMLButtonElement> }) {
-  const name = shown ? "Hide the notes panel · \\" : "Show the notes panel · \\";
+  const name = shown ? HIDE : SHOW;
   return (
     <button ref={buttonRef} type="button" class="ibtn ntoggle" aria-label={name} data-tip={name} aria-pressed={shown} onClick={onToggle}>
       <Icon name="note" />

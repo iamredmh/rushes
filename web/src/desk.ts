@@ -10,6 +10,15 @@ export type ReviewTab = "timeline" | "voice" | "music" | "sfx";
 /** The monitor's tool strip (§27, 5.4): one is active, Select unless a note, a range or a mark is under way. Grab is an action.
  *  Red, 4 Dec 2026: Point ("pin") drops a pin and Draw ("pen") draws freehand strokes on the picture. */
 export type Tool = "select" | "note" | "range" | "box" | "pin" | "pen" | "grab";
+/**
+ * Task V (Red, 4 Dec 2026, the mockup's words): what a marking tool says when you pick it. In Theatre the panels over the
+ * picture go see-through as the pointer passes, so the hint says so.
+ */
+export function markHint(mark: "box" | "pin" | "pen", theatre: boolean): string {
+  const what = mark === "box" ? "Box: drag on the picture." : mark === "pin" ? "Point: click the picture." : "Draw: drag on the picture.";
+  return theatre ? `${what} Panels go see-through as you pass over them.` : what;
+}
+
 /** Everything the desk can show: a stage, Assets, or one of the planning pages. */
 export type DeskView = Stage | "assets" | "brief" | "storyboard" | "rules";
 type Use = NonNullable<InUse["voice"]>;
@@ -37,7 +46,7 @@ export function deskPlace(view: DeskView): { workspace: Workspace; tab: ReviewTa
 
 const KEY_VIEWS: Record<string, DeskView> = { "2": "picture", "3": "voice", "4": "music", "5": "sfx", "6": "picture", "7": "visuals", "8": "assets" };
 
-/** What a number key opens. They keep the places they had with eight tabs; 6, once Mix, is the timeline. */
+/** What Shift and a number key opens (Red, 4 Dec 2026: the plain numbers pick the cut's views). They keep the places they had with eight tabs; 6, once Mix, is the timeline. */
 export function viewForKey(key: string, planLast: PlanPage): DeskView | null {
   if (key === "1") return planLast;
   return KEY_VIEWS[key] ?? null;

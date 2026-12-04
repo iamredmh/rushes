@@ -43,7 +43,7 @@ export function useCutsBin(project: string): { shown: boolean; toggle(): void } 
 /** The top bar's Cuts button, beside the view switch in Cutting room. */
 export function CutsBinToggle({ shown, onToggle }: { shown: boolean; onToggle(): void }) {
   return (
-    <button type="button" class="vsx" aria-pressed={shown} aria-label="Cuts" data-tip="Cuts" onClick={onToggle}>
+    <button type="button" class="vsx" aria-pressed={shown} aria-label="Cuts" data-tip="Cuts · B" onClick={onToggle}>
       <Icon name="folder" />
     </button>
   );

@@ -3,7 +3,7 @@ import { typing } from "../lib.js";
 import { grabRefusal, liveFallbackText, type LiveFallback } from "../agent.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame, projectId } from "../api.js";
-import { DRAWING_MAX_STROKES, markNumbers, noteTarget, rulerMarks, type Selection, simplifyStroke, strokePath, type StrokePoint, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
+import { DRAWING_MAX_STROKES, markHint, markNumbers, noteTarget, rulerMarks, type Selection, simplifyStroke, strokePath, type StrokePoint, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
 import {
   BOX_REASON, boxFrom, boxShowsOn, contentRect, fixPair, fixSideLabel, type FixSide, fmt, frameAt, noteFormatTag, noteTime, otherFormatNotes, placeNote, RESHAPE_MS, reshapeKeyframes, scopeHint, shotAt,
   shotLabel, shotSeek, snap, spacePressesButton, stepFrame, testFlags, versionFormats, visibleNotes, proxiesTip, stallsSayHint, STALL_MIN_MS, choosePlaying, stepDown, playingLabel, LADDER_TOP, type LadderState,
@@ -205,6 +205,11 @@ export function Picture({
   // The marking tool that's on, if any: Box drags a box; Red, 4 Dec 2026: Point drops a pin and Draw draws strokes.
   const [markMode, setMarkMode] = useState<"box" | "pin" | "pen" | null>(null);
   const toggleMark = (m: "box" | "pin" | "pen") => setMarkMode((cur) => (cur === m ? null : m));
+  // Task V (Red, 4 Dec 2026): picking a marking tool says in a few words what to do with it.
+  const pickMark = (m: "box" | "pin" | "pen") => {
+    if (markMode !== m) toast(markHint(m, cutView.view === "theatre"));
+    toggleMark(m);
+  };
   // Theatre's covered-corner fix: while a marking tool is on (Box, Point or Draw), a floating panel under the pointer turns
   // to a ghost and lets the mark through to the picture. A box or a pin turns the tool off (up, below), and the panels
   // come back; Draw stays on for the next stroke until you write the note or pick another tool.
@@ -720,7 +725,7 @@ export function Picture({
     onChanged();
   };
 
-  // Keyboard: Space, ←/→, I, O, G, B and N, unless you're typing. The handler is refreshed on
+  // Keyboard: Space, ←/→, I, O, G, and the tools (Red, 4 Dec 2026): M note, R box, T point, D draw, unless you're typing. The handler is refreshed on
   // every render (so it never acts on a stale closure), but the listener is bound once: the
   // playhead re-renders this component every frame while playing.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -736,8 +741,9 @@ export function Picture({
     else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
     else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
     else if (k === "v") selectTool();
-    // §36.7: P turns proxies on and off, on a shelved film too (it changes nothing in the project).
-    else if (k === "p" && ffmpeg && onProxiesChange && !e.repeat) onProxiesChange(!proxiesOn);
+    // §36.7: Shift P turns proxies on and off, on a shelved film too (it changes nothing in the project). P alone is the
+    // desk's: Tracks' small picture (Red, 4 Dec 2026).
+    else if (k === "p" && e.shiftKey && ffmpeg && onProxiesChange && !e.repeat) onProxiesChange(!proxiesOn);
     else if (escapeIsFree(e)) {
       // One Escape does one thing: Before / After first, then the target's menu.
       if (compare) setCompare(null);
@@ -758,13 +764,16 @@ export function Picture({
     else if (e.key === "=" || e.key === "+") { e.preventDefault(); tv.set(zoomView(tv.view, duration, 0.5, t)); }
     else if (e.key === "-" || e.key === "_") { e.preventDefault(); tv.set(zoomView(tv.view, duration, 2, t)); }
     // §26: a shelved film is view only: the marking keys do nothing.
-    else if (readOnly && /^[iogbn]$/.test(k)) return;
+    else if (readOnly && /^[iogmrtd]$/.test(k)) return;
     else if (k === "i") setIn();
     else if (k === "o") setOut();
     // Holding G repeats the key: each repeat would be another full decode and PNG round-trip.
     else if (k === "g" && !e.repeat) void grabFrame();
-    else if (k === "b") toggleMark("box");
-    else if (k === "n") { e.preventDefault(); openNoteBox(); }
+    // Red, 4 Dec 2026: B and N went to the Cuts bin and the notes; the marks have their own letters.
+    else if (k === "r" && !e.shiftKey) pickMark("box");
+    else if (k === "t" && !e.shiftKey) pickMark("pin");
+    else if (k === "d" && !e.shiftKey) pickMark("pen");
+    else if (k === "m" && !e.shiftKey) { e.preventDefault(); openNoteBox(); }
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => onKeyRef.current(e);
@@ -1029,10 +1038,14 @@ export function Picture({
             grabbing={grabbing > 0}
             onSelect={selectTool}
             onNote={openNoteBox}
-            onRange={rangeTool}
-            onBox={() => toggleMark("box")}
-            onPin={() => toggleMark("pin")}
-            onPen={() => toggleMark("pen")}
+            onRange={() => {
+              // Task V: picking Range says how it goes on.
+              if (!marking) toast("Range: this is the in. Move on and press O, or Range again, for the out.");
+              rangeTool();
+            }}
+            onBox={() => pickMark("box")}
+            onPin={() => pickMark("pin")}
+            onPen={() => pickMark("pen")}
             onGrab={() => void grabFrame()}
             proxies={ffmpeg && onProxiesChange ? { on: proxiesOn, tip: proxiesTip(proxiesOn, onPrimary ? quality : null), onToggle: () => onProxiesChange(!proxiesOn) } : undefined}
           />
@@ -1289,11 +1302,11 @@ export function Picture({
             type="button"
             class="btn ghost ib sm dtool"
             aria-label="Draw on the picture"
-            data-tip="Draw on the picture"
+            data-tip="Draw on the picture · D"
             aria-pressed={markMode === "pen"}
             onClick={(e) => {
               if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
-              toggleMark("pen");
+              pickMark("pen");
             }}
           >
             <Icon name="pen" />

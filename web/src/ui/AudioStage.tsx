@@ -512,7 +512,7 @@ export function AudioStage(props: AudioStageProps) {
     onChanged();
   };
 
-  // ---- keyboard: Space, ←/→ (Shift: ten), I, O, N, V, F, Esc ----
+  // ---- keyboard: Space, ←/→ (Shift: ten), I, O, M (the note; N folds the notes, Red, 4 Dec 2026), V, F, Esc ----
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
   onKeyRef.current = (e: KeyboardEvent) => {
     if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -530,7 +530,7 @@ export function AudioStage(props: AudioStageProps) {
     else if (k === "f" && preview) { e.preventDefault(); if (!e.repeat) fullScreen(); }
     else if (k === "i") setIn();
     else if (k === "o") setOut();
-    else if (k === "n" && !readOnly) { e.preventDefault(); openNoteBox(); }
+    else if (k === "m" && !e.shiftKey && !readOnly) { e.preventDefault(); openNoteBox(); }
     else if (e.key === "=" || e.key === "+") { e.preventDefault(); tv.set(zoomView(tv.view, length, 0.5, engine.time)); }
     else if (e.key === "-" || e.key === "_") { e.preventDefault(); tv.set(zoomView(tv.view, length, 2, engine.time)); }
   };
