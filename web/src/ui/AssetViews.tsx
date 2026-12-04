@@ -5,8 +5,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl } from "../api.js";
 import { extOf, formatBytes, fmt, metaLine, OPEN_SAFE_EXT, proxyMeta, VIDEO_EXT } from "../lib.js";
-import type { Asset, Video } from "../types.js";
-import { cutSubtitle } from "../versions.js";
+import { cutChip, cutMadeFrom, cutReview, type CutChip } from "../assetStatus.js";
+import type { JumpTarget } from "../changelog.js";
+import type { Asset, Note, Video } from "../types.js";
+import { ago, cutSubtitle } from "../versions.js";
+import { useMenu } from "./desk/useMenu.js";
 import { Icon } from "./Icon.js";
 
 export const canSaveAs = typeof window !== "undefined" && "showSaveFilePicker" in window;
@@ -24,9 +27,9 @@ export function shortDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Download, Save as…, Show in Finder/Explorer/Open folder, Copy path and Open, shared by every
- *  row and tile (§15.3, extended by §16.3's Open). */
-export function Actions({ asset, toast }: { asset: Asset; toast(message: string): void }) {
+/** What a file's actions do (§15.3, §16.3): Save as…, Show in Finder/Explorer/Open folder, Copy path and Open. Shared by
+ *  the row of icons (Actions) and the ⋯ menu (ActionsMenu), so both do exactly the same thing. */
+function useFileActions(asset: Asset, toast: (message: string) => void) {
   const [saving, setSaving] = useState(false);
   // Extension read from path, not name (I2): a registered file's display name carries no
   // extension at all once it's shown under `label` instead.
@@ -83,6 +86,14 @@ export function Actions({ asset, toast }: { asset: Asset; toast(message: string)
     }
   };
 
+  return { saving, canOpen, saveAs, reveal, copyPath, openFile, download: `${mediaUrl(asset.path)}&download=1` };
+}
+
+/** Download, Save as…, Show in Finder/Explorer/Open folder, Copy path and Open as a row of icons, for every row and tile
+ *  that has no ⋯ menu (§15.3, extended by §16.3's Open). */
+export function Actions({ asset, toast }: { asset: Asset; toast(message: string): void }) {
+  const { saving, canOpen, saveAs, reveal, copyPath, openFile, download } = useFileActions(asset, toast);
+
   return (
     <div class="aact">
       {/* href always present, even when missing, so the element keeps the "link" role an <a>
@@ -93,7 +104,7 @@ export function Actions({ asset, toast }: { asset: Asset; toast(message: string)
         aria-label="Download"
         aria-disabled={asset.missing}
         tabIndex={asset.missing ? -1 : undefined}
-        href={`${mediaUrl(asset.path)}&download=1`}
+        href={download}
         download={asset.name}
         onClick={(e) => { if (asset.missing) e.preventDefault(); }}
       >
@@ -148,6 +159,80 @@ export function Actions({ asset, toast }: { asset: Asset; toast(message: string)
   );
 }
 
+/**
+ * The same actions behind one ⋯ button, for cut cards and take rows (Red, 4 Dec 2026: one action on show, the rest on
+ * hover). It is the top bar's menu pattern (useMenu): Enter or a click opens it on its first row, the arrows, Home and End
+ * move, Escape or a click away closes it. The file's path heads the list, since the card no longer prints it.
+ */
+export function ActionsMenu({ asset, name, toast }: { asset: Asset; /** What the file is called on its card ("Hero · v2"). */ name: string; toast(message: string): void }) {
+  const { saving, canOpen, saveAs, reveal, copyPath, openFile, download } = useFileActions(asset, toast);
+  const gone = asset.missing;
+  const rows: { key: string; label: string; icon: string; disabled: boolean; run?: () => void; href?: string }[] = [
+    { key: "download", label: "Download", icon: "download", disabled: gone, href: download },
+    ...(canSaveAs ? [{ key: "save", label: "Save as…", icon: "save", disabled: gone || saving, run: () => void saveAs() }] : []),
+    { key: "reveal", label: revealLabel(), icon: "folder", disabled: gone, run: () => void reveal() },
+    { key: "copy", label: "Copy path", icon: "copy", disabled: gone, run: () => void copyPath() },
+    ...(canOpen ? [{ key: "open", label: "Open", icon: "open", disabled: false, run: () => void openFile() }] : []),
+  ];
+  const menu = useMenu(rows.length);
+  const first = Math.max(0, rows.findIndex((r) => !r.disabled));
+  return (
+    <span class="mwrap amore" ref={menu.wrap}>
+      <button
+        ref={menu.button}
+        type="button"
+        class="amore-btn"
+        aria-label={`Actions for ${name}`}
+        data-tip="More"
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        onClick={() => menu.toggle(first)}
+      >
+        <Icon name="more" />
+      </button>
+      {menu.open && (
+        <div class="dmenu afmenu" role="menu" aria-label={`Actions for ${name}`} onKeyDown={menu.onKeyDown}>
+          <div class="hd mono apath" role="none" title={asset.path}>{asset.path}</div>
+          {rows.map((r, i) =>
+            r.href && !r.disabled ? (
+              <a
+                key={r.key}
+                ref={menu.row(i)}
+                role="menuitem"
+                class="mi"
+                tabIndex={-1}
+                href={r.href}
+                download={asset.name}
+                onClick={() => menu.close(true)}
+              >
+                <Icon name={r.icon} />
+                <span class="nm">{r.label}</span>
+              </a>
+            ) : (
+              <button
+                key={r.key}
+                ref={menu.row(i)}
+                type="button"
+                role="menuitem"
+                class="mi"
+                tabIndex={-1}
+                disabled={r.disabled}
+                onClick={() => {
+                  menu.close(true);
+                  r.run?.();
+                }}
+              >
+                <Icon name={r.icon} />
+                <span class="nm">{r.label}</span>
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </span>
+  );
+}
+
 export function Missing({ tip = "Missing" }: { tip?: string }) {
   return <span class="amiss" data-tip={tip} aria-label={tip}>●</span>;
 }
@@ -171,26 +256,72 @@ function isFormatRow(asset: Asset): boolean {
   return asset.kind === "cut" && asset.format !== undefined;
 }
 
+/** What a cut card or row needs to say where the cut stands and to open it in Review (Red, 4 Dec 2026). */
+export interface CutLinks {
+  /** Every film's notes, for the chip ("1 to check") and what the cut was made from. */
+  notes: readonly Note[];
+  /** Goes to Review: a cut on the Timeline, a take on its sound's tab. */
+  onOpen(to: JumpTarget): void;
+}
+
+/** A cut's chip: notes to check on it (amber), or Final / Locked (green). */
+function CutChipView({ chip }: { chip: CutChip }) {
+  return <span class={`astate ${chip.tone}`} data-tip={chip.tip}>{chip.text}</span>;
+}
+
+/** "2 h ago · 31.0 s": when a cut came in and how long it runs. Null on a format row, which sits under its cut. */
+function cutWhen(asset: Asset, videos: Video[]): string | null {
+  if (isFormatRow(asset)) return null;
+  const version = videos.find((v) => v.id === asset.video)?.versions.find((v) => v.id === asset.version);
+  if (!version) return null;
+  const parts = [ago(version.addedAt, new Date())];
+  if (version.duration !== null) parts.push(`${version.duration.toFixed(1)} s`);
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** Open in Review on a cut. Its visible words lead its name, so speech input finds it by what it says. */
+function OpenInReview({ to, title, onOpen }: { to: JumpTarget; title: string; onOpen(to: JumpTarget): void }) {
+  return (
+    <button type="button" class="aopen" aria-label={`Open in Review: ${title}`} onClick={() => onOpen(to)}>
+      Open in Review
+    </button>
+  );
+}
+
 /** A plain list row: name, folder path, size/date, actions. Used for anything without its own
- *  richer row (voiceover/music/sfx get AudioRow, previewable folders get PreviewRow). */
-export function AssetRow({ asset, videos, toast }: { asset: Asset; videos: Video[]; toast(message: string): void }) {
+ *  richer row (voiceover/music/sfx get AudioRow, previewable folders get PreviewRow). A cut's row, like its card, says
+ *  where it stands and keeps Open in Review and the ⋯ menu for hover and focus (Red, 4 Dec 2026). */
+export function AssetRow({ asset, videos, toast, links }: { asset: Asset; videos: Video[]; toast(message: string): void; links?: CutLinks }) {
   const cut = asset.kind === "cut" || asset.kind === "delivery" ? cutLabel(asset, videos) : null;
+  const linked = cut && links ? links : null;
+  const chip = linked ? cutChip(asset, videos, linked.notes) : null;
+  const made = linked ? cutMadeFrom(asset, videos, linked.notes) : null;
+  const review = linked ? cutReview(asset, videos) : null;
   // aria-disabled belongs on the controls inside (Actions), not here: a <div> isn't
   // interactive, so AT has nothing to disable at this level.
   return (
-    <div class={`arow${asset.missing ? " missing" : ""}${isFormatRow(asset) ? " sub" : ""}`}>
+    <div class={`arow${asset.missing ? " missing" : ""}${isFormatRow(asset) ? " sub" : ""}${linked ? " acutrow" : ""}`}>
       <div class="ainfo">
         <div class="atitle">
           {cut ? cut.title : asset.label ?? asset.name}
           {asset.missing && <Missing />}
         </div>
         {cut?.subtitle && <div class="asub">{cut.subtitle}</div>}
+        {made && <div class="amade"><b>Made from</b> {made}</div>}
         {asset.shared && videos.length > 1 && <Shared />}
         <div class="afolder mono">{asset.path}</div>
         {/* A missing file has no size or date to show -- just the mark above, no dangling "0 B · ". */}
         {!asset.missing && <div class="ameta">{formatBytes(asset.size ?? 0)} · {shortDate(asset.modified)}</div>}
       </div>
-      <Actions asset={asset} toast={toast} />
+      {chip && <CutChipView chip={chip} />}
+      {linked && cut ? (
+        <div class="aact ahover">
+          {review && <OpenInReview to={review} title={cut.title} onOpen={linked.onOpen} />}
+          <ActionsMenu asset={asset} name={cut.title} toast={toast} />
+        </div>
+      ) : (
+        <Actions asset={asset} toast={toast} />
+      )}
     </div>
   );
 }
@@ -239,12 +370,20 @@ export function ProxyRow({ asset, toast, onChanged }: { asset: Asset; toast(mess
   );
 }
 
-/** A Voiceover/Music/Sound effects row: the same info as AssetRow, plus an inline Play/Pause
- *  button driven by the single shared <audio> element Assets.tsx owns (§16.1). */
+/** A Voiceover/Music/Sound effects row: the take's name and details, an inline Play/Pause button driven by the single
+ *  shared <audio> element Assets.tsx owns (§16.1), "In use" on the take its film uses, and on hover or focus Open in
+ *  Voice / Music / Effects and the ⋯ menu (Red, 4 Dec 2026). */
 export function AudioRow({
-  asset, playing, paused, onToggle, videos, toast,
+  asset, playing, paused, onToggle, toast, inUse = false, inUseTip = "The take in use", review = null, tab = null, onOpen,
 }: {
   asset: Asset; playing: boolean; paused: boolean; onToggle(asset: Asset): void; videos: Video[]; toast(message: string): void;
+  /** §27.6: the take its film uses for this sound. */
+  inUse?: boolean;
+  inUseTip?: string;
+  /** Where Open in <tab> goes, and the tab's name ("Voice"); none for a take the tabs don't list. */
+  review?: JumpTarget | null;
+  tab?: string | null;
+  onOpen?(to: JumpTarget): void;
 }) {
   const isPlaying = playing && !paused;
   // The take or variant's own name (e.g. "Deep house"), not the file name -- "name" stays the
@@ -252,10 +391,10 @@ export function AudioRow({
   const title = asset.label ?? asset.name;
   const secondary = metaLine(asset.laneName, asset.meta);
   return (
-    <div class={`arow${asset.missing ? " missing" : ""}`}>
+    <div class={`arow atake${asset.missing ? " missing" : ""}${inUse ? " inuse" : ""}`}>
       <button
         type="button"
-        class="btn ghost ib"
+        class="btn ghost ib aplay"
         data-tip={isPlaying ? "Pause" : "Play"}
         // A stable name, not one that swaps with the state (M4): aria-pressed is what says
         // whether it's playing right now, same as any other toggle button. Swapping the label
@@ -272,10 +411,17 @@ export function AudioRow({
       <div class="ainfo">
         <div class="atitle">{title}{asset.missing && <Missing />}</div>
         {secondary && <div class="atrackmeta">{secondary}</div>}
-        <div class="afolder mono">{asset.path}</div>
         {!asset.missing && <div class="ameta">{formatBytes(asset.size ?? 0)} · {shortDate(asset.modified)}</div>}
       </div>
-      <Actions asset={asset} toast={toast} />
+      {inUse && <span class="iu" data-tip={inUseTip}>In use</span>}
+      <div class="aact ahover">
+        {review && tab && onOpen && (
+          <button type="button" class="aopen ghosted" aria-label={`Open in ${tab}: ${title}`} onClick={() => onOpen(review)}>
+            Open in {tab}
+          </button>
+        )}
+        <ActionsMenu asset={asset} name={title} toast={toast} />
+      </div>
     </div>
   );
 }
@@ -366,22 +512,35 @@ function PosterVideo({ asset }: { asset: Asset }) {
  *  never autoplaying -- or, for a non-video file such as a PDF delivery, a plain file tile
  *  showing its extension instead of a black box holding a <video> that can't play it (I5). Only
  *  a video extension ever gets a poster (I6). */
-export function PosterTile({ asset, videos, toast }: { asset: Asset; videos: Video[]; toast(message: string): void }) {
+export function PosterTile({ asset, videos, toast, links }: { asset: Asset; videos: Video[]; toast(message: string): void; links: CutLinks }) {
   const { title, subtitle } = cutLabel(asset, videos);
   const isVideo = VIDEO_EXT.has(extOf(asset.path));
+  // Red, 4 Dec 2026: the card says where the cut stands (the chip) and what it was made from, and keeps one action on
+  // show, Open in Review, with the rest behind ⋯, both over the picture on hover or focus.
+  const chip = cutChip(asset, videos, links.notes);
+  const made = cutMadeFrom(asset, videos, links.notes);
+  const review = cutReview(asset, videos);
+  const when = cutWhen(asset, videos);
   return (
-    <div class={`shot-tile${asset.missing ? " missing" : ""}${isFormatRow(asset) ? " sub" : ""}`}>
-      <div class="shot-thumb poster">
-        {!asset.missing && (isVideo ? <PosterVideo asset={asset} /> : (
-          <div class="file-tile"><span class="file-ext mono">{extOf(asset.path) || "file"}</span></div>
-        ))}
+    <div class={`shot-tile acard${asset.missing ? " missing" : ""}${isFormatRow(asset) ? " sub" : ""}`}>
+      <div class="acth">
+        <div class="shot-thumb poster">
+          {!asset.missing && (isVideo ? <PosterVideo asset={asset} /> : (
+            <div class="file-tile"><span class="file-ext mono">{extOf(asset.path) || "file"}</span></div>
+          ))}
+        </div>
+        {chip && <CutChipView chip={chip} />}
+        <div class="ahov">
+          {review ? <OpenInReview to={review} title={title} onOpen={links.onOpen} /> : <span />}
+          <ActionsMenu asset={asset} name={title} toast={toast} />
+        </div>
       </div>
       <div class="shot-meta">
         <div class="atitle">{title}{asset.missing && <Missing />}</div>
         {subtitle && <div class="asub">{subtitle}</div>}
-        <div class="afolder mono">{asset.path}</div>
+        {when && <div class="ameta">{when}</div>}
+        {made && <div class="amade"><b>Made from</b> {made}</div>}
       </div>
-      <Actions asset={asset} toast={toast} />
     </div>
   );
 }

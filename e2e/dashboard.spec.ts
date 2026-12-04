@@ -817,7 +817,9 @@ test("a deleted file is marked missing in Assets", async ({ page, rushes }) => {
   // class for its own styling. The controls inside it are what AT and :hover see as disabled.
   const row = page.locator(".arow", { hasText: "hero_v1.mp4" });
   await expect(row).toHaveClass(/missing/);
-  await expect(row.getByRole("link", { name: "Download" })).toHaveAttribute("aria-disabled", "true");
+  // A cut's actions are in its ⋯ menu (Red, 4 Dec 2026): there, a missing file's are disabled.
+  await row.getByRole("button", { name: /^Actions for / }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Download" })).toBeDisabled();
 });
 
 test("Send works from Assets too, by the status bar's line, and shows its tooltip", async ({ page, rushes }) => {

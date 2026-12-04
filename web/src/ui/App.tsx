@@ -504,6 +504,11 @@ export function App() {
       setVersionId(to.version === defaultVersion(film)?.id ? null : to.version);
       setHeld(false);
     }
+    // Assets › Cuts: a format row's Open in Review shows that format.
+    if (to.format) {
+      const film = to.video ?? video?.id;
+      if (film) setFormatChoice((c) => ({ ...c, [film]: to.format! }));
+    }
     const view = deskView(to.tab);
     setStage(view);
     if (deskPlace(view).workspace === "review") setReviewLast(view);
@@ -1167,6 +1172,8 @@ export function App() {
                 foundRequest={foundRequest}
                 onFoundRequestUsed={() => setFoundRequest((r) => (r.pending ? { n: r.n, pending: false } : r))}
                 onFoundSeen={setFoundSeen}
+                notes={state.notes.notes}
+                onOpen={jump}
                 toast={toast}
                 onChanged={() => void refresh()}
               />
