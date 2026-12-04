@@ -498,13 +498,14 @@ export function workspaceTab(page: Page, name: WorkspaceName): Locator {
 
 export type PlanPageName = "Brief" | "Script" | "Storyboard" | "House rules";
 
-/** The switch at the top of the Plan workspace: Brief, Script, Storyboard, House rules. */
+/** The steps at the top of the Plan workspace: Brief, Script, Storyboard. House rules is its own button beside them. */
 export function planSwitch(page: Page): Locator {
   return page.getByRole("tablist", { name: "Plan" });
 }
 
-/** One page's tab on the Plan switch; it carries "Approved" when that page is approved. */
+/** One page's step on the Plan row (it says "Approved" when that page is approved), or the House rules button. */
 export function planTab(page: Page, name: PlanPageName): Locator {
+  if (name === "House rules") return page.locator(".planrow").getByRole("button", { name: /^House rules/ });
   return planSwitch(page).getByRole("tab", { name: new RegExp(`^${name}`) });
 }
 
@@ -515,7 +516,8 @@ export async function openPlanPage(page: Page, name: PlanPageName): Promise<void
   if ((await plan.getAttribute("aria-selected")) !== "true") await openWorkspace(page, "Plan");
   const tab = planTab(page, name);
   await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  if (name === "House rules") await expect(tab).toHaveAttribute("aria-current", "page");
+  else await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 }
 

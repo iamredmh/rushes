@@ -146,12 +146,13 @@ function RuleRow({ rule, toast, onChanged }: { rule: Rule; toast(m: string): voi
         />
       ) : (
         <>
+          {/* Red, 4 Dec 2026: the switch leads the row, the words beside it; Edit and Remove show on hover. */}
+          <button type="button" class="aswitch" role="switch" aria-checked={on} aria-label="Rule on" data-tip={on ? "On: switch off to leave it out" : "Off: switch on"} onClick={() => void change({ on: !on })} />
           <div class="hrbody">
             <p class="hrtext">{rule.text}</p>
             <p class="hrmeta">{ruleMeta(rule)}</p>
           </div>
-          <div class="hractions">
-            <button type="button" class="aswitch" role="switch" aria-checked={on} aria-label="Rule on" data-tip={on ? "On: switch off to leave it out" : "Off: switch on"} onClick={() => void change({ on: !on })} />
+          <div class="hractions hrhover">
             <button type="button" class="btn ghost ib sm" aria-label="Edit the rule" data-tip="Edit" onClick={() => setEditing(true)}>
               <Icon name="pencil" />
             </button>

@@ -57,76 +57,91 @@ function Row({ section, wps, video, toast, onChanged, onPick }: { section: Secti
   const changed = text.trim() !== section.current.trim();
   const status = STATUS[section.status];
 
+  // A direction shows under its line only when it has one; else "+ Direction" opens the field (Red, 4 Dec 2026).
+  const [dirOpen, setDirOpen] = useState(false);
+  const showDir = dirOpen || direction.trim() !== "";
+  const approved = section.status === "approved";
+  const pick = () => onPick?.({ id: section.id, label: lineLabel(section) });
+
   return (
-    // Working in a row (a click or focus anywhere in it) makes its line the target of the next note in the notes panel.
-    <div class={`srow${changed ? " changed" : ""}`} data-section={section.id} onFocusIn={() => onPick?.({ id: section.id, label: lineLabel(section) })} onClick={() => onPick?.({ id: section.id, label: lineLabel(section) })}>
-      <div class="sgrid">
-        <div class="when">
-          <b>{section.id.toUpperCase()}</b>
-          <span>{fmt(section.start).replace(/\.\d+$/, "")}–{fmt(section.end).replace(/\.\d+$/, "")}</span>
-          <span class="stat" aria-label={status.label} data-tip={status.label} title={status.label}><i style={{ background: status.color }} /></span>
-        </div>
-        <div class="pbody">
-          <PlanField
-            label={`Your version of ${section.id}`}
-            value={text}
-            onInput={(t) => {
-              editing.current = true;
-              setText(t);
-              saveText.schedule();
-            }}
-            onBlur={() => saveText.flush()}
-          />
-          {changed && (
-            <EditedMark
-              baseline={[{ text: section.current, after: text }]}
-              revertLabel="Revert"
-              onRevert={() => {
-                editing.current = false;
-                setText(section.current);
-                void patch({ proposed: null });
-              }}
-            />
-          )}
-        </div>
-      </div>
-      <div class="sfoot">
-        <div class={`fit${f.state === "ok" ? "" : ` ${f.state}`}`} title={`${f.words} words · ${f.seconds.toFixed(1)} s of ${slot.toFixed(1)} s`}>
+    // Red, 4 Dec 2026: the script reads like a script. Each line: its number and time at the left (and how well the words
+    // fit the slot), the words, and its approve control at the right. Working in a row makes its line the target of the
+    // next note in the notes panel.
+    <div class={`srow sline${changed ? " changed" : ""}${approved ? " ap" : ""}${section.status === "flagged" ? " fl" : ""}`} data-section={section.id} onFocusIn={pick} onClick={pick}>
+      <div class="no">
+        <b>{section.id.toUpperCase()}</b>
+        <small>
+          {fmt(section.start).replace(/\.\d+$/, "")}–{fmt(section.end).replace(/\.\d+$/, "")}
+        </small>
+        <div class={`fit${f.state === "ok" ? "" : ` ${f.state}`}`} title={`${f.words} words · ${f.seconds.toFixed(1)} s of ${slot.toFixed(1)} s`} aria-label={`${status.label}. ${f.words} words, ${f.seconds.toFixed(1)} of ${slot.toFixed(1)} seconds`} role="img">
           <i style={{ width: `${Math.min(100, f.ratio * 100)}%` }} />
         </div>
-        <input
-          class="dirin"
-          placeholder="Direction"
-          aria-label={`Direction for ${section.id}`}
-          value={direction}
-          onInput={(e) => {
+      </div>
+      <div class="pbody">
+        <PlanField
+          label={`Your version of ${section.id}`}
+          value={text}
+          onInput={(t) => {
             editing.current = true;
-            setDirection((e.target as HTMLInputElement).value);
-            saveDirection.schedule();
+            setText(t);
+            saveText.schedule();
           }}
-          onBlur={() => saveDirection.flush()}
+          onBlur={() => saveText.flush()}
         />
-        <div class="sact">
-          <button
-            class={`btn ib flagd${section.status === "flagged" ? "" : " ghost"}`}
-            data-tip={section.status === "flagged" ? "Unflag" : "Flag"}
-            aria-label="Flag"
-            aria-pressed={section.status === "flagged"}
-            onClick={() => void patch({ status: section.status === "flagged" ? "draft" : "flagged" })}
-          >
-            <Icon name="flag" />
+        {changed && (
+          <EditedMark
+            baseline={[{ text: section.current, after: text }]}
+            revertLabel="Revert"
+            onRevert={() => {
+              editing.current = false;
+              setText(section.current);
+              void patch({ proposed: null });
+            }}
+          />
+        )}
+        {showDir ? (
+          <input
+            class="dirin"
+            placeholder="Direction"
+            aria-label={`Direction for ${section.id}`}
+            value={direction}
+            autoFocus={dirOpen && direction === ""}
+            onInput={(e) => {
+              editing.current = true;
+              setDirection((e.target as HTMLInputElement).value);
+              saveDirection.schedule();
+            }}
+            onBlur={() => {
+              saveDirection.flush();
+              if (direction.trim() === "") setDirOpen(false);
+            }}
+          />
+        ) : (
+          <button type="button" class="adddir" aria-label={`Add direction for ${section.id}`} onClick={() => setDirOpen(true)}>
+            + Direction
           </button>
-          <button
-            class="btn ib okd"
-            // A toggle: its name stays "Approve" and aria-pressed says whether it is on; the tooltip is its name.
-            data-tip="Approve"
-            aria-label="Approve"
-            aria-pressed={section.status === "approved"}
-            onClick={() => void patch({ status: section.status === "approved" ? "draft" : "approved" })}
-          >
-            <Icon name="check" />
-          </button>
-        </div>
+        )}
+      </div>
+      <div class="sact">
+        <button
+          class={`btn ib flagd${section.status === "flagged" ? "" : " ghost"}`}
+          data-tip={section.status === "flagged" ? "Unflag" : "Flag"}
+          aria-label="Flag"
+          aria-pressed={section.status === "flagged"}
+          onClick={() => void patch({ status: section.status === "flagged" ? "draft" : "flagged" })}
+        >
+          <Icon name="flag" />
+        </button>
+        <button
+          class="btn ib okd"
+          // A toggle: its name stays "Approve" and aria-pressed says whether it is on; the tooltip is its name.
+          data-tip="Approve"
+          aria-label="Approve"
+          aria-pressed={approved}
+          onClick={() => void patch({ status: approved ? "draft" : "approved" })}
+        >
+          <Icon name="check" />
+        </button>
       </div>
     </div>
   );
@@ -288,11 +303,43 @@ export function Script({ script, versions = [], video = null, toast, onChanged, 
       live = false;
     };
   }, [viewing, video]);
+  const total = script.sections.length;
+  const [approving, setApproving] = useState(false);
+  // Approve all: each line not yet approved, one after another, the same request its own tick sends.
+  const approveAll = async () => {
+    if (approving) return;
+    setApproving(true);
+    try {
+      for (const s of script.sections.filter((x) => x.status !== "approved")) {
+        await api.patch(`/api/script/${encodeURIComponent(s.id)}`, video ? { status: "approved", video } : { status: "approved" });
+      }
+    } catch (e) {
+      toast(`Couldn't approve every line: ${(e as Error).message}`);
+    } finally {
+      setApproving(false);
+      onChanged();
+    }
+  };
   return (
-    <div class="col ppage">
+    <div class="col ppage spage">
+      {/* Red, 4 Dec 2026: the header has the version menu, how far approval has got, and Approve all. */}
       <div class="shead">
         <h2>Script</h2>
         <VersionPill versions={versions} viewing={viewing} onPick={setViewing} />
+        {total > 0 && !viewing && (
+          <>
+            <span class="sprog" role="img" aria-label={approvedOf(approved, total, "line")}>
+              <i>
+                <b style={{ width: `${(approved / total) * 100}%` }} />
+              </i>
+              {approved} of {total} approved
+            </span>
+            <button type="button" class="btn sall" disabled={approving || approved === total} onClick={() => void approveAll()}>
+              <Icon name="check" />
+              Approve all
+            </button>
+          </>
+        )}
       </div>
       {viewing && older ? (
         <OlderVersion version={older} newestId={newestId} sections={script.sections} video={video} toast={toast} onChanged={onChanged} onBack={() => setViewing(null)} />

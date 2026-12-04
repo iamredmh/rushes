@@ -1,9 +1,10 @@
 // §24, §27: what the three Plan pages (Brief, Script, Storyboard) share. The switch at the top of the Plan workspace, the
 // field every editable text sits in, the "Edited by you" mark with the baseline struck through beneath it, and the status
 // line at each page's foot. One of each, used by all three pages.
-import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { wordDiff, type PlanPage } from "../lib.js";
+import { Fragment, type ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { copyShortcut, wordDiff, type PlanPage } from "../lib.js";
+import { useAskAgent } from "./AskAgent.js";
 import { Icon } from "./Icon.js";
 
 /** Run `fn` once input has paused for `ms`; flush() runs it now. A pending run is flushed, not dropped, on unmount. */
@@ -36,18 +37,22 @@ export function useDebounced(fn: () => void, ms: number) {
   };
 }
 
+/** One step on the Plan row: Brief, Script or Storyboard. */
 export interface PlanTabRow {
-  page: PlanPage;
+  page: Exclude<PlanPage, "rules">;
   name: string;
-  icon: string;
-  /** The page has something in it; a page that doesn't is still listed, and opens its "nothing here yet" page. */
-  unlocked: boolean;
-  /** What a locked page's tooltip asks your agent for. */
-  ask: string;
-  /** Brief approved, every script line approved, or every shot approved. */
+  /** Where the step stands, in a few words: "Approved", "2 of 4 approved", "Draft", "After the script". */
+  note: string;
+  /** Brief approved, every script line approved, or every shot approved: the tick takes the number's place. */
   approved: boolean;
   /** Edits on this page that have not been sent yet. */
   open: number;
+}
+
+/** The House rules button at the row's right end: how many rules are on, and how many offers wait. */
+export interface RulesButton {
+  on: number;
+  offers: number;
 }
 
 /** The Plan page on show is the switch's tab panel: its id, and each tab's. */
@@ -55,10 +60,13 @@ export const PLAN_PANEL_ID = "plan-page";
 export const planTabId = (page: PlanPage) => `ptab-${page}`;
 
 /**
- * The Plan workspace's three-part switch. Left and right (and Home, End) move along it without opening anything, the way a
- * tab list does; Enter or a click opens the page. The keys it handles stop here, so nothing behind it hears them.
+ * The Plan workspace's row. Red, 4 Dec 2026: Brief, Script and Storyboard are numbered steps with an arrow between each,
+ * each saying where it stands, and no lock on a page you can open (an empty page says what it waits for). House rules is
+ * not a step: it is its own button at the row's right end, with its count. Left and right (and Home, End) move along the
+ * steps without opening anything, the way a tab list does; Enter or a click opens the page. The keys it handles stop here,
+ * so nothing behind it hears them. `children` sit between the steps and House rules (Ready to build).
  */
-export function PlanSwitch({ rows, selected, onPick }: { rows: PlanTabRow[]; selected: PlanPage | null; onPick(page: PlanPage): void }) {
+export function PlanSwitch({ rows, rules, selected, onPick, children }: { rows: PlanTabRow[]; rules: RulesButton; selected: PlanPage | null; onPick(page: PlanPage): void; children?: ComponentChildren }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const at = Math.max(0, rows.findIndex((r) => r.page === selected));
   const onKey = (e: KeyboardEvent) => {
@@ -71,47 +79,116 @@ export function PlanSwitch({ rows, selected, onPick }: { rows: PlanTabRow[]; sel
     e.stopPropagation();
     tabs.current[to]?.focus();
   };
+  const rulesOn = selected === "rules";
+  const rulesTip = `${rules.on} ${rules.on === 1 ? "rule" : "rules"} on, for every film${rules.offers > 0 ? ` · ${rules.offers} suggested` : ""}`;
   return (
-    <nav class="rtabs ptabs" role="tablist" aria-label="Plan" onKeyDown={onKey}>
-      {rows.map((r, i) => (
-        <button
-          key={r.page}
-          ref={(el) => {
-            tabs.current[i] = el;
-          }}
-          type="button"
-          class="tab"
-          role="tab"
-          id={planTabId(r.page)}
-          aria-controls={PLAN_PANEL_ID}
-          aria-selected={selected === r.page}
-          tabIndex={i === at ? 0 : -1}
-          data-locked={r.unlocked ? undefined : "true"}
-          data-tip={r.unlocked ? undefined : `Locked: ask your agent for ${r.ask}`}
-          onClick={() => onPick(r.page)}
-        >
-          <Icon name={r.icon} />
-          {r.name}
-          {r.unlocked ? (
-            <>
-              {r.approved && (
-                <>
-                  <Icon name="check" class="pready" />
-                  <span class="vh"> Approved</span>
-                </>
-              )}
+    <>
+      <nav class="rtabs ptabs" role="tablist" aria-label="Plan" onKeyDown={onKey}>
+        {rows.map((r, i) => (
+          <Fragment key={r.page}>
+            {i > 0 && <Icon name="next" class="parr" />}
+            <button
+              ref={(el) => {
+                tabs.current[i] = el;
+              }}
+              type="button"
+              class={`tab pstep${r.approved ? " done" : ""}`}
+              role="tab"
+              id={planTabId(r.page)}
+              aria-controls={PLAN_PANEL_ID}
+              aria-selected={selected === r.page}
+              tabIndex={i === at ? 0 : -1}
+              onClick={() => onPick(r.page)}
+            >
+              <span class="sn" aria-hidden="true">
+                {r.approved ? <Icon name="check" class="pready" /> : i + 1}
+              </span>
+              {r.name}
+              <small class="pnote">{r.note}</small>
               {r.open > 0 && <span class="dot" title={`${r.open} not sent`} />}
-            </>
-          ) : (
-            <>
-              <Icon name="lock" class="lk" />
-              {/* Visually hidden, not aria-hidden: an enabled, clickable tab is announced as locked. */}
-              <span class="vh"> Locked</span>
-            </>
-          )}
+            </button>
+          </Fragment>
+        ))}
+      </nav>
+      {children}
+      <button
+        type="button"
+        class={`btn prules${rulesOn ? " on" : ""}`}
+        id={planTabId("rules")}
+        aria-current={rulesOn ? "page" : undefined}
+        aria-label={`House rules, ${rules.on} on`}
+        data-tip={rulesTip}
+        onClick={() => onPick("rules")}
+      >
+        <Icon name="rules" />
+        House rules
+        <b class="pcount" aria-hidden="true">{rules.on}</b>
+        {rules.offers > 0 && <span class="dot" title={`${rules.offers} suggested`} />}
+      </button>
+    </>
+  );
+}
+
+/**
+ * An empty Brief or Storyboard. Red, 4 Dec 2026: it asks once. A line on what the page is for, one on where things stand,
+ * and one button that asks the agent for it (the ask action: Send with Send to AI on, Copy with it off). The prompt
+ * itself sits behind See the prompt, with Copy.
+ */
+export function PlanEmpty({ page, what, wait, prompt, label, video = null, toast }: { page: "brief" | "storyboard"; what: string; wait: string; prompt: string; label: string; video?: string | null; toast(m: string): void }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  const [see, setSee] = useState(false);
+  const ask = useAskAgent({
+    prompt,
+    label,
+    video,
+    toast,
+    onCopyRefused: () => {
+      // The clipboard was refused: the prompt is shown and selected instead, so say what to press.
+      setSee(true);
+      setTimeout(() => box.current?.select());
+      return `Prompt selected: press ${copyShortcut(navigator.platform)}`;
+    },
+  });
+  const name = page === "brief" ? "Brief" : "Storyboard";
+  return (
+    <div class={`emptypage pempty${see ? " open" : ""}`}>
+      <span class="eic">
+        <Icon name={page === "brief" ? "brief" : "story"} />
+      </span>
+      <h2>{name}</h2>
+      <p>{what}</p>
+      <p class="wait">{wait}</p>
+      {ask.on ? (
+        <button type="button" class="btn primary go" disabled={ask.sending} onClick={() => void ask.send()}>
+          <Icon name="send" />
+          {page === "brief" ? `Ask ${ask.agent} for a brief` : `Ask ${ask.agent} to sketch the shots`}
         </button>
-      ))}
-    </nav>
+      ) : (
+        <button type="button" class="btn primary go" onClick={ask.copy}>
+          <Icon name="copy" />
+          Copy prompt for your agent
+        </button>
+      )}
+      <div class="pseeline">
+        <button type="button" class="see" aria-expanded={see} aria-controls="pempty-prompt" onClick={() => setSee(!see)}>
+          {see ? "Hide the prompt" : "See the prompt"}
+        </button>
+        {!ask.on && ask.setUp && (
+          <button type="button" class="see" onClick={ask.setUp}>
+            Turn on Send to AI
+          </button>
+        )}
+      </div>
+      {see && (
+        <div class="pprompt" id="pempty-prompt">
+          <textarea class="promptbox mono" readOnly rows={4} ref={box} value={prompt} aria-label="Prompt for your agent" />
+          <button type="button" class="btn ghost sm" onClick={ask.copy}>
+            <Icon name="copy" />
+            Copy
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

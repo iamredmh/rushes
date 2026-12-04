@@ -54,14 +54,16 @@ async function openStoryboard(page: import("@playwright/test").Page) {
   await openPlanPage(page, "Storyboard");
 }
 
-test("with no storyboard.md, Storyboard is a locked page that says what to ask the agent", async ({ page, rushes }) => {
+test("with no storyboard.md, Storyboard is an empty page that says where things stand and asks once", async ({ page, rushes }) => {
   await rushes.api("PUT", "/api/script", SCRIPT);
   await page.goto(rushes.url);
   await openWorkspace(page, "Plan");
   const item = planTab(page, "Storyboard");
-  await expect(item).toHaveAttribute("data-locked", "true");
+  await expect(item).toContainText("After the script");
   await item.click();
   await expect(page.getByRole("heading", { name: "Storyboard" })).toBeVisible();
+  await expect(page.locator(".pempty .wait")).toHaveText(/^Best after the script: 0 of \d+ lines? approved\.$/);
+  await page.getByRole("button", { name: "See the prompt" }).click();
   await expect(page.getByLabel("Prompt for your agent")).toHaveValue(/storyboard\.md/);
   // There is no storyboard to send: the panel has no Send, and the page's prompt is the way to get one.
   await expect(notesPanel(page)).toBeVisible();

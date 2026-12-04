@@ -90,3 +90,35 @@ test("Make a house rule on the selected note; Plan › House rules switches, edi
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect.poll(async () => (await stored(rushes)).map((r) => [r.text, r.status])).toEqual([["Music fades under the last line.", "off"]]);
 });
+
+test("House rules is its own button at the Plan row's right end, counts the rules on, and opens full width with no notes panel", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(rushes.url);
+  await openPlanPage(page, "Brief");
+  const button = planTab(page, "House rules");
+  // Red, 4 Dec 2026: not one of the steps, and at the row's right end.
+  await expect(page.getByRole("tablist", { name: "Plan" }).getByRole("tab", { name: /House rules/ })).toHaveCount(0);
+  const [b, row] = [(await button.boundingBox())!, (await page.locator(".planrow").boundingBox())!];
+  expect(row.x + row.width - (b.x + b.width)).toBeLessThan(24);
+  await expect(button.locator(".pcount")).toHaveText("0");
+  await expect(page.locator(".npanel")).toHaveCount(1);
+
+  await openPlanPage(page, "House rules");
+  await expect(page.locator(".npanel")).toHaveCount(0);
+  const wide = (await page.locator(".wsmain.hrwide").boundingBox())!;
+  expect(wide.width).toBeGreaterThan(1300);
+  const add = page.getByRole("textbox", { name: "A new house rule" });
+  await add.fill("No em dashes in captions.");
+  await add.press("Enter");
+  await expect(button.locator(".pcount")).toHaveText("1");
+  await expect(button).toHaveAccessibleName("House rules, 1 on");
+  // The switch leads the row; switched off, the rule no longer counts.
+  const rule = page.getByRole("list", { name: "House rules" }).getByRole("listitem").first();
+  const sw = rule.getByRole("switch", { name: "Rule on" });
+  expect((await sw.boundingBox())!.x).toBeLessThan((await rule.locator(".hrtext").boundingBox())!.x);
+  await sw.click();
+  await expect(button.locator(".pcount")).toHaveText("0");
+  // Back to a step, and the notes panel is there again.
+  await openPlanPage(page, "Brief");
+  await expect(page.locator(".npanel")).toHaveCount(1);
+});
