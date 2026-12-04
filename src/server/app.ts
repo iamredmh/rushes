@@ -39,7 +39,7 @@ import { osRevealer, osOpener, OPEN_SAFE_EXT, type Revealer, type Opener } from 
 import type { CorruptEvent } from "./watch.js";
 import { inUse, setInUse } from "../core/picks.js";
 import { filmTakes, putAway } from "../core/takes.js";
-import { AGENTS, AgentPermissionsSchema, ProxyPresetSchema, PROXY_PRESETS, LEGACY_PROXY, type ProxyPreset, type ProxySlot, type Version, AlwaysRuleSchema, LaneStageSchema, SectionStatusSchema, StageSchema, BoxSchema, PinSchema, GuestSchema, FileKindSchema, MarkSchema, ProjectIdSchema, ShotSchema, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, lanesForVideo, picksForVideo, variantFilms, type InUse, type Levels, type Batch, type Note, type Picks, type Project, type VisualsFile } from "../core/schema.js";
+import { AGENTS, AgentPermissionsSchema, ProxyPresetSchema, PROXY_PRESETS, LEGACY_PROXY, type ProxyPreset, type ProxySlot, type Version, AlwaysRuleSchema, LaneStageSchema, SectionStatusSchema, StageSchema, BoxSchema, PinSchema, DrawingSchema, GuestSchema, FileKindSchema, MarkSchema, ProjectIdSchema, ShotSchema, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, lanesForVideo, picksForVideo, variantFilms, type InUse, type Levels, type Batch, type Note, type Picks, type Project, type VisualsFile } from "../core/schema.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import type { RenderRecord } from "../core/renders.js";
 import { RenderBoard } from "./renders.js";
@@ -116,6 +116,8 @@ const NewNoteBody = z.object({
   text: z.string(),
   box: BoxSchema.nullish(),
   pin: PinSchema.nullish(),
+  // Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame.
+  drawing: DrawingSchema.nullish(),
   grab: z.string().nullish(),
   marks: z.array(MarkSchema).max(4).optional(),
   format: formatId.nullish(),
@@ -141,6 +143,7 @@ const UserEditBody = z.object({
   text: z.string().optional(),
   box: BoxSchema.nullable().optional(),
   pin: PinSchema.nullable().optional(),
+  drawing: DrawingSchema.nullable().optional(),
   grab: z.string().nullable().optional(),
   scope: z.enum(["point", "range", "whole"]).optional(),
   t: t.nullable().optional(),
@@ -1211,7 +1214,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       let frame = n.frame ?? Math.round(n.t! * fps);
       const length = view?.duration ?? version.duration;
       if (length !== null) frame = Math.min(frame, Math.max(0, Math.ceil(length * fps - 1e-6) - 1));
-      const png = await jobs.markedFrame(fromManifestPath(store.root, source), frame / fps, n.box);
+      // Red, 4 Dec 2026: the note's one mark, a box, a pin or a drawing, is drawn on the frame the same way.
+      const png = await jobs.markedFrame(fromManifestPath(store.root, source), frame / fps, { box: n.box, pin: n.pin, drawing: n.drawing ?? null });
       if (!png) return;
       const rel = `.rushes/frames/${n.id}.png`;
       const dir = join(store.root, ".rushes", "frames");
@@ -1247,7 +1251,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     else if (b.stage === "picture" || b.format != null) {
       const project = await store.read("project");
       // §21.3: a format must be one of this cut's, and on a cut with formats a box belongs to one.
-      checkNoteFormat({ next: { stage: b.stage, video: b.video ?? null, version: b.version ?? null, format: b.format ?? null, box: b.box ?? null } }, project);
+      checkNoteFormat({ next: { stage: b.stage, video: b.video ?? null, version: b.version ?? null, format: b.format ?? null, box: b.box ?? null, pin: b.pin ?? null, drawing: b.drawing ?? null } }, project);
       if (b.stage === "picture" && b.video && b.version && b.t != null) {
         const version = project.videos.find((v) => v.id === b.video)?.versions.find((v) => v.id === b.version);
         if (version) shot = shotAt(version.shots, b.t);
@@ -1268,12 +1272,13 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   app.patch("/api/notes/:id", async (c) => {
     const b = await body(c, UserEditBody);
     // §21.3 and R7: a change of format or box is checked against the note's cut as it is now.
-    const project = b.format !== undefined || b.box !== undefined || b.pin !== undefined ? await store.read("project") : null;
+    const remarked = b.box !== undefined || b.pin !== undefined || b.drawing !== undefined;
+    const project = b.format !== undefined || remarked ? await store.read("project") : null;
     const visuals = project ? await store.read("visuals") : null;
-    const check = project && visuals ? (next: Note, prev: Note) => (next.stage === "visuals" ? checkVisualNote(next, visuals) : checkNoteFormat({ next, prev, boxRedrawn: b.box !== undefined }, project)) : undefined;
+    const check = project && visuals ? (next: Note, prev: Note) => (next.stage === "visuals" ? checkVisualNote(next, visuals) : checkNoteFormat({ next, prev, boxRedrawn: remarked }, project)) : undefined;
     const { result } = await store.update("notes", (f) => applyUserEdit(f, { id: c.req.param("id"), ...b }, check));
-    // §42.2: a box redrawn or a note moved gets its frame again.
-    if (b.box !== undefined || b.t !== undefined || b.format !== undefined) markFrame(result);
+    // §42.2: a mark redrawn (a box, a pin or a drawing) or a note moved gets its frame again.
+    if (remarked || b.t !== undefined || b.format !== undefined) markFrame(result);
     // §35.5: ticked done by the user: its Attention items clear.
     if (result.status === "done") await settleAttention(new Set([result.id]));
     return c.json({ note: withState(result) });

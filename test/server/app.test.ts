@@ -1586,6 +1586,36 @@ describe.skipIf(!HAS_FFMPEG)("§42.2 a Picture note's marked frame, with real ff
     await new Promise((r) => setTimeout(r, 400));
     expect((await store.read("notes")).notes.find((n) => n.id === own.id)!.markedFrame).toBeUndefined();
   });
+
+  // Red, 4 Dec 2026: Draw and Point. The agent gets the frame with the drawing or the pin on it, as it does a box.
+  it("saves a drawing's strokes and a pin on their notes' frames, and carries the drawing to the agent", async () => {
+    const { root, store } = await tmpProject();
+    await mkdir(join(root, "renders"));
+    execFileSync("ffmpeg", ["-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:size=640x360:rate=30:duration=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", join(root, "renders", "hero.mp4")]);
+    const { call } = await setupWith(store, {});
+    await call("POST", "/api/versions", { video: "Hero", file: "renders/hero.mp4" });
+    const drawing = { strokes: [[[0.1, 0.5], [0.9, 0.5]]] };
+    const drawn = (await call("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, frame: 30, text: "Follow this line", drawing })).json.note;
+    expect(drawn.drawing).toEqual(drawing);
+    const pinned = (await call("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, frame: 30, text: "This spot", pin: { x: 0.25, y: 0.25 } })).json.note;
+    const saved = async (id: string) => (await store.read("notes")).notes.find((n) => n.id === id)!;
+    await until("both marked frames", async () => (await saved(drawn.id)).markedFrame != null && (await saved(pinned.id)).markedFrame != null);
+    // The stroke runs across the middle: orange on it, black off it.
+    const line = await readFile(join(root, (await saved(drawn.id)).markedFrame!));
+    const [r, g, b] = pixel(line, 320, 180);
+    expect(r).toBeGreaterThan(200);
+    expect(g).toBeGreaterThan(100);
+    expect(b).toBeLessThan(110);
+    expect(pixel(line, 320, 60)).toEqual([0, 0, 0]);
+    // The pin's dot is at a quarter across and down.
+    const [pr] = pixel(await readFile(join(root, (await saved(pinned.id)).markedFrame!)), 160, 90);
+    expect(pr).toBeGreaterThan(200);
+    // A note has one mark: a drawing and a box together are refused.
+    expect((await call("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text: "Both", drawing, box: { x: 0, y: 0, w: 0.5, h: 0.5 } })).status).toBe(400);
+    const sent = await call("POST", "/api/batches", {});
+    const batch = (await call("GET", `/api/batches/${sent.json.batch.id}`)).json;
+    expect(batch.notes.find((n: { id: string }) => n.id === drawn.id).drawing).toEqual(drawing);
+  });
 });
 
 describe("proxies, fix round 1", () => {

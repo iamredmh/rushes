@@ -918,3 +918,14 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .svcr .kstick .ruler .span { bottom: 2px; height: 12px; }
 .svcr .take .kput.ib { width: 24px; padding: 0; justify-content: center; }
 .svcr .take .kput.ib .ic { width: 15px; height: 15px; }
+
+/* Task D, Draw and Point (Red, 4 Dec 2026): a pin and a drawing on the picture, in the box's colours: the mark waiting on
+   the note being written in the to-do colour, the selected note's own in the accent. One stroke width at any size. The
+   selected note's mark carries its number (markNumbers), as its card does. */
+.frame .mkpin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid var(--todo); background: var(--todo-soft-2); pointer-events: none; }
+.frame .mkpin.saved { border-color: var(--accent); background: var(--accent-soft); }
+.frame .mkdraw { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.frame .mkdraw path { fill: none; stroke: var(--todo); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.frame .mkdraw.saved path { stroke: var(--accent); }
+.frame .mkno { position: absolute; min-width: 20px; height: 20px; margin: -26px 0 0 -2px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 700 12px/20px var(--sans); text-align: center; pointer-events: none; box-shadow: 0 1px 4px var(--shadow); }
+.npanel .note[data-note] { cursor: pointer; }

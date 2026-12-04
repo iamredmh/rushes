@@ -7,8 +7,9 @@ import type { Batch, InUse, Lane, LaneStage, Note, Stage, Variant, Video } from 
 
 export type Workspace = "plan" | "review" | "visuals" | "assets";
 export type ReviewTab = "timeline" | "voice" | "music" | "sfx";
-/** The monitor's tool strip (§27, 5.4): one is active, Select unless a note, a range or a box is under way. Grab is an action. */
-export type Tool = "select" | "note" | "range" | "box" | "grab";
+/** The monitor's tool strip (§27, 5.4): one is active, Select unless a note, a range or a mark is under way. Grab is an action.
+ *  Red, 4 Dec 2026: Point ("pin") drops a pin and Draw ("pen") draws freehand strokes on the picture. */
+export type Tool = "select" | "note" | "range" | "box" | "pin" | "pen" | "grab";
 /** Everything the desk can show: a stage, Assets, or one of the planning pages. */
 export type DeskView = Stage | "assets" | "brief" | "storyboard" | "rules";
 type Use = NonNullable<InUse["voice"]>;
@@ -431,4 +432,62 @@ export function followView(v: TimeView, length: number, t: number): TimeView {
   if (t >= v.start && t <= v.end) return v;
   const span = v.end - v.start;
   return clampView(t > v.end ? { start: t, end: t + span } : { start: t - span * 0.1, end: t + span * 0.9 }, length);
+}
+
+/** A point on the picture, as fractions of it. */
+export type StrokePoint = [number, number];
+/** As src/core/schema.ts allows: the most strokes in one drawing, and the most points in one stroke. */
+export const DRAWING_MAX_STROKES = 24;
+export const STROKE_MAX_POINTS = 400;
+
+/**
+ * Red, 4 Dec 2026 (Draw): a stroke as it is saved: clamped to the picture, rounded to 4 places, and simplified
+ * (Ramer-Douglas-Peucker, within `tolerance` of the line drawn) so a long scribble stays small. Never more than
+ * STROKE_MAX_POINTS points: a stroke that is still longer is simplified harder until it fits.
+ */
+export function simplifyStroke(points: readonly StrokePoint[], tolerance = 0.002): StrokePoint[] {
+  const clamp = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
+  const pts: StrokePoint[] = [];
+  for (const [x, y] of points) {
+    const p: StrokePoint = [clamp(x), clamp(y)];
+    const last = pts[pts.length - 1];
+    if (!last || last[0] !== p[0] || last[1] !== p[1]) pts.push(p);
+  }
+  if (pts.length <= 2) return pts;
+  const far = (p: StrokePoint, a: StrokePoint, b: StrokePoint) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    return len === 0 ? Math.hypot(p[0] - a[0], p[1] - a[1]) : Math.abs(dy * p[0] - dx * p[1] + b[0] * a[1] - b[1] * a[0]) / len;
+  };
+  const keep = new Array<boolean>(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length > 0) {
+    const [i, j] = stack.pop()!;
+    let at = -1;
+    let most = tolerance;
+    for (let k = i + 1; k < j; k++) {
+      const d = far(pts[k], pts[i], pts[j]);
+      if (d > most) {
+        most = d;
+        at = k;
+      }
+    }
+    if (at >= 0) {
+      keep[at] = true;
+      stack.push([i, at], [at, j]);
+    }
+  }
+  const out = pts.filter((_, i) => keep[i]);
+  return out.length > STROKE_MAX_POINTS ? simplifyStroke(out, tolerance * 2) : out;
+}
+
+/** An SVG path for strokes in a 0-100 box (the picture's), one "M ... L ..." run per stroke; a dot for a one-point stroke. */
+export function strokePath(strokes: readonly (readonly StrokePoint[])[]): string {
+  const n = (v: number) => String(Math.round(v * 10000) / 100);
+  return strokes
+    .filter((s) => s.length > 0)
+    .map((s) => (s.length === 1 ? `M${n(s[0][0])} ${n(s[0][1])}h0` : s.map(([x, y], i) => `${i === 0 ? "M" : "L"}${n(x)} ${n(y)}`).join("")))
+    .join("");
 }

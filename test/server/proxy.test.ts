@@ -1025,6 +1025,30 @@ describe("§36 presets, encoder and queue", () => {
   });
 });
 
+describe("Red, 4 Dec 2026: a pin and a drawing on the marked frame", () => {
+  it("rings a pin, stamps a drawing's strokes as dots, and a bare box is still a box", async () => {
+    const { markedFrameArgs, frameArgs } = await import("../../src/server/proxy.js");
+    const vf = (args: string[]) => args[args.indexOf("-vf") + 1];
+    expect(vf(markedFrameArgs("/a.mp4", 1, { box: { x: 0.1, y: 0.2, w: 0.3, h: 0.4 } }))).toBe(vf(markedFrameArgs("/a.mp4", 1, { x: 0.1, y: 0.2, w: 0.3, h: 0.4 })));
+    const pin = vf(markedFrameArgs("/a.mp4", 1, { box: null, pin: { x: 0.5, y: 0.25 }, drawing: null }));
+    expect(pin).toBe("drawbox=x=iw*0.5000-w/2:y=ih*0.2500-h/2:w=ih/12:h=ih/12:color=0xff8a3d:t=max(2\\,ih/360),drawbox=x=iw*0.5000-w/2:y=ih*0.2500-h/2:w=max(4\\,ih/90):h=max(4\\,ih/90):color=0xff8a3d:t=fill");
+    const drawn = vf(markedFrameArgs("/a.mp4", 1, { drawing: { strokes: [[[0, 0], [0.01, 0]]] } }));
+    // 0 to 0.01 every 0.0025: five dots, each a filled orange square.
+    expect(drawn.split(",drawbox").length).toBe(5);
+    expect(drawn.startsWith("drawbox=x=iw*0.0000-w/2:y=ih*0.0000-h/2:w=max(3\\,ih/180)")).toBe(true);
+    expect(markedFrameArgs("/a.mp4", 1, { box: null, pin: null, drawing: null })).toEqual(frameArgs("/a.mp4", 1));
+  });
+
+  it("never stamps more than the cap, however long the strokes", async () => {
+    const { strokeDots, DRAWING_MAX_DOTS } = await import("../../src/server/proxy.js");
+    const zigzag = Array.from({ length: 400 }, (_, i) => [i % 2, (i % 7) / 7] as [number, number]);
+    const dots = strokeDots([zigzag, zigzag]);
+    expect(dots.length).toBeLessThanOrEqual(DRAWING_MAX_DOTS);
+    expect(dots.length).toBeGreaterThan(DRAWING_MAX_DOTS / 2);
+    expect(strokeDots([[[0.4, 0.4]]])).toEqual([[0.4, 0.4]]);
+  });
+});
+
 describe("§42.2 markedFrameArgs", () => {
   it("adds an orange drawbox at the box's fractions before the single frame, and is the plain frame with no box", async () => {
     const { frameArgs, markedFrameArgs } = await import("../../src/server/proxy.js");

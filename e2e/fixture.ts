@@ -649,13 +649,15 @@ export async function pickVersion(page: Page, id: string): Promise<void> {
 
 // ---- the Timeline tab (§27, 5.4 to 5.6): the monitor and its tool strip, the transport, the ruler and the Picture track ----
 
-export type ToolName = "Select" | "Note" | "Range" | "Box" | "Grab";
+export type ToolName = "Select" | "Note" | "Range" | "Box" | "Point" | "Draw" | "Grab";
 /** Each tool's tooltip, which is also its accessible name. */
 export const TOOL_TIPS: Record<ToolName, string> = {
   Select: "Select · V",
   Note: "Note at the playhead · N",
   Range: "Mark a range · I and O",
   Box: "Box on the picture · B",
+  Point: "Point on the picture",
+  Draw: "Draw on the picture",
   Grab: "Grab this frame · G",
 };
 

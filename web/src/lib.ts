@@ -1677,8 +1677,9 @@ export const visibleNotes = (notes: Note[], current: string | null): Note[] => n
 export const otherFormatNotes = (notes: Note[], current: string | null): Note[] => (current === null ? [] : notes.filter((n) => !showsOn(n, current)));
 
 /** R7: a box belongs to the format it was drawn on; an older note's to the primary. */
-export function boxShowsOn(note: Pick<Note, "box" | "format">, current: string | null, primaryId: string | null): boolean {
-  if (!note.box) return false;
+export function boxShowsOn(note: Pick<Note, "box" | "format"> & Partial<Pick<Note, "pin" | "drawing">>, current: string | null, primaryId: string | null): boolean {
+  // Red, 4 Dec 2026: a pin or a drawing shows on the format it was made on, as a box does.
+  if (!note.box && !note.pin && !note.drawing) return false;
   if (current === null) return true;
   return note.format !== null ? note.format === current : current === primaryId;
 }

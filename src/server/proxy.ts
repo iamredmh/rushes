@@ -607,10 +607,10 @@ export class ProxyJobs {
    * The PNG of the frame at `seconds` in `orig`. Identical requests in flight share one ffmpeg
    * (Grab Frame pressed twice, or two tabs on the same frame), so a burst never stacks up decodes.
    */
-  /** §42.2: a note's frame with its box outlined (one ffmpeg; not shared, as each note's box differs). */
-  markedFrame(orig: string, seconds: number, box: { x: number; y: number; w: number; h: number } | null): Promise<Buffer | null> {
+  /** §42.2: a note's frame with its mark drawn on (one ffmpeg; not shared, as each note's mark differs). */
+  markedFrame(orig: string, seconds: number, mark: FrameBox | FrameMark | null): Promise<Buffer | null> {
     if (this.closing) return Promise.resolve(null);
-    return this.tracked((signal) => extractFrame(this.run, orig, seconds, FRAME_TIMEOUT_MS, signal, markedFrameArgs(orig, seconds, box)));
+    return this.tracked((signal) => extractFrame(this.run, orig, seconds, FRAME_TIMEOUT_MS, signal, markedFrameArgs(orig, seconds, mark)));
   }
 
   frame(orig: string, seconds: number): Promise<Buffer | null> {
@@ -815,21 +815,83 @@ export async function removePartials(root: string): Promise<string[]> {
   return partials;
 }
 
-/** The PNG for one frame, as ffmpeg writes it. */
+type FrameBox = { x: number; y: number; w: number; h: number };
+/** The one mark on a note's frame (Red, 4 Dec 2026): a box, a pin or a drawing, as fractions of the picture. */
+export interface FrameMark {
+  box?: FrameBox | null;
+  pin?: { x: number; y: number } | null;
+  drawing?: { strokes: [number, number][][] } | null;
+}
+
+/** The most dots a drawing is drawn with on the agent's frame: enough to read as lines, few enough for one ffmpeg. */
+export const DRAWING_MAX_DOTS = 1500;
+/** The gap between a stroke's dots, as a fraction of the picture: under a dot's width at any common size, so a line reads. */
+const DOT_STEP = 0.0025;
+const MARK_COLOUR = "0xff8a3d";
+const frac = (n: number) => Math.min(1, Math.max(0, n)).toFixed(4);
+
 /**
- * §42.2: the frame at `seconds` with `box` (fractions of the picture) outlined in orange, about 3 px at 1080p. Same
- * safety as frameArgs; with no box it is the plain frame.
+ * Red, 4 Dec 2026: a drawing's strokes as the points to stamp a dot at, every DOT_STEP along each one (further apart when
+ * the strokes are long, so there are never more than DRAWING_MAX_DOTS). A stroke of one point is one dot.
  */
-export function markedFrameArgs(orig: string, seconds: number, box: { x: number; y: number; w: number; h: number } | null): string[] {
+export function strokeDots(strokes: readonly (readonly [number, number])[][], max = DRAWING_MAX_DOTS): [number, number][] {
+  const span = (a: readonly [number, number], b: readonly [number, number]) => Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+  let length = 0;
+  for (const s of strokes) for (let i = 1; i < s.length; i++) length += span(s[i - 1], s[i]);
+  const step = Math.max(DOT_STEP, length / Math.max(1, max - strokes.length));
+  const out: [number, number][] = [];
+  const push = (x: number, y: number) => {
+    const last = out[out.length - 1];
+    if (!last || frac(last[0]) !== frac(x) || frac(last[1]) !== frac(y)) out.push([x, y]);
+  };
+  for (const s of strokes) {
+    if (s.length === 0) continue;
+    push(s[0][0], s[0][1]);
+    for (let i = 1; i < s.length; i++) {
+      const [a, b] = [s[i - 1], s[i]];
+      const n = Math.max(1, Math.ceil(span(a, b) / step));
+      for (let k = 1; k <= n; k++) push(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n);
+    }
+  }
+  return out.slice(0, max);
+}
+
+/** The drawbox filters that put `mark` on a frame, or null for none. */
+function markFilter(mark: FrameMark): string | null {
+  if (mark.box) {
+    const b = mark.box;
+    return `drawbox=x=iw*${frac(b.x)}:y=ih*${frac(b.y)}:w=iw*${frac(b.w)}:h=ih*${frac(b.h)}:color=${MARK_COLOUR}:t=max(2\\,ih/360)`;
+  }
+  if (mark.pin) {
+    // A ring (a square, a twelfth of the height across) round the point, and a dot on it.
+    const at = `x=iw*${frac(mark.pin.x)}-w/2:y=ih*${frac(mark.pin.y)}-h/2`;
+    return `drawbox=${at}:w=ih/12:h=ih/12:color=${MARK_COLOUR}:t=max(2\\,ih/360),drawbox=${at}:w=max(4\\,ih/90):h=max(4\\,ih/90):color=${MARK_COLOUR}:t=fill`;
+  }
+  if (mark.drawing) {
+    // ffmpeg draws no lines: each stroke is stamped as dots close enough to read as one, about 6 px at 1080p.
+    const dots = strokeDots(mark.drawing.strokes);
+    if (dots.length === 0) return null;
+    return dots.map(([x, y]) => `drawbox=x=iw*${frac(x)}-w/2:y=ih*${frac(y)}-h/2:w=max(3\\,ih/180):h=max(3\\,ih/180):color=${MARK_COLOUR}:t=fill`).join(",");
+  }
+  return null;
+}
+
+/**
+ * §42.2: the frame at `seconds` with the note's mark on it in orange: a box outlined (about 3 px at 1080p), a pin ringed,
+ * or a drawing's strokes (Red, 4 Dec 2026). A bare box is a box, as before. Same safety as frameArgs; with no mark it is the
+ * plain frame.
+ */
+export function markedFrameArgs(orig: string, seconds: number, mark: FrameBox | FrameMark | null): string[] {
   const args = frameArgs(orig, seconds);
-  if (!box) return args;
-  const f = (n: number) => Math.min(1, Math.max(0, n)).toFixed(4);
-  const draw = `drawbox=x=iw*${f(box.x)}:y=ih*${f(box.y)}:w=iw*${f(box.w)}:h=ih*${f(box.h)}:color=0xff8a3d:t=max(2\\,ih/360)`;
+  const m: FrameMark | null = mark && "w" in mark ? { box: mark } : (mark as FrameMark | null);
+  const draw = m ? markFilter(m) : null;
+  if (!draw) return args;
   const at = args.indexOf("-frames:v");
   args.splice(at, 0, "-vf", draw);
   return args;
 }
 
+/** The PNG for one frame, as ffmpeg writes it. */
 export function frameArgs(orig: string, seconds: number): string[] {
   return [
     "-hide_banner", "-v", "error",
