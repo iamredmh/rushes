@@ -70,8 +70,11 @@ export function useCutView(project: string, fallback: CutView): CutViewState {
   return { view, last, hidden, pip, setView, flip: () => setView(view === "theatre" ? last : "theatre"), setHidden, setPip };
 }
 
-/** The top bar's view switch: an icon per view, the one in use named. Theatre adds Hide panels, Timeline Small picture. */
-export function ViewSwitch({ state }: { state: CutViewState }) {
+/**
+ * The top bar's view switch: an icon per view, the one in use named. Theatre adds Hide panels, Tracks Small picture on the
+ * Timeline tab (`pip`; a sound tab's Tracks has its preview already).
+ */
+export function ViewSwitch({ state, pip = true }: { state: CutViewState; pip?: boolean }) {
   const { view } = state;
   return (
     <div class="vswitch" role="group" aria-label="View">
@@ -87,7 +90,7 @@ export function ViewSwitch({ state }: { state: CutViewState }) {
           <Icon name="eyeoff" />
         </button>
       )}
-      {view === "tracks" && (
+      {view === "tracks" && pip && (
         <button
           type="button"
           class="vsx"

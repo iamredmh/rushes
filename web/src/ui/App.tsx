@@ -805,10 +805,12 @@ export function App() {
   }));
   // §27, 5.3: before there is anything to review (no cut, no takes), Review is the page that asks for cut 1, with no tabs.
   const reviewTabsShown = place.workspace === "review" && reviewRows.some((r) => !r.locked);
-  // Theatre and Tracks need a cut on the Timeline tab and room: elsewhere the desk is as it always was.
-  const dv: CutView | null = stage === "picture" && !!video && !!version && !soundOnly && !panel.narrow ? cutView.view : null;
+  // Theatre and Tracks need a cut and room, on the Timeline tab or (round 2, Red 4 Dec 2026) a sound's tab: elsewhere the
+  // desk is as it always was.
+  const soundTab = stage === "voice" || stage === "music" || stage === "sfx";
+  const dv: CutView | null = !!video && !!version && !panel.narrow && ((stage === "picture" && !soundOnly) || (soundTab && unlocked)) ? cutView.view : null;
   dvRef.current = dv;
-  const dvClass = dv ? ` dv-${dv}${dv === "theatre" && cutView.hidden ? " dv-hid" : ""}${dv === "tracks" && cutView.pip ? " dv-pip" : ""}` : "";
+  const dvClass = dv ? ` dv-${dv}${dv === "theatre" && cutView.hidden ? " dv-hid" : ""}${dv === "tracks" && cutView.pip && stage === "picture" ? " dv-pip" : ""}` : "";
   // The format on screen; with one format, that one.
   const formatLabel = (views.find((f) => f.id === format) ?? views.find((f) => f.primary) ?? views[0])?.label ?? null;
   const foundUnseen = chip !== null && foundSignature(state.found) !== foundSeen && foundTotal(state.found?.counts) > 0;
@@ -1032,7 +1034,7 @@ export function App() {
           />
           </>
         }
-        view={dv ? <ViewSwitch state={cutView} /> : null}
+        view={dv ? <ViewSwitch state={cutView} pip={stage === "picture"} /> : null}
         share={<ShareMenu video={video} toast={(m) => toast(m)} />}
         notesToggle={panelHere ? <PanelToggle shown={panel.shown} onToggle={panel.toggle} buttonRef={panelToggle} /> : null}
         more={

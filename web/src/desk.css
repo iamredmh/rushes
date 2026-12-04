@@ -872,3 +872,30 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell.dv-theatre .dcomp .dfield { min-height: 38px; padding-left: 6px; border-color: transparent; border-radius: 12px; background: var(--g-field); }
 .shell.dv-theatre .dcomp .dfield:focus-within { border-color: var(--g-line-2); }
 .shell.dv-theatre .dcomp .ntsel { background: var(--g-field); }
+
+/* ---- A sound's tab in the views (Red, 4 Dec 2026). Tracks is the tab as it was. Cutting room is the Timeline tab's
+   column: the picture in the same box, the takes panel where the timeline is (its divider shared with the Timeline), and
+   Blind and the loudness readout in the transport. Theatre floats the takes in the dock over the full picture: the ruler,
+   a row per take with Use or In use, the picture strip; the headings go. In both, a take not in use is dimmed. ---- */
+.sview .takespanel.sized { flex: none; }
+/* Use or In use takes its room from the head, never from the name: two names that differ only at the end still read in
+   full (Red, 17 Nov 2026), so the head is wider by the label (Red, 4 Dec 2026). */
+.sview .takespanel { --kh: 420px; }
+@media (max-width: 1299px) { .sview .takespanel { --kh: 380px; } }
+.sview > .dock > .takespanel { min-height: 0; }
+.sview > .monitor .frame { cursor: pointer; }
+.takes .kinuse { flex: none; color: var(--accent-2); font-size: var(--t-small); font-weight: 600; }
+.takes .kuse { flex: none; height: 22px; padding: 0 9px; border: 1px solid var(--line-2); font-size: var(--t-small); font-weight: 600; }
+.takes .tlane.dim > :not(.playhead):not(.mk):not(.span) { opacity: 0.5; }
+.transport .kblind { height: 26px; }
+.shell.dv-theatre .sview > .dock { height: auto; min-height: 200px; max-height: min(46%, 400px); }
+.shell.dv-theatre .sview .takespanel { --kh: 250px; }
+.shell.dv-theatre .sview .takespanel .kstick, .shell.dv-theatre .sview .takespanel .kfoot { background: transparent; border-top: 0; }
+.shell.dv-theatre .sview .takes .khd { display: none; }
+.shell.dv-theatre .sview .takes .kfold .khd { display: block; }
+.shell.dv-theatre .sview .take .tlane { height: 28px; }
+.shell.dv-theatre .sview .take:has(.cue) .tlane { height: 44px; }
+.shell.dv-theatre .sview .takes .kinuse { color: var(--k-text); opacity: 0.75; }
+.shell.dv-theatre .sview .takes .kpick[aria-checked="true"] { border-color: var(--k-text); }
+.shell.dv-theatre .sview .takes .kpick[aria-checked="true"]::before { background: var(--k-text); }
+.shell.dv-theatre .sview .ruler { height: 30px; }

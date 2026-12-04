@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, videoReady, monitor, notesPanel, timelinePanel, toolButton, toolStrip } from "./fixture.js";
+import { expect, test, videoReady, monitor, notesPanel, timelinePanel, toolButton, toolStrip, openReviewTab, takeRows, takeRow, takeCircle, takeBlock, takesList, transport, clickTakeAt } from "./fixture.js";
 
 // The cut's three views (Red, 3 Dec 2026): Theatre floats the panels over a full-screen picture, Cutting room is the
 // desk as it was, Tracks puts the picture away. Shift 1-3 and ` switch; H hides Theatre's panels; the box tool sees
@@ -214,4 +214,57 @@ test("the format switch works from the dock", async ({ page, rushes }) => {
   await page.keyboard.type("Drop the first sound.");
   await page.keyboard.press("Enter");
   await expect(notesPanel(page).locator(".list > .note .ftag.all")).toHaveText("All");
+});
+
+// ---- Round 2's sound tabs (Red, 4 Dec 2026): Theatre floats the takes in the dock, Cutting room keeps the picture in the
+// Timeline tab's box with the takes below it, Tracks is the sound tab as it was. ----
+
+test("a sound tab in each view: below the Timeline's picture in Cutting room, in Theatre's dock, as it was in Tracks", async ({ page, rushes }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await rushes.addCut();
+  await rushes.addVariant("voice", "Alice", { round: "Round 1", seconds: 4, freq: 220 });
+  await rushes.addVariant("voice", "Gerald", { round: "Round 1", seconds: 4, freq: 262 });
+  await page.goto(rushes.testUrl());
+  await videoReady(page);
+  const onTimeline = (await monitor(page).boundingBox())!;
+
+  // Cutting room: the picture in the same box, at the same size; the takes below it; Blind in the transport.
+  await openReviewTab(page, "Voice");
+  await expect(takeRows(page)).toHaveCount(2);
+  const onVoice = (await monitor(page).boundingBox())!;
+  for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(onVoice[k] - onTimeline[k])).toBeLessThan(2);
+  expect((await takesList(page).boundingBox())!.y).toBeGreaterThanOrEqual(onVoice.y + onVoice.height - 1);
+  await expect(transport(page).getByRole("button", { name: "Blind" })).toBeVisible();
+  await expect(page.locator(".soundside")).toHaveCount(0);
+  // Each take says Use, or In use; the ones not in use are dimmed.
+  await takeRow(page, "Alice").getByRole("button", { name: "Use Alice" }).click();
+  await expect(takeCircle(page, "Alice")).toHaveAttribute("aria-checked", "true");
+  await expect(takeRow(page, "Alice").locator(".kinuse")).toHaveText("In use");
+  await expect(takeRow(page, "Gerald").getByRole("button", { name: "Use Gerald" })).toBeVisible();
+  await expect(takeBlock(page, "Gerald")).toHaveClass(/\bdim\b/);
+  await expect(takeBlock(page, "Alice")).not.toHaveClass(/\bdim\b/);
+  // The note box names the take it writes on.
+  const length = await page.evaluate(() => window.__rushesAudio!.engine!.length);
+  await clickTakeAt(page, "Gerald", 1, length);
+  await expect(panelBox(page)).toHaveAttribute("placeholder", /^Note on Gerald at 0:01\.\d\d$/);
+
+  // Theatre: Review names the tab; the takes, the ruler and the note box float in the dock; no Blind.
+  await page.keyboard.press("Shift+Digit1");
+  await expect(shell(page)).toHaveClass(/dv-theatre/);
+  await expect(page.getByRole("tab", { name: "Review: Voice" })).toBeVisible();
+  await expect(dock(page).locator(".takes")).toBeVisible();
+  await expect(dock(page).locator(".ruler")).toBeVisible();
+  await expect(dockBox(page)).toHaveAttribute("placeholder", /^Note on Gerald at 0:01\.\d\d…$/);
+  await expect(panelBox(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Blind" })).toHaveCount(0);
+  expect(Math.round((await monitor(page).boundingBox())!.width)).toBe(1440);
+  await takeRow(page, "Gerald").getByRole("button", { name: "Use Gerald" }).click();
+  await expect(takeCircle(page, "Gerald")).toHaveAttribute("aria-checked", "true");
+  await expect(takeBlock(page, "Alice")).toHaveClass(/\bdim\b/);
+
+  // Tracks: today's sound tab, the preview above the notes, Blind on the ruler's row, no Use labels.
+  await page.keyboard.press("Shift+Digit3");
+  await expect(page.locator(".soundside")).toBeVisible();
+  await expect(page.locator(".takes .kuse, .takes .kinuse")).toHaveCount(0);
+  await expect(page.locator(".rrow").getByRole("button", { name: "Blind" })).toBeVisible();
 });

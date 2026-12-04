@@ -109,6 +109,11 @@ export interface TakesProps {
   onUnpick(item: TakeItem): void;
   onPutAway(item: TakeItem, away: boolean): void;
   toast(message: string): void;
+  /**
+   * Theatre and Cutting room (Red, 4 Dec 2026): each row also says Use, or In use on the take in use, at its right-hand
+   * end, and the blocks of the takes not in use are dimmed.
+   */
+  useLabels?: boolean;
 }
 
 /**
@@ -147,7 +152,7 @@ function cutWhenSlotShows(row: HTMLElement, name: HTMLElement): boolean {
 const sameCut = (a: Cut, b: Cut) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
 
 export function Takes(props: TakesProps) {
-  const { label, color, sections, away, loose, none, length, view, media, selected, marks, range, layers, onSelect, onPick, onUnpick, onPutAway, toast } = props;
+  const { label, color, sections, away, loose, none, length, view, media, selected, marks, range, layers, onSelect, onPick, onUnpick, onPutAway, toast, useLabels } = props;
   const pct = (s: number) => (view ? viewPct(s, view) : pctOf(s, length));
   // How much wider the cut is than the stretch on screen: the cues' label room grows with the zoom.
   const zoom = view && view.end > view.start && length > 0 ? length / (view.end - view.start) : 1;
@@ -296,6 +301,24 @@ export function Takes(props: TakesProps) {
               <span data-name>{it.name}</span>
               {it.missing && <Missing />}
             </button>
+            {/* Red, 4 Dec 2026: in Cutting room and Theatre the row says Use, or In use, right after the name. */}
+            {useLabels && put !== "back" && (
+              take.inUse ? (
+                <span class="kinuse">In use</span>
+              ) : (
+                <button
+                  type="button"
+                  class="btn ghost sm kuse"
+                  aria-label={`Use ${it.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPick(it);
+                  }}
+                >
+                  Use
+                </button>
+              )
+            )}
             {/* Red, 17 Nov 2026: no Films count on these rows (he knows where they're used), and the details and version at
                 the right-hand end, so the name has the rest of the width. */}
             <span class="sp" />
@@ -338,7 +361,7 @@ export function Takes(props: TakesProps) {
               </span>
             )}
           </div>
-          <div class="tlane" onClick={(e) => onSelect(it, timeAt(e))}>
+          <div class={`tlane${useLabels && !take.inUse ? " dim" : ""}`} onClick={(e) => onSelect(it, timeAt(e))}>
             {/* The block holds no words but a state in place of a waveform (a file not found, or one that won't play). */}
             <div class={`sblock${take.stale ? " stale" : ""}${label ? " none gone" : ""}`} style={label ? { left: "0%", width: "100%" } : { left: `${pct(0)}%`, width: `${pct(end) - pct(0)}%` }}>
               {label && <span class="slbl">{label}</span>}

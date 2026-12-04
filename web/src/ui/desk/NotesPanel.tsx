@@ -75,7 +75,7 @@ export const PanelContext = createContext<PanelShared | null>(null);
 export function useNoteBox(box: RefObject<HTMLTextAreaElement>): () => void {
   const desk = useContext(PanelContext);
   return () => {
-    if (box.current?.closest(".dock")) box.current.focus();
+    if (box.current?.closest(".dnote")) box.current.focus();
     else if (desk && (!desk.shown || desk.log.open || desk.proxies?.open)) desk.revealNotes(() => box.current?.focus());
     else box.current?.focus();
   };

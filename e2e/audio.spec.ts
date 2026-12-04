@@ -6,6 +6,13 @@ import { join } from "node:path";
 import { makeWav } from "./fixtures/wav.js";
 import { expect, type Rushes, test, openReviewTab, reviewTab, workspaceTab, currentFilm, pickFilm, videoReady, loudness, rangeChip, notesPanel, panelToggle, noteTargetLine, noteTargetLabel, noteTargetName, noteTargetMenu, clearTarget, rulerMarkers, soundBlock, soundButton, soundTrack, monitor, playButton, toolButton, takesList, takeHeadings, takeRow, takeRows, takeCircle, takeName, takeBlock, pressRowButton, foldToggle, clickTakeAt, expectReadableInRow, takeDetailsButton, takeDetailsLine, textOverWaveform, transport, shownTip, tipLayer } from "./fixture.js";
 
+/** Tracks (Shift 3): a sound's tab as it was, the takes with the column's height and the preview above the notes. */
+async function tracksView(page: Page) {
+  await page.keyboard.press("Shift+Digit3");
+  await expect(page.locator(".shell")).toHaveClass(/dv-tracks/);
+  await expect(page.locator(".soundside")).toBeVisible();
+}
+
 test("the generated WAV fixture decodes in Chromium to the tone it describes", async ({ page }) => {
   const wav = makeWav({ seconds: 1.5, freq: 440 }).toString("base64");
   const decoded = await page.evaluate(async (b64) => {
@@ -743,6 +750,8 @@ test("six reads over two rounds fit in the takes list without scrolling at 1440�
   await rushes.addCut();
   await twoRounds(rushes, { steadier: true });
   await openVoice(page, rushes, 6);
+  // Red, 4 Dec 2026: this is the Tracks view of a sound tab (Cutting room, the default, puts the picture in the Timeline's box).
+  await tracksView(page);
   await expect(takeRows(page)).toHaveCount(6);
   const panel = (await page.locator(".takespanel").boundingBox())!;
   const bottom = await takeRows(page).last().evaluate((el) => el.getBoundingClientRect().bottom);
@@ -1916,6 +1925,8 @@ for (const tab of ["Voice", "Music", "Effects"] as const) {
     await page.goto(rushes.testUrl());
     await openReviewTab(page, tab);
     await loaded(page, tab === "Voice" ? 2 : 1);
+    // Red, 4 Dec 2026: this is the Tracks view of a sound tab (Cutting room, the default, puts the picture in the Timeline's box).
+    await tracksView(page);
     const preview = monitor(page);
     await expect(preview.locator("video")).toBeVisible();
     // The preview is inside the right column, above the notes panel, and as wide as it.
@@ -1957,6 +1968,8 @@ test("hiding the notes panel leaves the preview alone in the right column, at th
   await page.goto(rushes.testUrl());
   await openReviewTab(page, "Music");
   await loaded(page, 1);
+  // Red, 4 Dec 2026: this is the Tracks view of a sound tab (Cutting room, the default, puts the picture in the Timeline's box).
+  await tracksView(page);
   const before = (await monitor(page).boundingBox())!;
   const takesBefore = (await takesPanel(page).boundingBox())!;
   await panelToggle(page).click();
@@ -1995,6 +2008,8 @@ test("the preview's divider drags it bigger and smaller, keeps its shape, and th
   await page.goto(rushes.testUrl());
   await openReviewTab(page, "Voice");
   await loaded(page, 2);
+  // Red, 4 Dec 2026: this is the Tracks view of a sound tab (Cutting room, the default, puts the picture in the Timeline's box).
+  await tracksView(page);
   const divider = previewDivider(page);
   await expect(divider).toBeVisible();
   const before = (await monitor(page).boundingBox())!;
@@ -2053,6 +2068,8 @@ test("the preview grows no wider than half the window and leaves the notes panel
   await page.goto(rushes.testUrl());
   await openReviewTab(page, "Effects");
   await loaded(page, 1);
+  // Red, 4 Dec 2026: this is the Tracks view of a sound tab (Cutting room, the default, puts the picture in the Timeline's box).
+  await tracksView(page);
   await dragBy(page, previewDivider(page), 700);
   const side = (await rightColumn(page).boundingBox())!;
   expect(side.width).toBeLessThanOrEqual(1440 / 2 + 1);
@@ -2167,12 +2184,15 @@ test("a take's details button opens its details as a line under its row, pushing
     const wave = (await takeRow(page, name).locator("canvas.wave").boundingBox())!;
     expect(box.y + box.height <= wave.y + 0.5 || box.y >= wave.y + wave.height - 0.5).toBe(true);
   }
-  // Several can be open, and the keyboard reaches each: Tab from Gerald's name to Archive, which shows with focus in the
-  // row just before the details (in the order they are on screen), then to his details button; Enter opens it.
+  // Several can be open, and the keyboard reaches each: Tab from Gerald's name to his Use (right after the name in
+  // Cutting room, Red, 4 Dec 2026), to Archive, which shows with focus in the row just before the details (in the order
+  // they are on screen), then to his details button; Enter opens it.
   // (WebKit's Tab skips buttons unless the system's "every control" setting is on, so there it is focused directly.)
   await takeName(page, "Gerald · bright").focus();
   if (browserName === "webkit") await gerald.focus();
   else {
+    await page.keyboard.press("Tab");
+    await expect(takeRow(page, "Gerald · bright").getByRole("button", { name: "Use Gerald · bright" })).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(takeRow(page, "Gerald · bright").getByRole("button", { name: "Archive", exact: true })).toBeFocused();
     await page.keyboard.press("Tab");

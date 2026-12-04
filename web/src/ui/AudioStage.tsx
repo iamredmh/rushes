@@ -12,7 +12,7 @@
 // through a ref.
 import type { ComponentChildren } from "preact";
 import { typing } from "../lib.js";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, putAway, setPick } from "../api.js";
 import { type AudioEngine, type EngineSnapshot, liveContexts } from "../audio/engine.js";
 import { type SampleState, samples } from "../audio/sample.js";
@@ -26,10 +26,11 @@ import type { Asset, Mark, Note, Version } from "../types.js";
 import { shortLabel } from "../versions.js";
 import { waveDraws } from "./Lanes.js";
 import type { FilmsControl } from "./FilmsMenu.js";
-import { PreviewDivider, type ReviewClock, usePreviewSize, useReviewClock, useVolume } from "./desk/frame.js";
+import { DEFAULT_SPLIT, PreviewDivider, type ReviewClock, SplitDivider, splitPanel, usePreviewSize, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
 import { Icon } from "./Icon.js";
 import { NoCutSlate } from "./desk/NoCut.js";
-import { escapeIsFree, NotesPanel, useAllTabs, useNoteBox } from "./desk/NotesPanel.js";
+import { escapeIsFree, NotesPanel, PanelContext, useAllTabs, useNoteBox } from "./desk/NotesPanel.js";
+import { CutViewContext } from "./desk/views.js";
 import { allTabNotes } from "../tabNotes.js";
 import { PictureTrack } from "./desk/PictureTrack.js";
 import { useTimeView } from "./desk/tracks.js";
@@ -375,12 +376,14 @@ export function AudioStage(props: AudioStageProps) {
     const t = point ? (onCue ? targetItem.cues.find((c) => c.id === onCue)!.t : snap(at, fps)) : null;
     return noteTarget({ kind: "take", stage, on, name, t }, null, fps);
   };
+  // Round 2 (Red, 4 Dec 2026): the box names the take it writes on, "Note on Gerald at 0:12.40" (Blind's "Read 2").
   const placeholderAt = (at: number) => {
     if (range.in !== null && range.out === null) return "Set an Out point";
     const target = targetAt(at);
     if (target.scope === "whole") return `Note on ${props.wholeLabel.toLowerCase()}`;
-    if (target.scope === "range") return `Note on ${noteTime(target.t, target.tOut)}`;
-    return `Note at ${fmt(target.t ?? snap(at, fps))}`;
+    const on = target.on === null || !targetItem ? title : targetItem.name;
+    if (target.scope === "range") return `Note on ${on}, ${noteTime(target.t, target.tOut)}`;
+    return `Note on ${on} at ${fmt(target.t ?? snap(at, fps))}`;
   };
   // Lets go of the take and the menu's choice; a marked range and its ticked marks stay (Clear range is their control).
   const clearAim = () => {
@@ -589,41 +592,65 @@ export function AudioStage(props: AudioStageProps) {
   const shots = preview ? preview.version.shots.filter((s) => !length || s.start < length) : [];
   const menuLabels = [{ value: "point", label: cue ? "This cue" : "This moment" }, { value: "whole", label: props.wholeLabel }];
 
+  // Desk views, round 2 (Red, 4 Dec 2026). Tracks (and a narrow window, or no cut) is the tab as it was: the takes with the
+  // column's height, the preview above the notes. Cutting room puts the picture in the Timeline tab's box, the same size
+  // and place, so it doesn't jump between tabs, with the takes below where the timeline is; Theatre floats the takes in
+  // the dock over the full picture.
+  const view = useContext(CutViewContext).view;
+  const laid = !!preview && (view === "theatre" || view === "cutting");
+  const desk = useContext(PanelContext);
+  // The note box goes to the dock in Theatre, and in the other views while the notes are closed.
+  const docked = view !== null && (view === "theatre" || (!!desk && !desk.shown));
+  const [dockSlot, setDockSlot] = useState<HTMLDivElement | null>(null);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const split = useSplit();
+  // Cutting room's loudness readout: the take in use, as its file was measured (the take's details carry the same).
+  const inUse = list.sections.flatMap((s) => s.items).find((it) => it.take.inUse) ?? null;
+  const lufs = inUse?.take.variant.meta?.lufs;
+  const loudness = typeof lufs === "number" && Number.isFinite(lufs) ? (
+    <span class="tloud" role="group" aria-label="Loudness" data-tip={`${inUse!.name}, in use`}>
+      <span class="lcell"><b data-value>{String(lufs).replace("-", "−")}</b><span>LUFS</span></span>
+    </span>
+  ) : null;
+
   // The preview: the cut chosen in the Cut menu, muted, at its own shape across the right column; the no-cut slate before
   // there is one. It is what goes full screen.
+  const frame = preview && (
+    <div class="framebox">
+      <div class="fitbox">
+        <div class="frame" style={{ aspectRatio: String(aspect), "--ar": String(aspect) }}>
+          <video
+            ref={video}
+            src={mediaUrl(preview.version.file)}
+            muted
+            playsInline
+            preload="auto"
+            aria-label="Picture preview"
+            onLoadedMetadata={(e) => {
+              const v = e.target as HTMLVideoElement;
+              if (Number.isFinite(v.duration)) setLoadedDuration(v.duration);
+              if (v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
+              paintRef.current(engine.time);
+            }}
+            // A seek requested while another was still landing is skipped; catch up once it lands.
+            onSeeked={() => paintRef.current(engine.time)}
+            onClick={toggle}
+          />
+          <Clocked engine={engine}>
+            {(t) => {
+              const shot = shotAt(shots, snap(t, fps));
+              return <div class="tcover">f{frameAt(t, fps)}{shot && ` · shot ${shotLabel(shot.n)}`}</div>;
+            }}
+          </Clocked>
+        </div>
+      </div>
+    </div>
+  );
   const previewBox = (
     <div class={`monitor spreview${preview ? "" : " noslot"}`} ref={monitorRef} style={preview ? { "--ar": String(aspect) } : undefined}>
       {preview ? (
         <>
-          <div class="framebox">
-            <div class="fitbox">
-              <div class="frame" style={{ aspectRatio: String(aspect), "--ar": String(aspect) }}>
-                <video
-                  ref={video}
-                  src={mediaUrl(preview.version.file)}
-                  muted
-                  playsInline
-                  preload="auto"
-                  aria-label="Picture preview"
-                  onLoadedMetadata={(e) => {
-                    const v = e.target as HTMLVideoElement;
-                    if (Number.isFinite(v.duration)) setLoadedDuration(v.duration);
-                    if (v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
-                    paintRef.current(engine.time);
-                  }}
-                  // A seek requested while another was still landing is skipped; catch up once it lands.
-                  onSeeked={() => paintRef.current(engine.time)}
-                  onClick={toggle}
-                />
-                <Clocked engine={engine}>
-                  {(t) => {
-                    const shot = shotAt(shots, snap(t, fps));
-                    return <div class="tcover">f{frameAt(t, fps)}{shot && ` · shot ${shotLabel(shot.n)}`}</div>;
-                  }}
-                </Clocked>
-              </div>
-            </div>
-          </div>
+          {frame}
           <button
             type="button"
             class="spfull"
@@ -643,110 +670,182 @@ export function AudioStage(props: AudioStageProps) {
     </div>
   );
 
+  const transport = (
+    <Clocked engine={engine}>
+      {(t) => (
+        <Transport
+          t={t}
+          duration={length}
+          playing={playing}
+          onToggle={toggle}
+          onStep={step}
+          rangeLabel={rangeLabel}
+          onClearRange={clearRange}
+          volume={sound.level}
+          muted={sound.muted}
+          onVolume={(level) => setSound({ level, muted: level === 0 ? sound.muted : false })}
+          onMute={() => setSound({ ...sound, muted: !sound.muted })}
+          onFullScreen={laid ? fullScreen : undefined}
+          // Red, 4 Dec 2026: Blind and the loudness readout sit in the transport in Cutting room, and only there.
+          loudness={view === "cutting" && laid ? <>{props.headerExtra}{loudness}</> : null}
+          note={docked ? <div class="dnote" ref={setDockSlot} /> : null}
+        />
+      )}
+    </Clocked>
+  );
+  const toolStrip = (
+    <ToolStrip
+      active={tool}
+      readOnly={readOnly}
+      grabbing={false}
+      tools={["select", "note", "range"]}
+      onSelect={selectTool}
+      onNote={openNoteBox}
+      onRange={() => (marking ? setOut() : setIn())}
+      onBox={() => undefined}
+      onGrab={() => undefined}
+    />
+  );
+  const panel = (cls: string, style?: Record<string, string>) => (
+    <div class={`${cls}${tv.zoomed ? " zoomed" : ""}`} style={style} onWheel={(e) => timelineWheel(e, tv, length)}>
+      <div class="kstick">
+        <div class="trow rrow">
+          <div class="thead">
+            <span class="kttl">{title}</span>
+            <span class="sp" />
+            {/* Blind: here as it always was in Tracks; in the transport in Cutting room; not in Theatre (Red, 4 Dec 2026). */}
+            {!laid && props.headerExtra}
+          </div>
+          <Clocked engine={engine}>
+            {(t) => (
+              <Ruler duration={length} t={t} marks={rulerMarkers} live={liveRange} view={tv.view} onSeek={seek} onMark={(id) => {
+                const n = timed.find((x) => x.id === id);
+                if (n?.t != null) {
+                  engine.pause();
+                  seek(n.t);
+                }
+              }} />
+            )}
+          </Clocked>
+        </div>
+      </div>
+      <div ref={takesRoot}>
+        <Takes
+          label={`${title} takes`}
+          color={COLOR[stage]}
+          sections={list.sections}
+          away={{ items: list.away, open: showAway, dot: notes.some((n) => n.status === "todo" && list.away.some((it) => it.key === noteRow(n))), onToggle: () => toggleSet(awayOpen) }}
+          loose={{ ...props.loose, open: looseOpen.has(stage), onToggle: () => toggleSet(looseOpen) }}
+          none={props.none}
+          length={length}
+          view={tv.zoomed ? tv.view : undefined}
+          media={media}
+          selected={selectedItem?.key ?? null}
+          marks={drawn}
+          range={range}
+          layers={props.layers}
+          onSelect={select}
+          onPick={(it) => void pick(it, it.take.variant.id)}
+          onUnpick={(it) => void pick(it, null)}
+          onPutAway={(it, to) => void away(it, to)}
+          toast={toast}
+          useLabels={laid}
+        />
+      </div>
+      {/* Red, 16 Nov 2026: the scenes under the takes, out of their way, then the zoom bar, as on the Timeline. */}
+      <div class="kfoot">
+        {preview && (
+          <Clocked engine={engine}>
+            {(t) => (
+              <PictureTrack
+                shots={shots}
+                duration={length}
+                view={tv.view}
+                t={t}
+                current={shotAt(shots, snap(t, fps))?.n ?? null}
+                cutLabel={shortLabel(preview.version) || preview.version.id}
+                locked={preview.locked}
+                onSeek={(start) => {
+                  engine.pause();
+                  seek(shotSeek(start, fps));
+                }}
+              />
+            )}
+          </Clocked>
+        )}
+        <Clocked engine={engine}>{(t) => <ZoomRow tv={tv} duration={length} t={t} />}</Clocked>
+      </div>
+    </div>
+  );
+  const notesPanel = (
+    <ClockedBy engine={engine} by={(t) => `${targetAt(t).label}\n${placeholderAt(t)}`}>
+      {(t) => {
+        const target = targetAt(t);
+        if (hook) hook.panelRenders++;
+        return (
+          <NotesPanel
+            dockAt={docked ? dockSlot : null}
+            notes={allTabs && others ? allTabNotes(notes, others.notes) : notes}
+            todoCount={notes.filter((n) => n.status === "todo").length}
+            allTabs={others ? { on: allTabs, onChange: setAllTabs } : undefined}
+            version={preview?.version.id ?? null}
+            placeholder={placeholderAt(t)}
+            inputRef={input}
+            toast={toast}
+            onAdd={add}
+            onChanged={onChanged}
+            onTextChange={setNoteHasText}
+            fixedTimes
+            onSeek={(to) => engine.seek(to)}
+            target={{
+              label: target.label,
+              when: target.when,
+              name: target.name,
+              menu: targetItem && !marked ? { value: target.scope === "whole" ? "whole" : "point", options: menuLabels, onChange: (v) => setWhole(v === "whole") } : undefined,
+              onClear: selectedItem || whole !== null ? clearAim : undefined,
+            }}
+            marks={!rangeMarks || target.scope !== "range" ? undefined : { value: marks, onChange: setMarks }}
+            onLabel={(n) => (n.stage === stage || !others ? onLabel(n) : others.label(n))}
+            readOnly={readOnly}
+          />
+        );
+      }}
+    </ClockedBy>
+  );
+
+  if (laid) {
+    const sized = view === "cutting" ? splitPanel(split.split ?? DEFAULT_SPLIT, "tlpanel takespanel") : { class: "tlpanel takespanel", style: undefined };
+    return (
+      <div class="split deskcols">
+        <div class="tl soundtab sview" ref={columnRef}>
+          <div class="monitor" ref={monitorRef} style={{ "--ar": String(aspect) }}>
+            {toolStrip}
+            {frame}
+          </div>
+          {/* As on the Timeline: Theatre floats these as one glass dock; in Cutting room the wrapper changes nothing. */}
+          <div class="dock">
+            {transport}
+            {view === "cutting" && <SplitDivider column={columnRef} split={split} />}
+            {panel(sized.class, sized.style)}
+          </div>
+        </div>
+        {notesPanel}
+      </div>
+    );
+  }
+
   return (
     <div
       class={`split deskcols soundcols${preview && previewSize.size !== null ? " pvsized" : ""}`}
       style={preview && previewSize.size !== null ? { "--pv": String(previewSize.size), "--ar": String(aspect) } : undefined}
     >
       <div class="tl soundtab">
-        <Clocked engine={engine}>
-          {(t) => (
-            <Transport
-              t={t}
-              duration={length}
-              playing={playing}
-              onToggle={toggle}
-              onStep={step}
-              rangeLabel={rangeLabel}
-              onClearRange={clearRange}
-              volume={sound.level}
-              muted={sound.muted}
-              onVolume={(level) => setSound({ level, muted: level === 0 ? sound.muted : false })}
-              onMute={() => setSound({ ...sound, muted: !sound.muted })}
-            />
-          )}
-        </Clocked>
+        {transport}
 
         {/* The tool strip keeps the Timeline's place, down the left edge, here beside the ruler, the Picture row and the takes. */}
         <div class="kbody">
-          <ToolStrip
-            active={tool}
-            readOnly={readOnly}
-            grabbing={false}
-            tools={["select", "note", "range"]}
-            onSelect={selectTool}
-            onNote={openNoteBox}
-            onRange={() => (marking ? setOut() : setIn())}
-            onBox={() => undefined}
-            onGrab={() => undefined}
-          />
-          <div class={`tlpanel takespanel${tv.zoomed ? " zoomed" : ""}`} onWheel={(e) => timelineWheel(e, tv, length)}>
-            <div class="kstick">
-              <div class="trow rrow">
-                <div class="thead">
-                  <span class="kttl">{title}</span>
-                  <span class="sp" />
-                  {props.headerExtra}
-                </div>
-                <Clocked engine={engine}>
-                  {(t) => (
-                    <Ruler duration={length} t={t} marks={rulerMarkers} live={liveRange} view={tv.view} onSeek={seek} onMark={(id) => {
-                      const n = timed.find((x) => x.id === id);
-                      if (n?.t != null) {
-                        engine.pause();
-                        seek(n.t);
-                      }
-                    }} />
-                  )}
-                </Clocked>
-              </div>
-            </div>
-            <div ref={takesRoot}>
-              <Takes
-                label={`${title} takes`}
-                color={COLOR[stage]}
-                sections={list.sections}
-                away={{ items: list.away, open: showAway, dot: notes.some((n) => n.status === "todo" && list.away.some((it) => it.key === noteRow(n))), onToggle: () => toggleSet(awayOpen) }}
-                loose={{ ...props.loose, open: looseOpen.has(stage), onToggle: () => toggleSet(looseOpen) }}
-                none={props.none}
-                length={length}
-                view={tv.zoomed ? tv.view : undefined}
-                media={media}
-                selected={selectedItem?.key ?? null}
-                marks={drawn}
-                range={range}
-                layers={props.layers}
-                onSelect={select}
-                onPick={(it) => void pick(it, it.take.variant.id)}
-                onUnpick={(it) => void pick(it, null)}
-                onPutAway={(it, to) => void away(it, to)}
-                toast={toast}
-              />
-            </div>
-            {/* Red, 16 Nov 2026: the scenes under the takes, out of their way, then the zoom bar, as on the Timeline. */}
-            <div class="kfoot">
-              {preview && (
-                <Clocked engine={engine}>
-                  {(t) => (
-                    <PictureTrack
-                      shots={shots}
-                      duration={length}
-                      view={tv.view}
-                      t={t}
-                      current={shotAt(shots, snap(t, fps))?.n ?? null}
-                      cutLabel={shortLabel(preview.version) || preview.version.id}
-                      locked={preview.locked}
-                      onSeek={(start) => {
-                        engine.pause();
-                        seek(shotSeek(start, fps));
-                      }}
-                    />
-                  )}
-                </Clocked>
-              )}
-              <Clocked engine={engine}>{(t) => <ZoomRow tv={tv} duration={length} t={t} />}</Clocked>
-            </div>
-          </div>
+          {toolStrip}
+          {panel("tlpanel takespanel")}
         </div>
       </div>
 
@@ -754,38 +853,7 @@ export function AudioStage(props: AudioStageProps) {
       <div class="soundside" ref={sideRef}>
         {previewBox}
         {preview && <PreviewDivider column={sideRef} preview={monitorRef} size={previewSize} />}
-        <ClockedBy engine={engine} by={(t) => `${targetAt(t).label}\n${placeholderAt(t)}`}>
-          {(t) => {
-            const target = targetAt(t);
-            if (hook) hook.panelRenders++;
-            return (
-              <NotesPanel
-                notes={allTabs && others ? allTabNotes(notes, others.notes) : notes}
-                todoCount={notes.filter((n) => n.status === "todo").length}
-                allTabs={others ? { on: allTabs, onChange: setAllTabs } : undefined}
-                version={preview?.version.id ?? null}
-                placeholder={placeholderAt(t)}
-                inputRef={input}
-                toast={toast}
-                onAdd={add}
-                onChanged={onChanged}
-                onTextChange={setNoteHasText}
-                fixedTimes
-                onSeek={(to) => engine.seek(to)}
-                target={{
-                  label: target.label,
-                  when: target.when,
-                  name: target.name,
-                  menu: targetItem && !marked ? { value: target.scope === "whole" ? "whole" : "point", options: menuLabels, onChange: (v) => setWhole(v === "whole") } : undefined,
-                  onClear: selectedItem || whole !== null ? clearAim : undefined,
-                }}
-                marks={!rangeMarks || target.scope !== "range" ? undefined : { value: marks, onChange: setMarks }}
-                onLabel={(n) => (n.stage === stage || !others ? onLabel(n) : others.label(n))}
-                readOnly={readOnly}
-              />
-            );
-          }}
-        </ClockedBy>
+        {notesPanel}
       </div>
     </div>
   );
