@@ -86,7 +86,7 @@ test("Picks lists the take each sound uses, and Open in Voice goes to it", async
   await videoReady(page);
   await notesPanel(page).getByRole("tab", { name: "Picks" }).click();
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await expect(notesPanel(page).getByRole("textbox", { name: "New note" })).toBeFocused();
   await expect(notesPanel(page).getByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
 });
@@ -99,9 +99,10 @@ test("folded, the notes leave a tab on the window's edge with the count, in ever
   await videoReady(page);
   const edge = page.getByRole("button", { name: /^Open notes/ });
   await expect(edge).toHaveCount(0);
-  for (const view of ["Shift+Digit2", "Shift+Digit1", "Shift+Digit3"]) {
+  for (const view of ["2", "1", "3"]) {
     await page.keyboard.press(view);
-    await page.keyboard.press("\\");
+    // Tracks starts with its notes closed (task V, Red 4 Dec 2026); the other views fold them with \.
+    if (view !== "3") await page.keyboard.press("\\");
     await expect(notesPanel(page)).toBeHidden();
     await expect(edge).toBeVisible();
     await expect(edge).toHaveAccessibleName("Open notes, 2 to do");

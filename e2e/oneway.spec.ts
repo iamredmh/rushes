@@ -51,7 +51,7 @@ test("a Voice note shows on the Timeline with its tab label, a take not in use s
   await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "All" });
 
   // On Voice, the list is the tab's own until All tabs is switched on; then the picture's note shows, labelled.
-  await page.keyboard.press("3");
+  await page.keyboard.press("Shift+Digit3");
   const all = notesPanel(page).getByRole("switch", { name: "All tabs" });
   await expect(all).toHaveAttribute("aria-checked", "false");
   await expect(card(page, pic.id)).toHaveCount(0);

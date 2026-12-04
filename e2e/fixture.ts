@@ -653,11 +653,11 @@ export type ToolName = "Select" | "Note" | "Range" | "Box" | "Point" | "Draw" | 
 /** Each tool's tooltip, which is also its accessible name. */
 export const TOOL_TIPS: Record<ToolName, string> = {
   Select: "Select · V",
-  Note: "Note at the playhead · N",
+  Note: "Note at the playhead · M",
   Range: "Mark a range · I and O",
-  Box: "Box on the picture · B",
-  Point: "Point on the picture",
-  Draw: "Draw on the picture",
+  Box: "Box on the picture · R",
+  Point: "Point on the picture · T",
+  Draw: "Draw on the picture · D",
   Grab: "Grab this frame · G",
 };
 
@@ -982,7 +982,7 @@ export function sentDialog(page: Page): Locator {
 
 /** The top bar's button that hides and shows the panel (opens and closes the drawer under 1100 px). */
 export function panelToggle(page: Page): Locator {
-  return page.locator("header.top").getByRole("button", { name: /the notes panel · \\$/ });
+  return page.locator("header.top").getByRole("button", { name: /the notes panel · N$/ });
 }
 
 /**

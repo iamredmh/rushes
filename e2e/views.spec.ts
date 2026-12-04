@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test, videoReady, monitor, notesPanel, timelinePanel, toolButton, toolStrip, openReviewTab, takeRows, takeRow, takeCircle, takeBlock, takesList, transport, clickTakeAt } from "./fixture.js";
 
 // The cut's three views (Red, 3 Dec 2026): Theatre floats the panels over a full-screen picture, Cutting room is the
-// desk as it was, Tracks puts the picture away. Shift 1-3 and ` switch; H hides Theatre's panels; the box tool sees
+// desk as it was, Tracks puts the picture away. 1-3 and ` switch; H hides the panels; the box tool sees
 // through a panel in Theatre.
 
 const viewButton = (page: Page, name: string) => page.getByRole("group", { name: "View" }).getByRole("button", { name, exact: true });
@@ -23,16 +23,16 @@ test("a project opens in Cutting room, and the switch moves between the three vi
   const mon = (await monitor(page).boundingBox())!;
   expect(Math.round(mon.x)).toBe(0);
   expect(Math.round(mon.width)).toBe(1440);
-  const notes = (await notesPanel(page).boundingBox())!;
-  expect(notes.x + notes.width).toBeLessThan(1440);
-  expect(notes.y).toBeGreaterThan(40);
+  // Once the panels have glided into place (task V).
+  await expect.poll(async () => { const b = (await notesPanel(page).boundingBox())!; return b.x + b.width; }).toBeLessThan(1440);
+  await expect.poll(async () => (await notesPanel(page).boundingBox())!.y).toBeGreaterThan(40);
   await expect(dock(page)).toBeVisible();
   await expect(page.locator(".rtabrow")).toBeHidden();
 
-  // ` goes back to the last working view, and Shift 3 opens Tracks, where the picture is put away.
+  // ` goes back to the last working view, and 3 opens Tracks, where the picture is put away.
   await page.keyboard.press("`");
   await expect(shell(page)).not.toHaveClass(/dv-theatre/);
-  await page.keyboard.press("Shift+Digit3");
+  await page.keyboard.press("3");
   await expect(shell(page)).toHaveClass(/dv-tracks/);
   expect((await monitor(page).boundingBox())?.height ?? 0).toBeLessThan(2);
   const panel = (await timelinePanel(page).boundingBox())!;
@@ -42,7 +42,7 @@ test("a project opens in Cutting room, and the switch moves between the three vi
   await page.reload();
   await videoReady(page);
   await expect(shell(page)).toHaveClass(/dv-tracks/);
-  await page.keyboard.press("Shift+Digit2");
+  await page.keyboard.press("2");
   await expect(shell(page)).not.toHaveClass(/dv-tracks/);
 });
 
@@ -51,7 +51,7 @@ test("in Theatre, H hides the panels and the box tool draws through a panel", as
   await rushes.addCut();
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("1");
   await expect(shell(page)).toHaveClass(/dv-theatre/);
 
   await page.keyboard.press("h");
@@ -62,7 +62,7 @@ test("in Theatre, H hides the panels and the box tool draws through a panel", as
   await expect(shell(page)).not.toHaveClass(/dv-hid/);
 
   // With the box tool on, the notes panel under the pointer turns to a ghost and lets the drag reach the picture.
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   const notes = (await notesPanel(page).boundingBox())!;
   const x = notes.x + 40;
   const y = notes.y + notes.height * 0.45;
@@ -99,7 +99,7 @@ test("in Theatre the Review tabs open under Review on hover or focus; a click to
   await expect(reviewButton(page)).not.toHaveAttribute("aria-haspopup", "menu");
   await expect(flyout(page)).toHaveCount(0);
 
-  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("1");
   await expect(shell(page)).toHaveClass(/dv-theatre/);
   await expect(page.locator(".rtabrow")).toBeHidden();
   await expect(reviewButton(page)).toHaveAttribute("aria-haspopup", "menu");
@@ -141,7 +141,7 @@ test("in Theatre the Review tabs open under Review on hover or focus; a click to
   await expect(flyout(page)).toBeHidden();
 
   // Tracks keeps the row too.
-  await page.keyboard.press("Shift+Digit3");
+  await page.keyboard.press("3");
   await expect(page.locator(".rtabrow")).toBeVisible();
   await expect(reviewButton(page)).not.toHaveAttribute("aria-haspopup", "menu");
 });
@@ -156,11 +156,11 @@ test("the note box: in Theatre's dock; at the foot of the notes in Cutting room 
   await expect(dockBox(page)).toHaveCount(0);
 
   // Theatre: one field in the dock, with its target menu and Draw; the panel has none.
-  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("1");
   await expect(dockBox(page)).toBeVisible();
   await expect(panelBox(page)).toHaveCount(0);
   await expect(dockBox(page)).toHaveAttribute("placeholder", /^Note at 0:00\.00…$/);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await expect(dockBox(page)).toBeFocused();
   await page.keyboard.type("Hold the title a beat longer.");
   await page.keyboard.press("Enter");
@@ -180,20 +180,20 @@ test("the note box: in Theatre's dock; at the foot of the notes in Cutting room 
   await expect(draw).toHaveAttribute("aria-pressed", "false");
 
   // Cutting room with the notes closed: in the dock, and N writes there without opening them; a half-typed note goes along.
-  await page.keyboard.press("Shift+Digit2");
+  await page.keyboard.press("2");
   await panelBox(page).fill("Half a thought");
   await page.keyboard.press("Escape");
   await page.keyboard.press("\\");
   await expect(notesPanel(page)).toBeHidden();
   await expect(dockBox(page)).toHaveValue("Half a thought");
   await dockBox(page).blur();
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await expect(dockBox(page)).toBeFocused();
   await expect(notesPanel(page)).toBeHidden();
   await dockBox(page).blur();
 
   // Tracks: the same, at the foot of the notes once they're open again.
-  await page.keyboard.press("Shift+Digit3");
+  await page.keyboard.press("3");
   await expect(dockBox(page)).toBeVisible();
   await page.keyboard.press("\\");
   await expect(notesPanel(page)).toBeVisible();
@@ -206,11 +206,11 @@ test("the format switch works from the dock", async ({ page, rushes }) => {
   await rushes.addFormatsCut([{ width: 640, height: 360 }, { width: 360, height: 640 }]);
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("1");
   const scope = dock(page).getByRole("radiogroup", { name: "This note applies to" });
   await expect(scope.getByRole("radio", { name: /^This format/ })).toHaveAttribute("aria-checked", "true");
   await scope.getByRole("radio", { name: "All formats" }).click();
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Drop the first sound.");
   await page.keyboard.press("Enter");
   await expect(notesPanel(page).locator(".list > .note .ftag.all")).toHaveText("All");
@@ -249,7 +249,7 @@ test("a sound tab in each view: below the Timeline's picture in Cutting room, in
   await expect(panelBox(page)).toHaveAttribute("placeholder", /^Note on Gerald at 0:01\.\d\d$/);
 
   // Theatre: Review names the tab; the takes, the ruler and the note box float in the dock; no Blind.
-  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("1");
   await expect(shell(page)).toHaveClass(/dv-theatre/);
   await expect(page.getByRole("tab", { name: "Review: Voice" })).toBeVisible();
   await expect(dock(page).locator(".takes")).toBeVisible();
@@ -263,7 +263,7 @@ test("a sound tab in each view: below the Timeline's picture in Cutting room, in
   await expect(takeBlock(page, "Alice")).toHaveClass(/\bdim\b/);
 
   // Tracks: today's sound tab, the preview above the notes, Blind on the ruler's row, no Use labels.
-  await page.keyboard.press("Shift+Digit3");
+  await page.keyboard.press("3");
   await expect(page.locator(".soundside")).toBeVisible();
   await expect(page.locator(".takes .kuse, .takes .kinuse")).toHaveCount(0);
   await expect(page.locator(".rrow").getByRole("button", { name: "Blind" })).toBeVisible();

@@ -299,10 +299,10 @@ test("with the plan approved, key 1 opens the Plan page last used, where Ready t
   await page.goto(rushes.url);
   await openStoryboard(page);
   // Away from Plan, key 1 goes back to the page last used (the status bar no longer says what is next: Red, round 2).
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(workspaceTab(page, "Assets")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("footer.status")).not.toContainText("ask for cut 1");
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(workspaceTab(page, "Plan")).toHaveAttribute("aria-selected", "true");
   await expect(planTab(page, "Storyboard")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".planrow")).toContainText("Ready to build");
@@ -322,9 +322,9 @@ test("key 1 comes back to the Storyboard when it was the page last used", async 
   await rushes.addCut();
   await page.goto(rushes.url);
   await openStoryboard(page);
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(page.getByRole("heading", { name: "Storyboard" })).toBeVisible();
 });
 

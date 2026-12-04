@@ -111,7 +111,7 @@ test("Stop ends the run", async ({ page, startWithAgent }) => {
   expect(s.y + s.height).toBeLessThanOrEqual(bar.y + bar.height);
   await shoot(page, "chip-working-stop-900");
   // The note is with the agent.
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   const card = page.locator(`.note[data-note="${id}"]`);
   await expect(card.locator(".chk")).toHaveAccessibleName("With your agent · Mark done");
   await stop.click();
@@ -323,7 +323,7 @@ test("row fits at 900 px", async ({ page, startWithAgent }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await expect(row(page)).toBeVisible();
   await footFits(page);
   await shootFoot(page, "row-on-900");
@@ -435,7 +435,7 @@ test("with nothing waiting the foot keeps the row: Set up, then off and on again
   await footFits(page);
   await shootFoot(page, "empty-on-1440");
   await page.setViewportSize({ width: 900, height: 700 });
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await expect(row(page)).toBeVisible();
   await footFits(page);
   await shootFoot(page, "empty-on-900");
@@ -908,7 +908,7 @@ test("an agent that isn't installed can't be picked; keys move, Escape closes an
   await page.keyboard.press("ArrowUp");
   await expect(sheet(page).getByRole("radio", { name: "Manual" })).toBeChecked();
   await page.setViewportSize({ width: 900, height: 700 });
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click().catch(() => undefined);
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click().catch(() => undefined);
   await expect(sheet(page)).toBeVisible();
   await sheetFits(page);
   await shootSheet(page, "sheet-may-900");
@@ -925,7 +925,7 @@ test("the sheet's step 1 fits at 900 px", async ({ page, startWithAgent }) => {
   await page.setViewportSize({ width: 900, height: 700 });
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await sendBtn(page).click();
   await expect(sheet(page)).toBeVisible();
   await sheetFits(page);
@@ -1166,7 +1166,7 @@ test("an ask shows and Allow once lets the run go on", async ({ page, startWithA
   await shoot(page, "chip-waiting-1440");
 
   await page.setViewportSize({ width: 900, height: 900 });
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await cardFits(page, card);
   await shootAsks(page, "ask-once-900");
   await expect(chip(page)).toBeVisible();
@@ -1267,7 +1267,7 @@ test("card fits at 900 px", async ({ page, startWithAgent }) => {
   await page.setViewportSize({ width: 900, height: 900 });
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await rushes.api("POST", "/api/batches", {});
   const card = askCards(page);
   await expect(card).toHaveCount(1);
@@ -1580,7 +1580,7 @@ test("working note shows what the agent is doing", async ({ page, startWithAgent
   await noteFits(page, c);
   await shootNote(page, c, "note-working-1440");
   await page.setViewportSize({ width: 900, height: 900 });
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await noteFits(page, c);
   await shootNote(page, c, "note-working-900");
 });
@@ -1634,7 +1634,7 @@ test("a long thread shows its last three, wraps, and Fixed in v2 goes to the fix
   await noteFits(page, c);
   await shootNote(page, c, "note-thread-all-1440");
   await page.setViewportSize({ width: 900, height: 900 });
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await noteFits(page, c);
   await shootNote(page, c, "note-thread-all-900");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1726,7 +1726,7 @@ test("Activity shows the run live", async ({ page, startWithAgent }) => {
   await stripFits(page);
   await page.screenshot({ path: test.info().outputPath("strip-1440.png") });
   await page.setViewportSize({ width: 900, height: 900 });
-  await page.getByRole("button", { name: "Show the notes panel · \\" }).click();
+  await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   await panel(page).getByRole("tab", { name: /^Activity/ }).click();
   await expect(strip(page)).toBeVisible();
   await stripFits(page);

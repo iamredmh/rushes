@@ -6,10 +6,13 @@ import { join } from "node:path";
 import { makeWav } from "./fixtures/wav.js";
 import { expect, type Rushes, test, openReviewTab, reviewTab, workspaceTab, currentFilm, pickFilm, videoReady, loudness, rangeChip, notesPanel, panelToggle, noteTargetLine, noteTargetLabel, noteTargetName, noteTargetMenu, clearTarget, rulerMarkers, soundBlock, soundButton, soundTrack, monitor, playButton, toolButton, takesList, takeHeadings, takeRow, takeRows, takeCircle, takeName, takeBlock, pressRowButton, foldToggle, clickTakeAt, expectReadableInRow, takeDetailsButton, takeDetailsLine, textOverWaveform, transport, shownTip, tipLayer } from "./fixture.js";
 
-/** Tracks (Shift 3): a sound's tab as it was, the takes with the column's height and the preview above the notes. */
+/** Tracks (3): a sound's tab as it was, the takes with the column's height and the preview above the notes. */
 async function tracksView(page: Page) {
-  await page.keyboard.press("Shift+Digit3");
+  await page.keyboard.press("3");
   await expect(page.locator(".shell")).toHaveClass(/dv-tracks/);
+  // Tracks starts with its notes closed (task V, Red 4 Dec 2026): these tests are about the column with them open.
+  await page.keyboard.press("n");
+  await expect(page.locator(".npanel")).toBeVisible();
   await expect(page.locator(".soundside")).toBeVisible();
 }
 
@@ -208,7 +211,7 @@ test("a range note with Fall and Quieter 3 dB saves its marks and draws on its t
   await expect(marks.getByRole("button", { name: "Fall" })).toHaveAttribute("aria-pressed", "false");
   await marks.getByRole("button", { name: "Fall" }).click();
   await expect(marks.getByRole("button", { name: "Rise" })).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Pull it down under the line.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
@@ -283,7 +286,7 @@ test("Sound effects labels cues, and a note on a cue saves the cue and its time"
   // A cue's label aims the note at that cue, at its time.
   await rowOf(page, "sfx/pass-a").locator(".cue", { hasText: "Swipe" }).click();
   await expect(noteTargetLabel(page)).toHaveText(/^00:00:01:\d\d · Effects · Cue · Swipe$/);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Lands three frames late.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note .on")).toHaveText("Cue · Swipe");
@@ -328,14 +331,14 @@ test("leaving the tab stops playback, and coming back doesn't double the sources
   await page.keyboard.press(" ");
   await expect.poll(async () => (await inspect(page)).playing).toBe(true);
   await page.evaluate(() => { (window as unknown as { __old: unknown }).__old = window.__rushesAudio!.engine; });
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".aheader h2")).toContainText("Music");
   const old = await page.evaluate(() => {
     const e = (window as unknown as { __old: { playing: boolean; inspect(): Snapshot } }).__old;
     return { playing: e.playing, sources: e.inspect().sources, live: window.__rushesAudio!.liveContexts(), engine: window.__rushesAudio!.engine };
   });
   expect(old).toEqual({ playing: false, sources: 0, live: 0, engine: null });
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await loaded(page, 2);
   await page.keyboard.press(" ");
   await expect.poll(async () => (await inspect(page)).playing).toBe(true);
@@ -345,18 +348,18 @@ test("leaving the tab stops playback, and coming back doesn't double the sources
 
 test("the Assets player and Music never play together", async ({ page, rushes }) => {
   await twoBeds(page, rushes);
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await page.locator(".arow").nth(0).getByRole("button", { name: /^Play / }).click();
   await expect.poll(() => page.locator("audio").evaluate((el) => (el as HTMLAudioElement).paused)).toBe(false);
   // Music starts: the Assets player has stopped.
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await loaded(page, 2);
   await expect(page.locator("audio")).toHaveCount(0);
   await page.keyboard.press(" ");
   await expect.poll(async () => (await inspect(page)).playing).toBe(true);
   await page.evaluate(() => { (window as unknown as { __old: unknown }).__old = window.__rushesAudio!.engine; });
   // And the reverse: the Assets player starts, Music has stopped.
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await page.locator(".arow").nth(0).getByRole("button", { name: /^Play / }).click();
   await expect.poll(() => page.locator("audio").evaluate((el) => (el as HTMLAudioElement).paused)).toBe(false);
   expect(await page.evaluate(() => (window as unknown as { __old: { playing: boolean } }).__old.playing)).toBe(false);
@@ -439,7 +442,7 @@ test("a note on a cue two passes share names its pass, and an old bare cue id st
   await expect(rowOf(page, "sfx/pass-a").locator(`.mk[data-note="${old.id}"]`)).toHaveCount(1);
   await rowOf(page, "sfx/pass-b").locator(".cue", { hasText: "Swipe" }).click();
   await expect(noteTargetLabel(page)).toContainText("Effects · Cue · Swipe · Pass B");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Too bright on B.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(2);
@@ -517,7 +520,7 @@ test("a half-typed music note holds the film", async ({ page, rushes }) => {
   await openReviewTab(page, "Music");
   await loaded(page, 1);
   await expect(currentFilm(page)).toHaveText("Hero");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Half a thought");
   await page.keyboard.press("Escape");
   await page.keyboard.press("]");
@@ -849,7 +852,7 @@ test("a point note draws on its read's block only; a whole note is listed and no
   await openVoice(page, rushes, 5);
   await clickLaneAt(page, "more excited", 1.5);
   await expect(noteTargetLabel(page)).toContainText("Voice");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Clipped word here.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
@@ -863,7 +866,7 @@ test("a point note draws on its read's block only; a whole note is listed and no
   await takeName(page, "more sombre").click();
   await noteTargetMenu(page).selectOption({ label: "The whole read" });
   await expect(noteTargetLabel(page)).toHaveText(`Voice · ${R2} · more sombre`);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("A touch slow overall.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(2);
@@ -907,7 +910,7 @@ test("two rounds that both hold a Gerald are told apart by the note's target, ea
   // The older round's Gerald, picked by his row, files the note on that round's read.
   await rowOf(page, "round-1-voices/gerald").locator(".knm").click();
   await expect(noteTargetLabel(page)).toHaveText(`Voice · ${R1} · Gerald`);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Warmer.");
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await rushes.api("GET", "/api/notes?stage=voice")).notes.length).toBe(1);
@@ -1185,10 +1188,10 @@ test("switching tab, by 1–7 or by a click, refuses to drop a pending audio not
   // An In point is pending: the key is refused, and so is a click on a tab, Assets included.
   await page.keyboard.press("i");
   await expect(rangeChip(page)).toHaveCount(1);
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(page.getByRole("status")).toHaveText("Add or clear your note first");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
   await reviewTab(page, "Effects").click();
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
@@ -1199,7 +1202,7 @@ test("switching tab, by 1–7 or by a click, refuses to drop a pending audio not
   for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("o");
   await page.getByRole("group", { name: "Marks" }).getByRole("button", { name: "Fall" }).click();
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Half a thought");
   await reviewTab(page, "Timeline").click();
   await expect(page.getByRole("status")).toHaveText("Add or clear your note first");
@@ -1300,7 +1303,7 @@ test("the timeline shows a row per sound; mute and solo change the lane gains, a
   const picks = await rushes.api("GET", "/api/picks");
   // (`use` is the take in use per sound and `takes` each take's state, §27.6: worked out by the server, not mute or solo.)
   expect(Object.keys(picks).sort()).toEqual(["lanes", "levels", "rev", "schema", "sections", "takes", "use", "videos"]);
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await openReviewTab(page, "Timeline");
   await loaded(page, 3);
   await expect(page.locator('.ms[aria-pressed="true"]')).toHaveCount(2);
@@ -1679,7 +1682,7 @@ test("a level dragged just before leaving the timeline is still saved (Minor 6)"
   await openMix(page, rushes, 3);
   // Drag, then press 1 (Planning, which opens Script) straight away, inside the 300 ms debounce: leaving the tab unmounts it.
   await dragLevel(page, "Music level", -14);
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(workspaceTab(page, "Plan")).toHaveAttribute("aria-selected", "true");
   await expect.poll(async () => (await rushes.api("GET", "/api/picks?video=hero")).levels).toEqual({ music: -14 });
   await openReviewTab(page, "Timeline");
@@ -1701,7 +1704,7 @@ test("leaving the timeline stops the mix and releases its engine", async ({ page
   await page.keyboard.press(" ");
   await expect.poll(async () => (await inspect(page)).playing).toBe(true);
   await page.evaluate(() => { (window as unknown as { __old: unknown }).__old = window.__rushesAudio!.engine; });
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
   // The Music tab plays the bed alone (round 1: a sound's tab is that sound only): one file.
   await loaded(page, 1);

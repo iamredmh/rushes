@@ -119,7 +119,7 @@ test("in Theatre, Draw and Point see through a panel to the picture", async ({ p
   await rushes.addCut();
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("1");
   await expect(page.locator(".shell")).toHaveClass(/dv-theatre/);
   const notes = (await notesPanel(page).boundingBox())!;
   const x = notes.x + 40;

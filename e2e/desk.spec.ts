@@ -106,7 +106,7 @@ test("Tab from the Cut menu's list on a shelved film skips its disabled lock and
   await expect(list).toHaveCount(0);
 });
 
-test("number keys keep their places", async ({ page, rushes }) => {
+test("Shift and the number keys keep their places (the plain numbers pick the views, Red 4 Dec 2026)", async ({ page, rushes }) => {
   await rushes.addCut();
   await rushes.addVariant("voice", "Read A", { seconds: 2, freq: 220 });
   await rushes.addVariant("music", "Bed A", { seconds: 2, freq: 330 });
@@ -117,14 +117,14 @@ test("number keys keep their places", async ({ page, rushes }) => {
     await page.keyboard.press(key);
     await expect(tab).toHaveAttribute("aria-selected", "true");
   };
-  await selected("3", reviewTab(page, "Voice"));
-  await selected("4", reviewTab(page, "Music"));
-  await selected("5", reviewTab(page, "Effects"));
-  await selected("2", reviewTab(page, "Timeline"));
-  await selected("5", reviewTab(page, "Effects"));
-  await selected("6", reviewTab(page, "Timeline"));
-  await selected("8", workspaceTab(page, "Assets"));
-  await selected("1", workspaceTab(page, "Plan"));
+  await selected("Shift+Digit3", reviewTab(page, "Voice"));
+  await selected("Shift+Digit4", reviewTab(page, "Music"));
+  await selected("Shift+Digit5", reviewTab(page, "Effects"));
+  await selected("Shift+Digit2", reviewTab(page, "Timeline"));
+  await selected("Shift+Digit5", reviewTab(page, "Effects"));
+  await selected("Shift+Digit6", reviewTab(page, "Timeline"));
+  await selected("Shift+Digit8", workspaceTab(page, "Assets"));
+  await selected("Shift+Digit1", workspaceTab(page, "Plan"));
   await expect(workspaceTab(page, "Review")).toHaveAttribute("aria-selected", "false");
 });
 
@@ -373,7 +373,7 @@ test("the tool strip has seven tools, Select first and active, and B makes Box t
     await expect(tools.nth(i)).toHaveAttribute("aria-label", tip);
   }
   await expect(toolButton(page, "Select")).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   await expect(toolButton(page, "Box")).toHaveAttribute("aria-pressed", "true");
   await expect(toolButton(page, "Select")).toHaveAttribute("aria-pressed", "false");
   // V goes back to Select, and box mode ends with it.
@@ -813,7 +813,7 @@ test("a project with takes in use and no cut plays them on the Timeline tab, wit
   const bed = await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
   await rushes.api("PUT", "/api/picks", { lanes: { [read.lane.id]: read.variant.id, [bed.lane.id]: bed.variant.id } });
   await page.goto(rushes.testUrl());
-  await page.keyboard.press("6");
+  await page.keyboard.press("Shift+Digit6");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".noslate")).toContainText("No cut yet");
   await expect(soundBlock(page, "Voice")).toHaveAccessibleName(/ · Gerald$/);
@@ -840,7 +840,7 @@ test("a project with takes in use and no cut plays them on the Timeline tab, wit
 test("with no cut and nothing in use, the Timeline tab stays locked (fix round 1)", async ({ page, rushes }) => {
   await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
   await page.goto(rushes.testUrl());
-  await page.keyboard.press("6");
+  await page.keyboard.press("Shift+Digit6");
   await expect(page.locator(".locked")).toBeVisible();
   await expect(page.locator(".strack")).toHaveCount(0);
 });
@@ -916,14 +916,14 @@ test("a note is amber to do, blue once sent, green when done: on the ruler, its 
   await expect(notesPanel(page).locator(`.note[data-note="${pic.id}"]`)).toBeVisible();
   await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "All" });
   // The take's own row, on its tab.
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   const takeMark = takeBlock(page, "Warm keys").locator(`.mk[data-note="${mus.id}"]`);
   expect(await bg(takeMark)).toBe(sent);
   await expect(takeMark).toHaveAttribute("title", "With your agent · Pad in late.");
 
   await rushes.api("POST", "/api/replies", { replies: [{ id: pic.id, status: "done", reply: "Held." }, { id: mus.id, status: "done", reply: "Earlier." }] });
   await expect.poll(() => bg(takeMark)).toBe(done);
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await videoReady(page);
   await expect.poll(() => bg(marker)).toBe(done);
   expect(await bg(rowMark)).toBe(done);
@@ -946,7 +946,7 @@ test("one playhead across the Review tabs: Music opens where the Timeline is, th
   await soundButton(page, "Music", "Mute").click();
   await soundButton(page, "Voice", "Solo").click();
 
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
   await expect.poll(async () => Math.abs((await audio(page))!.time - 1.5)).toBeLessThan(0.01);
@@ -954,7 +954,7 @@ test("one playhead across the Review tabs: Music opens where the Timeline is, th
   await expect.poll(async () => Math.abs((await videoAt(page)) - 1.5)).toBeLessThan(0.05);
 
   // Moved on Voice, the Timeline opens at the new place.
-  await page.keyboard.press("3");
+  await page.keyboard.press("Shift+Digit3");
   await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
   await transport(page).getByRole("button", { name: "Forward one frame · →" }).click();
@@ -962,7 +962,7 @@ test("one playhead across the Review tabs: Music opens where the Timeline is, th
   const there = await timecodeNow(page);
   expect(there).not.toBe("0:01.50");
   const thereT = (await audio(page))!.time;
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
   await videoReady(page);
   await expect.poll(() => timecodeNow(page)).toBe(there);
@@ -989,14 +989,14 @@ test("a film switch restores that film's playhead on the Timeline and on a sound
   await page.keyboard.press("]");
   await expect(currentFilm(page)).toHaveText("Cutdown");
   await expect.poll(() => timecodeNow(page)).toBe("0:00.00");
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => timecodeNow(page)).toBe("0:00.00");
   // Back on Hero, still on Music: Hero's place.
   await page.keyboard.press("[");
   await expect(currentFilm(page)).toHaveText("Hero");
   await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await videoReady(page);
   await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
   await expect(soundButton(page, "Music", "Mute")).toHaveAttribute("aria-pressed", "false");
@@ -1007,7 +1007,7 @@ test("with no cut, the Timeline and the sound tabs share the playhead and the Ti
   const bed = await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
   await rushes.api("PUT", "/api/picks", { lanes: { [read.lane.id]: read.variant.id, [bed.lane.id]: bed.variant.id } });
   await page.goto(rushes.testUrl());
-  await page.keyboard.press("6");
+  await page.keyboard.press("Shift+Digit6");
   await expect(page.locator(".noslate")).toBeVisible();
   await expect.poll(async () => (await audio(page))?.media.length ?? 0, { timeout: 10_000 }).toBe(2);
   for (let i = 0; i < 6; i++) await transport(page).getByRole("button", { name: "Forward one frame · →" }).click();
@@ -1015,11 +1015,11 @@ test("with no cut, the Timeline and the sound tabs share the playhead and the Ti
   expect(there).not.toBe("0:00.00");
   const thereT = (await audio(page))!.time;
   await soundButton(page, "Music", "Mute").click();
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => timecodeNow(page)).toBe(there);
   await expect.poll(async () => Math.abs((await audio(page))!.time - thereT)).toBeLessThan(0.01);
-  await page.keyboard.press("6");
+  await page.keyboard.press("Shift+Digit6");
   await expect(page.locator(".noslate")).toBeVisible();
   await expect.poll(() => timecodeNow(page)).toBe(there);
   await expect.poll(async () => Math.abs(((await audio(page))?.time ?? -1) - thereT)).toBeLessThan(0.01);
@@ -1162,7 +1162,7 @@ test.describe("the notes panel", () => {
   test("a note on the mix uses up the box drawn before it: it does not wait for the next picture note", async ({ page, rushes }) => {
     await threeInUse(rushes);
     await openTimeline(page, rushes, 3);
-    await page.keyboard.press("b");
+    await page.keyboard.press("r");
     const o = (await page.locator(".overlay").boundingBox())!;
     await page.mouse.move(o.x + o.width * 0.3, o.y + o.height * 0.3);
     await page.mouse.down();
@@ -1240,7 +1240,7 @@ test.describe("the notes panel", () => {
     await expect(notesPanel(page)).toBeHidden();
     await panelToggle(page).click();
     await expect(notesPanel(page)).toBeVisible();
-    await expect(panelToggle(page)).toHaveAttribute("data-tip", "Hide the notes panel · \\");
+    await expect(panelToggle(page)).toHaveAttribute("data-tip", "Hide the notes panel · N");
     // In the shortcuts sheet.
     await page.keyboard.press("?");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("Hide or show the notes panel");
@@ -1265,7 +1265,7 @@ test.describe("the notes panel", () => {
     await videoReady(page);
     await page.keyboard.press("\\");
     await expect(notesPanel(page)).toBeHidden();
-    await page.keyboard.press("n");
+    await page.keyboard.press("m");
     await expect(dockBox(page)).toBeFocused();
     await expect(notesPanel(page)).toBeHidden();
     await dockBox(page).blur();
@@ -1293,7 +1293,7 @@ test.describe("the notes panel", () => {
     await page.goto(rushes.url);
     await videoReady(page);
     await expect(notesPanel(page)).toBeHidden();
-    await page.keyboard.press("n");
+    await page.keyboard.press("m");
     await expect(notesPanel(page)).toBeVisible();
     await expect(box(page)).toBeFocused();
     await box(page).blur();
@@ -1304,10 +1304,10 @@ test.describe("the notes panel", () => {
     await expect(box(page)).toBeFocused();
     await box(page).blur();
     await page.keyboard.press("\\");
-    await page.keyboard.press("3");
+    await page.keyboard.press("Shift+Digit3");
     await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");
     await expect(notesPanel(page)).toBeHidden();
-    await page.keyboard.press("n");
+    await page.keyboard.press("m");
     await expect(notesPanel(page)).toBeVisible();
     await expect(box(page)).toBeFocused();
   });
@@ -1358,7 +1358,7 @@ test.describe("the notes panel", () => {
     expect((await monitor(page).boundingBox())!.width).toBe(before.width);
     expect(drawer.x).toBeLessThan(before.x + before.width);
     expect(Math.round(drawer.x + drawer.width)).toBe(1000);
-    await notesPanel(page).getByRole("button", { name: "Hide the notes panel · \\" }).click();
+    await notesPanel(page).getByRole("button", { name: "Hide the notes panel · N" }).click();
     await expect(notesPanel(page)).toBeHidden();
     await panelToggle(page).click();
     await expect(notesPanel(page)).toBeVisible();
@@ -1718,7 +1718,7 @@ test("a sound's tab shows the cut chosen in the Cut menu, as the Timeline does",
   await expect.poll(src).toContain("hero_v2");
   await pickVersion(page, "v1");
   await expect.poll(src).toContain("hero_v1");
-  await page.keyboard.press("3");
+  await page.keyboard.press("Shift+Digit3");
   await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");
   await expect.poll(src).toContain("hero_v1");
   await expect(cutButton(page)).toHaveAttribute("data-version", "v1");
@@ -1726,7 +1726,7 @@ test("a sound's tab shows the cut chosen in the Cut menu, as the Timeline does",
   // Picked here, the next cut shows here and on the Timeline.
   await pickVersion(page, "v2");
   await expect.poll(src).toContain("hero_v2");
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect.poll(src).toContain("hero_v2");
 });
 
@@ -1746,7 +1746,7 @@ test("a sound's tab counts frames at the cut's frame rate, as the Timeline does"
   const step = transport(page).getByRole("button", { name: "Forward one frame · →" });
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^0:00\.04/);
-  await page.keyboard.press("3");
+  await page.keyboard.press("Shift+Digit3");
   await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^0:00\.04/);
   await step.click();

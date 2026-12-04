@@ -193,12 +193,12 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await page.goto(rushes.url);
     const b = proxiesButton(page);
     await expect(b).toHaveAttribute("aria-pressed", "false");
-    await expect(b).toHaveAttribute("data-tip", "Proxies off · playing originals · P");
+    await expect(b).toHaveAttribute("data-tip", "Proxies off · playing originals · Shift P");
     const off = await b.evaluate((el) => getComputedStyle(el).backgroundColor);
     await b.click();
     await expect(b).toHaveAttribute("aria-pressed", "true");
     // No proxy for this cut yet: the tip says what plays (§37.5).
-    await expect(b).toHaveAttribute("data-tip", "Proxies on · no proxy for this cut, playing the original · P");
+    await expect(b).toHaveAttribute("data-tip", "Proxies on · no proxy for this cut, playing the original · Shift P");
     // Moved away so :hover doesn't colour either reading.
     await page.mouse.move(700, 10);
     const on = await b.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -220,11 +220,11 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await videoReady(page);
     for (let i = 0; i < 45; i++) await page.keyboard.press("ArrowRight");
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
-    await page.keyboard.press("p");
+    await page.keyboard.press("Shift+P");
     await expect(video).toHaveAttribute("src", /proxies%2Fhero_v1_proxy-1080l\.mp4/);
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 && Math.abs(v.currentTime - 1.5) < 0.02)).toBe(true);
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
-    await page.keyboard.press("p");
+    await page.keyboard.press("Shift+P");
     await expect(video).toHaveAttribute("src", /renders%2F/);
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
   });
@@ -326,7 +326,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     const label = page.locator(".qlabel");
     await expect(video).toHaveAttribute("src", /hero_v1_proxy-1080l\.mp4/);
     await expect(label).toHaveText("1080p Low");
-    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 1080p Low · P");
+    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 1080p Low · Shift P");
     await videoReady(page);
     for (let i = 0; i < 45; i++) await page.keyboard.press("ArrowRight");
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
@@ -340,7 +340,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
     await expect(video).toHaveAttribute("src", /hero_v1_proxy-720l\.mp4/);
     await expect(label).toHaveText("720p Low · stepped down");
-    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 720p Low (stepped down) · P");
+    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 720p Low (stepped down) · Shift P");
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 && Math.abs(v.currentTime - 1.5) < 0.02)).toBe(true);
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
     await page.screenshot({ path: test.info().outputPath("player-stepped-down.png") });

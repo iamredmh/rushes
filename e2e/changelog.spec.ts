@@ -359,7 +359,7 @@ test("Activity isn't modal, and stays open across Plan and Review: tabs and keys
   await openPlanPage(page, "Script");
   await expect(workspaceTab(page, "Plan")).toHaveAttribute("aria-selected", "true");
   await expect(activity(page)).toBeVisible();
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -427,7 +427,7 @@ test("Esc in the note box keeps its own meaning and leaves Activity open (R13, I
   await logButton(page).click();
   await expect(activity(page).getByLabel("Add a line to the log")).toBeFocused(); // mounted, its Esc listener with it
   // The note box waits, hidden, behind the Notes tab: a second view with a note box has one on show (the Voice tab's).
-  await page.keyboard.press("3");
+  await page.keyboard.press("Shift+Digit3");
   await panelTab(page, "Notes").click();
   const note = notesPanel(page).getByRole("textbox", { name: "New note" });
   await note.focus();
@@ -658,12 +658,12 @@ test("the top bar's notes panel button is an icon, named for screen readers and 
   await page.goto(rushes.url);
   await videoReady(page);
   const button = panelToggle(page);
-  await expect(button).toHaveAccessibleName("Show the notes panel · \\"); // a drawer, closed, under 1100 px
+  await expect(button).toHaveAccessibleName("Show the notes panel · N"); // a drawer, closed, under 1100 px
   expect((await button.boundingBox())!.width).toBeLessThan(48);
   await button.hover();
-  expect((await shownTip(page)).text).toBe("Show the notes panel · \\");
+  expect((await shownTip(page)).text).toBe("Show the notes panel · N");
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(button).toHaveAccessibleName("Hide the notes panel · \\");
+  await expect(button).toHaveAccessibleName("Hide the notes panel · N");
   expect((await button.boundingBox())!.width).toBeLessThan(48);
 });
 

@@ -172,15 +172,15 @@ test("key 1 opens Plan on the page last used, and 2 to 8 stay where they were", 
   await rushes.addCut();
   await page.goto(rushes.url);
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(page.getByRole("heading", { name: "Script" })).toBeVisible();
   await expect(planTab(page, "Script")).toHaveAttribute("aria-selected", "true");
   await openPlanPage(page, "Brief");
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(workspaceTab(page, "Assets")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -329,9 +329,10 @@ test("a digit typed in a Plan page's field stays in the field instead of switchi
   const tone = await briefBox(page, "Tone");
   await tone.click();
   await tone.press("End");
-  // Outside a field, 3 is Voice. Inside one, the key is text.
+  // Outside a field, Shift 3 is Voice and 3 is Tracks. Inside one, the keys are text.
+  await page.keyboard.press("Shift+Digit3");
   await page.keyboard.press("3");
-  await expect(tone).toHaveValue("Calm and dry.3");
+  await expect(tone).toHaveValue("Calm and dry.#3");
   await expect(workspaceTab(page, "Plan")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
 });
@@ -366,7 +367,7 @@ test("key 1 on the Brief page the dashboard opened on stays on Brief", async ({ 
   await rushes.api("PUT", "/api/script", SCRIPT);
   await page.goto(rushes.url);
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Script" })).toHaveCount(0);
 });
@@ -381,7 +382,7 @@ test("an unchanged brief's page still offers Send, and its message carries the b
   await expect(sentDialog(page)).toContainText("the brief is still a draft");
   // Elsewhere, with nothing waiting, there is no Send.
   await sentDialog(page).getByRole("button", { name: "Close" }).click();
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(sendButton(page)).toHaveCount(0);
 });
 

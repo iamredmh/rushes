@@ -331,9 +331,9 @@ test("the shelved banner is only on the tabs that are view-only", async ({ page,
   await videoReady(page);
   await expect(page.locator(".shbanner")).toBeVisible();
   // Assets has nothing read-only about it.
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".shbanner")).toHaveCount(0);
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(page.locator(".shbanner")).toBeVisible();
 });
 
