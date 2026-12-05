@@ -1414,3 +1414,10 @@ kbd { font: 500 var(--t-small) var(--mono); background: var(--bg); border-radius
 .note .nmkrule { grid-column: 2; justify-self: start; margin-top: 4px; height: 28px; padding: 0 8px; font-size: 13px; gap: 6px; }
 .note .nmkrule svg.ic { width: 15px; height: 15px; }
 .note .nmkrulebox { grid-column: 2; margin-top: 6px; }
+
+/* The Visuals tab's notes: the same remove cross as a notes-panel card, at the row's top right on hover (agreed 4 Dec 2026). */
+.vznote { position: relative; }
+.vznote .vzrm { position: absolute; top: -6px; right: -4px; width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; background: var(--raised); color: var(--text-2); cursor: pointer; opacity: 0; pointer-events: none; }
+.vznote:hover .vzrm, .vznote:focus-within .vzrm, .vznote.sel .vzrm { opacity: 1; pointer-events: auto; }
+.vznote .vzrm:hover, .vznote .vzrm:focus-visible { color: var(--text); border-color: var(--text-3); }
+.vznote .vzrm svg.ic { width: 11px; height: 11px; }
