@@ -60,3 +60,64 @@ export function markLabels(notes: readonly Note[], version: string | null): Map<
   for (const n of onCut) out.set(n.id, `${markKind(n)} ${numbers.get(n.id)}`);
   return out;
 }
+
+// ---- Design package, task N (Red, 4 Dec 2026): the New chip. ----
+// A card says New when someone else wrote the note (a guest on a share link, or the agent) after you last opened this
+// project on this device. Your own notes are never New. The last visit is the one piece of data this needs, and it is
+// kept in this browser's localStorage, per project ("rushes:<project>:last-visit", an ISO time), never on the server:
+// read once when the desk first loads the project, then moved on to now, so the chips hold for the whole visit and
+// clear on the next one. With no visit recorded yet (a first open on this device) nothing is New.
+
+/** Where the last visit to a project is kept in localStorage. */
+export const lastVisitKey = (projectId: string): string => `rushes:${projectId}:last-visit`;
+
+/** The storage lastVisit reads and writes: localStorage's shape, so a test can hand it a Map-backed one. */
+export interface VisitStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/**
+ * The time (ms) this project was last opened on this device, before now; null for a first visit or storage that can't be
+ * read. Records `now` as the new last visit.
+ */
+export function takeLastVisit(store: VisitStore | undefined, projectId: string, now: number): number | null {
+  let before: number | null = null;
+  try {
+    const raw = store?.getItem(lastVisitKey(projectId)) ?? null;
+    const t = raw === null ? NaN : Date.parse(raw);
+    before = Number.isFinite(t) ? t : null;
+  } catch {
+    before = null;
+  }
+  try {
+    store?.setItem(lastVisitKey(projectId), new Date(now).toISOString());
+  } catch {
+    // A refused write (a private window): the next visit just has nothing to compare with.
+  }
+  return before;
+}
+
+/** One reading per project per page load, so every view's notes panel agrees and the chips last the whole visit. */
+const visits = new Map<string, number | null>();
+export function lastVisit(projectId: string, store: VisitStore | undefined = safeLocalStorage(), now = Date.now()): number | null {
+  if (!visits.has(projectId)) visits.set(projectId, takeLastVisit(store, projectId, now));
+  return visits.get(projectId)!;
+}
+/** For tests: forget what this page load read. */
+export const forgetVisits = (): void => visits.clear();
+
+const safeLocalStorage = (): VisitStore | undefined => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Whether a note is New: written by a guest or the agent after `since` (the last visit); never your own, never on a first visit. */
+export function isNewNote(n: Pick<Note, "by" | "guest" | "createdAt">, since: number | null): boolean {
+  if (since === null || noteAuthor(n).kind === "you") return false;
+  const at = Date.parse(n.createdAt);
+  return Number.isFinite(at) && at > since;
+}

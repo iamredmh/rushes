@@ -350,23 +350,22 @@
 /* m7: where the note box would be on the Brief and Storyboard pages, the one line that says where notes are written. */
 .npanel .ninstead { margin: 0; padding: 12px; border-top: 1px solid var(--line); color: var(--text-3); font-size: var(--t-small); line-height: 1.4; }
 .npanel .comp .input { font-size: var(--t-ui); }
-/* The target line: what the next note is about. */
-/* The target line (final review I6), two lines: the menu with the time beside it (and Clear at the end), then the target's
-   name on its own line, wrapping to a second line before it ends in an ellipsis. The label's parts sit in the grid
-   directly (.ntl is display: contents); the " · " between them is only for reading the line as text. */
-.comp .ntarget { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "menu when clear" "name name name"; align-items: center; column-gap: 6px; row-gap: 4px; min-width: 0; font-size: var(--t-ui); color: var(--text-2); }
-.ntarget .ntl { display: contents; }
-.ntarget .ntsep { display: none; }
-.ntarget .ntwhen { grid-area: when; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--text); line-height: 26px; }
-.ntarget .ntname { grid-area: name; display: block; min-width: 0; color: var(--text); }
-.ntarget .ntclamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 17px; }
-.comp .ntarget > .onwrap { grid-area: menu; flex: none; }
+/* The target (final review I6; design package, task N): a small chip at the left of the note field's foot row, on one line:
+   the menu, the time and what the note is on, cut short with an ellipsis; the whole label is its tooltip. Clear at its end. */
+.comp .ntarget { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; height: 26px; padding: 0 2px 0 0; border-radius: var(--r-8); background: var(--n-chip); color: var(--n-t70); font-size: var(--t-small); white-space: nowrap; }
+.ntarget .ntl { display: inline-flex; align-items: baseline; gap: 0; min-width: 0; overflow: hidden; }
+.ntarget .ntsep { white-space: pre; }
+.ntarget .ntwhen { flex: none; font-family: var(--mono); color: var(--text); }
+.ntarget .ntname { display: block; min-width: 0; overflow: hidden; color: var(--n-t70); }
+.ntarget .ntclamp { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp .ntarget > .onwrap { flex: none; }
 .comp .ntarget > .onwrap .ntsel { width: auto; }
-.ntarget .sel.ntsel { height: 26px; padding: 0 26px 0 8px; border-radius: 6px; background: var(--app); color: var(--text); font-size: var(--t-ui); }
-.ntarget .ntclear { grid-area: clear; justify-self: end; flex: none; width: 24px; height: 24px; padding: 0; }
-.ntarget .ntclear .ic { width: 14px; height: 14px; }
-/* The target's full words: wrapping, from its left edge, never past the panel's right. */
-.ntarget .ntname[data-tip] { --tip-wrap: wrap; --tip-max: min(260px, calc(var(--notes-w, 360px) - 24px)); }
+.ntarget .sel.ntsel { field-sizing: content; height: 26px; padding: 0 22px 0 9px; border: 0; border-radius: var(--r-8); background: transparent; color: var(--text); font-size: var(--t-small); font-weight: 500; }
+.comp .ntarget > .onwrap svg.ic { right: 6px; width: 12px; height: 12px; }
+.ntarget .ntclear { flex: none; width: 22px; height: 22px; padding: 0; border-radius: var(--r-6); }
+.ntarget .ntclear .ic { width: 12px; height: 12px; }
+.ntarget > :last-child:not(.ntclear) { margin-right: 6px; }
+.ntarget [data-tip] { --tip-side: above; --tip-wrap: wrap; --tip-max: min(260px, calc(var(--notes-w, 360px) - 24px)); }
 .nfoot { display: flex; padding: 8px 10px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
 .nfoot .sendbtn { flex: 1; justify-content: center; height: 32px; font-size: var(--t-ui); border-radius: 6px; }
 .nfoot .sendbtn .count { min-width: 20px; height: 20px; margin-left: 8px; padding: 0 6px; font: 600 var(--t-small)/20px var(--mono); }
@@ -1000,30 +999,211 @@ span.knm, span.knm:hover { cursor: default; background: none; }
    To check, Done), each note a card: who wrote it in a circle and by name, its time, its mark ("Box 1", as numbered on the
    picture) and, on the right, Fixed in <v> or Kept · <v>. A fix to check is tinted amber. The Picks tab lists the takes
    the cut uses; folded, the panel leaves a slim tab on the window's right edge; Undo sits at the foot of the tool strip. ---- */
-.ngrp { margin: 12px 4px 6px; color: var(--text-3); font: 400 var(--t-small)/1.3 var(--sans); }
-.list > .ngrp:first-child { margin-top: 6px; }
-.npanel .list { padding: 4px 10px 10px; }
-.npanel .note { margin-bottom: 8px; padding: 10px 10px 10px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); }
-.npanel .note:hover { background: var(--hover); }
-.npanel .note.tocheck { border-color: var(--check-line); background: var(--check-soft); }
-.npanel .note[aria-current="true"] { border-color: var(--accent); box-shadow: none; }
-.npanel .chk { margin-top: 3px; }
+/* ---- Design package, task N (Red, 4 Dec 2026: "match the mockup as closely as possible"): the notes panel's inside, in
+   every view, at the mockup's values (docs/plans/design-package/tokens.md §1, §2, §5). In Theatre, T owns the panel's
+   glass box and this everything inside it. The --n-* tokens are the mockup's translucent whites (the glass's, Task A's
+   --g-*) on the dark desk, and their light-theme stand-ins; Theatre's panel is dark glass in both themes. ---- */
+:root {
+  --n-card: var(--g-fill);
+  --n-card-edge: var(--g-card-edge);
+  --n-chip: var(--g-chip);
+  --n-tab-on: var(--g-tab-on);
+  --n-hover: var(--g-field);
+  --n-sep: var(--g-field);
+  --n-t75: var(--g-t75);
+  --n-t70: var(--g-t70);
+  --n-t65: var(--g-t65);
+  --n-t60: var(--g-t60);
+  --n-t55: var(--g-t55);
+  --n-t45: var(--g-t45);
+  --n-keep: var(--g-text);
+  --n-on-keep: var(--g-chosen-text);
+  --n-seg: var(--g-seg);
+  --n-seg-on: var(--g-chosen);
+  /* The ↵ key in the note field (the mockup's #2f3136). */
+  --n-key: #2f3136;
+  /* The remove cross: a small solid disc, so it reads over a card's edge. */
+  --n-x: var(--hover);
+  /* Theatre keeps the dark glass's check and done colours in either theme (never set in light). */
+  --n-dk-check-soft: rgba(255, 210, 87, 0.09);
+  --n-dk-check-line: rgba(255, 210, 87, 0.32);
+  --n-dk-done-soft: rgba(127, 224, 168, 0.16);
+  --n-dk-done-ink: #9ff0c0;
+  --n-dk-done: #6fd39b;
+  --n-dk-todo: #ffd257;
+}
+:root[data-theme="light"] {
+  --n-card: #ffffff;
+  --n-card-edge: var(--line);
+  --n-chip: rgba(17, 18, 20, 0.07);
+  --n-tab-on: var(--tab-on);
+  --n-hover: var(--hover);
+  --n-sep: var(--line);
+  --n-t75: var(--text-2);
+  --n-t70: var(--text-2);
+  --n-t65: var(--text-3);
+  --n-t60: var(--text-3);
+  --n-t55: var(--text-3);
+  --n-t45: var(--text-4);
+  --n-keep: var(--text);
+  --n-on-keep: var(--on-accent);
+  --n-seg: var(--seg-on);
+  --n-seg-on: #ffffff;
+  --n-key: var(--btn-2);
+  --n-x: #ffffff;
+}
+.shell.dv-theatre .npanel {
+  --n-card: var(--g-fill); --n-card-edge: var(--g-card-edge); --n-chip: var(--g-chip); --n-tab-on: var(--g-tab-on); --n-hover: var(--g-field);
+  --n-sep: var(--g-field); --n-t75: var(--g-t75); --n-t70: var(--g-t70); --n-t65: var(--g-t65); --n-t60: var(--g-t60); --n-t55: var(--g-t55);
+  --n-t45: var(--g-t45); --n-keep: var(--g-text); --n-on-keep: var(--g-chosen-text); --n-seg: var(--g-seg); --n-seg-on: var(--g-chosen);
+  --n-key: var(--g-chip); --n-x: var(--k-hover); --check-soft: var(--n-dk-check-soft); --check-line: var(--n-dk-check-line);
+  --done-soft: var(--n-dk-done-soft); --done-ink: var(--n-dk-done-ink); --done: var(--n-dk-done); --todo: var(--n-dk-todo);
+}
+
+/* A card's head, wherever a notes list shows (round 3, task N); the panel's own look follows. */
 .nt.nhead { align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .nt.nhead .t { flex: none; }
 .nt.non { grid-column: 2; gap: 6px; }
-.npanel .nt .from { font-size: var(--t-small); }
-.nav { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--on-accent); font: 700 var(--t-meta)/1 var(--sans); }
+.nav { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--on-accent); font: 700 var(--t-meta)/1 var(--sans); }
 .nav.you { background: var(--av-you); }
 .nav.guest { background: var(--av-guest); }
 .nav.agent { background: var(--av-agent); }
 .nby { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
 .nt .nby.guest { padding: 0; border-radius: 0; background: none; color: var(--text); font-size: inherit; }
-.nmk { flex: none; color: var(--text-3); font: 500 var(--t-small) var(--mono); }
+.nmk { flex: none; color: var(--text-3); font: 400 var(--t-small) var(--mono); }
 .nmk::before { content: "· "; }
 .note .nbadge.nchip { flex: none; margin: 0 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--done-soft); color: var(--done-ink); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
+.nnew { flex: none; margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--n-chip); color: var(--text); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
+
+/* The tab row: Notes (its count in bold), Activity and Picks as pills; the filter and the fold as 32 px icons at the right. */
+.npanel > .ntabs { height: auto; gap: 6px; padding: 12px 12px 10px 14px; border-bottom: 0; border-radius: 0; }
+.npanel .ntablist { gap: 6px; }
+.npanel .ntab { height: auto; gap: 4px; padding: 5px 10px; border-radius: var(--r-8); color: var(--n-t60); font: 500 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .ntab:hover { background: transparent; color: var(--text); }
+.npanel .ntab[aria-selected="true"] { background: var(--n-tab-on); color: var(--text); font-weight: 500; }
+.npanel .ntab .n { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; font: 700 var(--t-ui)/var(--lh) var(--sans); text-align: left; }
+.npanel .ntab:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.npanel .ntabs .ibtn, .npanel .ntabs .nfilter { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-8); background: transparent; color: var(--n-t70); cursor: pointer; }
+.npanel .ntabs .ibtn:hover, .npanel .ntabs .nfilter:hover { background: var(--n-hover); color: var(--text); }
+.npanel .ntabs .ibtn .ic { width: 16px; height: 16px; }
+.npanel .ntabs .nfilter > .ic { position: static; width: 16px; height: 16px; transform: none; pointer-events: none; }
+/* The browser's own menu, over the icon and as large: the icon is what shows, the list is what opens. */
+.npanel .ntabs .nfilter > .sel { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; color: transparent; font-size: var(--t-ui); opacity: 0; cursor: pointer; appearance: none; }
+.npanel .ntabs .nfilter > .sel option, .npanel .ntabs .nfilter > .sel optgroup { color: var(--k-text); background: var(--k-raised); }
+.npanel .ntabs .nfilter:has(> .sel:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.npanel .ntabs .nfilter .nfdot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+.npanel .ntabs .nfilter.on { color: var(--text); }
+.npanel .ntabs-all { height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--n-t60); font: 500 var(--t-small)/1 var(--sans); }
+.npanel .ntabs-all.on { background: var(--n-tab-on); color: var(--text); }
+
+/* The list: headed groups, 8 px between cards, 12 px in from the panel's sides. */
+.npanel .list { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 10px; scrollbar-width: thin; }
+.npanel .list > .none { padding: 4px 2px; color: var(--n-t55); }
+.ngrp { flex: none; margin: 4px 2px -2px; color: var(--n-t55); font: 400 var(--t-small)/var(--lh) var(--sans); }
+.list > .ngrp:first-child { margin-top: 4px; }
+
+/* A card: fill .065, edge .1, radius 14, padding 11/12. One head line (avatar, name, time, mark, what it is on; New and
+   Fixed in <v> or Kept · <v> at the right), then the words at 13.5 px. A fix to check is amber; the selected card has an
+   edge in the light blue (the mockup has no selected look). A grid, so Before/After and the fix check share a row. */
+.npanel .list .note { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 6px; flex: none; margin: 0; padding: 11px 12px; border: 1px solid var(--n-card-edge); border-radius: var(--r-14); background: var(--n-card); color: var(--text); font-size: var(--t-ui); line-height: var(--lh); }
+.npanel .list .note > * { grid-column: 1 / -1; min-width: 0; }
+.npanel .list .note:hover { background: var(--n-card); }
+.npanel .list .note.tocheck { border-color: var(--check-line); background: var(--check-soft); }
+.npanel .list .note[aria-current="true"] { border-color: var(--accent-2); box-shadow: none; }
+.npanel .nt.nhead { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; min-width: 0; padding-right: 0; }
+.npanel .nlead { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; flex: 1 1 auto; min-width: 0; min-height: 24px; }
+.npanel .nav { width: 24px; height: 24px; color: var(--on-accent); font: 700 var(--t-meta)/1 var(--sans); }
+.npanel .nby { color: var(--text); font-weight: 600; }
+.npanel .nt.nhead .t { flex: none; padding: 0; color: var(--n-t55); font: 400 var(--t-small)/var(--lh) var(--mono); }
+.npanel .nt.nhead .t:hover { color: var(--text); }
+.npanel .nmk { flex: none; color: var(--n-t55); font: 400 var(--t-small)/var(--lh) var(--mono); }
+/* Extras the mockup doesn't have, gone quiet: what the note is on (its scope), its format and the cut it came from, as dim
+   12 px text after the time; a line of its own only when it doesn't fit. */
+.npanel .nlead > .nt.non { display: inline-flex; flex: 0 1 auto; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; color: var(--n-t55); font-size: var(--t-small); line-height: var(--lh); }
+.npanel .nt.non .on, .npanel .nt.non .from { color: var(--n-t55); font-size: var(--t-small); }
+.npanel .nt.non .onpick:hover { color: var(--accent-2); }
+.npanel .nnew, .npanel .note .nbadge.nchip { flex: none; margin: 2px 0 0; padding: 2px 8px; border-radius: var(--r-pill); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
+.npanel .nnew { background: var(--n-chip); color: var(--text); }
+.npanel .note .nbadge.nchip { background: var(--done-soft); color: var(--done-ink); }
+.npanel .note .nx { margin-top: 5px; color: var(--text); font-size: var(--t-body); line-height: var(--lh); }
+.npanel .note.done .nx { color: var(--text); }
+.npanel .note > .nmore { justify-self: start; margin: 2px 0 0; }
+.npanel .note .nmarks, .npanel .note .shotref { margin-top: 3px; color: var(--n-t55); font-size: var(--t-small); }
+.npanel .note > .nbadge:not(.nchip) { margin-top: 6px; }
+.npanel .note > .att { margin-top: 8px; }
+/* The agent's reply, as the mockup's: its spark in a 24 px circle, the words at .75. */
+.npanel .note > .nthread { gap: 6px; margin-top: 8px; }
+.npanel .nline { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: start; color: var(--n-t75); font: 400 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .nline .ntext { padding-top: 3px; }
+.npanel .nline .ntime { padding-top: 4px; color: var(--n-t45); }
+.npanel .nline .nwho { width: 24px; height: 24px; margin: 0; border-radius: 50%; }
+.npanel .nline.agent .nwho { background: var(--av-agent); }
+.npanel .nline.agent .nwho svg.ic { width: 13px; height: 13px; color: var(--on-accent); }
+.npanel .nthread .nmore { margin-left: 32px; }
+/* The fix check, as the mockup's To check card: Before / After on the left, Send back and Keep (a white pill) on the right. */
+.npanel .note > .ncmp { grid-column: 1; justify-self: start; margin-top: 10px; }
+.npanel .note > .ncheck { grid-column: 2; display: flex; gap: 6px; margin-top: 10px; }
+.npanel .ncheck .nsendback { order: 1; }
+.npanel .ncheck .nkeep { order: 2; }
+.npanel .ncheck .btn { height: auto; min-height: 0; padding: 6px 12px; border: 0; border-radius: var(--r-9); font: 600 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .ncheck .nsendback { background: var(--n-chip); color: var(--text); }
+.npanel .ncheck .nkeep { background: var(--n-keep); color: var(--n-on-keep); }
+.npanel .ncheck .btn:hover { filter: brightness(1.08); }
+.npanel .ncmp .cmpseg { gap: 0; padding: 2px; border: 0; border-radius: var(--r-8); background: var(--n-seg); }
+.npanel .ncmp .cmpseg button { height: auto; padding: 3px 10px; border: 0; border-radius: var(--r-6); background: transparent; color: var(--n-t65); font: 500 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .ncmp .cmpseg button[aria-pressed="true"] { background: var(--n-seg-on); color: var(--n-on-keep); }
+.npanel .note > .nback { margin-top: 10px; }
+.npanel .note > .nmkrule { justify-self: start; margin-top: 8px; }
+.npanel .note > .nfmt { margin-top: 8px; }
+/* Done rings (an extra, gone quiet): the ring takes the avatar's place while the card is hovered or has focus; on a done note
+   it stays, as a small green tick on the avatar's corner, and grows back into the ring on hover. Nothing moves. */
+.npanel .list .note > .chk, .npanel .list .note > .nrm { grid-column: auto; grid-row: auto; }
+.npanel .note > .chk { position: absolute; z-index: 1; top: 11px; left: 12px; width: 24px; height: 24px; margin: 0; border-width: 2px; background: transparent; opacity: 0; transition: opacity 0.12s; }
+.npanel .note > .chk svg.ic { width: 13px; height: 13px; stroke: var(--on-done); }
+.npanel .note:is(:hover, :focus-within) > .chk, .npanel .note.done > .chk { opacity: 1; }
+.npanel .note:is(:hover, :focus-within) > .nhead .nav { opacity: 0; }
+.npanel .note.done:not(:hover, :focus-within) > .chk { top: 25px; left: 26px; width: 14px; height: 14px; border-width: 0; }
+.npanel .note.done:not(:hover, :focus-within) > .chk svg.ic { width: 9px; height: 9px; stroke-width: 3.5; }
+.npanel .note:not(.done) > .chk:hover svg.ic { opacity: 0.7; stroke: var(--todo); }
+.npanel .note.sent:not(.done) > .chk:hover svg.ic { stroke: var(--accent-2); }
+.npanel .note > .chk:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+/* The remove cross (Red, 4 Dec 2026): at the card's top right, on hover or focus and always on the selected card, a small
+   disc on the card's top edge, clear of the chips, so showing it moves nothing. */
+.npanel .note:has(> .nrm) .nhead { padding-right: 0; }
+.npanel .note > .nrm { top: -9px; right: 8px; z-index: 2; width: 20px; height: 20px; border: 1px solid var(--line-2); border-radius: 50%; background: var(--n-x); color: var(--text-2); box-shadow: 0 2px 6px var(--shadow); }
+.npanel .note > .nrm:hover, .npanel .note > .nrm:focus-visible { background: var(--n-x); color: var(--text); border-color: var(--text-3); }
+.npanel .note > .nrm svg.ic { width: 11px; height: 11px; }
 .nbadge.nchip .nfix { text-decoration: none; }
 .nbadge.nchip .nfix:hover { text-decoration: underline; }
-.nchip [data-tip] { --tip-side: below; --tip-size: small; }
+.nchip [data-tip], .nnew[data-tip] { --tip-side: below; --tip-size: small; }
+
+/* The note field at the panel's foot (Cutting room and Tracks): one 64 px box, the words at the top, and along its foot the
+   target chip, the page's tools (Draw) and the ↵ key. No mic: the desk has no dictation to put behind one. */
+.npanel .comp { gap: 8px; padding: 12px 12px 2px; border-top: 1px solid var(--n-sep); }
+.npanel .comp .cbox { position: static; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 64px; padding: 10px 8px 8px 12px; border: 1px solid var(--line-2); border-radius: var(--r-11); background: var(--field); }
+.npanel .comp .cbox:focus-within { border-color: var(--accent); }
+.npanel .comp .cbox > .input { display: block; min-height: 28px; height: auto; max-height: 160px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: var(--t-ui); line-height: var(--lh); resize: none; field-sizing: content; }
+.npanel .comp .cbox > .input:focus { border: 0; outline: none; }
+.npanel .comp .cbox > .input::placeholder { color: var(--n-t55); }
+.npanel .cfoot { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 26px; }
+.npanel .cfoot .dtool { flex: none; width: 26px; height: 26px; padding: 0; border-radius: var(--r-6); background: transparent; color: var(--n-t70); }
+.npanel .cfoot .dtool .ic { width: 15px; height: 15px; }
+.npanel .cfoot .dtool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-3); }
+.npanel .cfoot .ckey { flex: none; display: grid; place-items: center; height: 22px; margin-left: auto; padding: 0 7px; border: 0; border-radius: var(--r-6); background: var(--n-key); color: var(--n-t60); font: 500 var(--t-small)/1 var(--sans); cursor: pointer; }
+.npanel .cfoot .ckey:hover { color: var(--text); }
+.npanel .cfoot .ckey:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.npanel .cfoot [data-tip] { --tip-side: above; --tip-size: small; }
+.npanel .comp .fhint { margin: 0; color: var(--n-t55); font-size: var(--t-small); }
+
+/* The Send bar: one row, padding 12/14, the agent on the left and "Send 2 notes" on the right (radius 12 on the glass, 8 in
+   Cutting room and Tracks). A line above it only where the note field isn't. */
+.npanel > .nfoot, .npanel > .nfoot.agentfoot { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--n-sep); border-radius: 0; }
+.npanel:has(> #npanel-notes:not([hidden]) .comp:not([hidden])) > .nfoot { border-top: 0; }
+.npanel > .nfoot > .sendagain { flex: 1 0 100%; }
+.npanel > .nfoot > .sendbtn { flex: none; height: auto; margin-left: auto; padding: 8px 14px; border: 0; border-radius: var(--r-8); background: var(--accent); color: var(--on-accent); font: 600 var(--t-ui)/var(--lh) var(--sans); }
+.npanel > .nfoot > .sendbtn:hover { background: var(--accent-hover); }
+.shell.dv-theatre .npanel > .nfoot > .sendbtn { padding: 10px 16px; border-radius: var(--r-12); }
+.npanel > .nfoot .sendagain .sendbtn { justify-content: center; height: 32px; border-radius: var(--r-8); }
 /* The Picks tab: a row per sound with a take in use. */
 .pklist { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; }
 .pkempty { padding: 14px 12px; color: var(--text-3); font-size: var(--t-ui); }

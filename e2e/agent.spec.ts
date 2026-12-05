@@ -188,11 +188,43 @@ test("a Codex turn that ends in an error shows failed, with Codex's words in the
 const panel = (page: Page): Locator => page.getByRole("complementary", { name: "Notes panel" });
 const foot = (page: Page): Locator => panel(page).locator(".nfoot");
 const row = (page: Page): Locator => foot(page).locator(".agentrow");
-const toggle = (page: Page): Locator => foot(page).getByRole("switch", { name: "Send to AI" });
-const who = (page: Page): Locator => foot(page).locator(".awho");
+// Design package, task N: the row is one button that names the agent and opens the menu; the switch and the who-line
+// moved into the menu (the switch is its last arrow-key row), and the who-line is also the button's tooltip.
+const agentBtn = (page: Page): Locator => row(page).locator(".aname");
+const toggle = (page: Page): Locator => agentMenu(page).getByRole("menuitemcheckbox", { name: "Send to AI" });
+const who = (page: Page): Locator => agentMenu(page).locator(".awho");
 // Send itself, not Send again (I3, §35.7), which shares its look.
 const sendBtn = (page: Page): Locator => foot(page).locator(".sendbtn:not([aria-label^=\"Send again\"])");
 const agentMenu = (page: Page): Locator => page.getByRole("menu", { name: "Send to AI" });
+
+/** Opens the agent menu, when it's shut. */
+async function openMenu(page: Page): Promise<void> {
+  if (!(await agentMenu(page).count())) await agentBtn(page).click();
+  await expect(agentMenu(page)).toBeVisible();
+}
+/** Shuts the agent menu, when it's open. */
+async function closeMenu(page: Page): Promise<void> {
+  if (await agentMenu(page).count()) await page.keyboard.press("Escape");
+  await expect(agentMenu(page)).toHaveCount(0);
+}
+/** The switch is on or off, read in the menu (shut again after, if it was shut). */
+async function switchIs(page: Page, on: boolean): Promise<void> {
+  const was = (await agentMenu(page).count()) > 0;
+  await openMenu(page);
+  await expect(toggle(page)).toHaveAttribute("aria-checked", String(on));
+  if (!was) await closeMenu(page);
+}
+/** Turns the switch in the menu, then shuts the menu. */
+async function flip(page: Page): Promise<void> {
+  await openMenu(page);
+  await toggle(page).click();
+  await closeMenu(page);
+}
+/** The who-line: the menu's line under the switch while it's open, the agent button's tooltip while it's shut. */
+async function whoSays(page: Page, text: string | RegExp, opts?: { timeout?: number }): Promise<void> {
+  if (await agentMenu(page).count()) await expect(who(page)).toHaveText(text, opts);
+  else await expect(agentBtn(page)).toHaveAttribute("data-tip", text, opts);
+}
 
 /** A cut and one note to send; Send to AI on for Claude Code unless `on` is false. */
 async function withNote(rushes: AgentRushes, on = true): Promise<void> {
@@ -221,11 +253,11 @@ function inside(inner: { x: number; y: number; width: number; height: number }, 
 const overlap = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-/** The row, Send (while something waits) and the who-line are on screen, inside the foot, one above the other with no
- *  overlap; nothing spills. */
+/** The row and Send (while something waits) are on screen, inside the foot, side by side with no overlap (design
+ *  package, task N: the who-line moved into the menu); nothing spills. */
 async function footFits(page: Page): Promise<void> {
   const f = (await foot(page).boundingBox())!;
-  const parts = [row(page), ...((await sendBtn(page).count()) ? [sendBtn(page)] : []), who(page)];
+  const parts = [row(page), ...((await sendBtn(page).count()) ? [sendBtn(page)] : [])];
   const boxes = [];
   for (const p of parts) boxes.push((await p.boundingBox())!);
   for (const b of boxes) {
@@ -233,9 +265,9 @@ async function footFits(page: Page): Promise<void> {
     expect(b.height).toBeGreaterThan(8);
     inside(b, f);
   }
-  // Each above the next, none overlapping.
+  // Side by side, the row on the left, none overlapping.
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) expect(overlap(boxes[i], boxes[j])).toBe(false);
-  for (let i = 0; i + 1 < boxes.length; i++) expect(boxes[i].y + boxes[i].height).toBeLessThanOrEqual(boxes[i + 1].y + 0.5);
+  for (let i = 0; i + 1 < boxes.length; i++) expect(boxes[i].x + boxes[i].width).toBeLessThanOrEqual(boxes[i + 1].x + 0.5);
   inside(f, (await panel(page).boundingBox())!);
   // No word cut off or pushed out of its box.
   expect(await foot(page).evaluate((el) => [el, ...el.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map((e) => e.className))).toEqual([]);
@@ -259,18 +291,26 @@ test("switch row shows the agent and turns off", async ({ page, startWithAgent }
   await videoReady(page);
   await expect(row(page)).toBeVisible();
   await expect(row(page).getByRole("button", { name: "Send to AI · Claude Code" })).toBeVisible();
-  await expect(row(page).getByRole("button", { name: "Send to AI · Claude Code" }).locator("svg.ic")).toBeVisible();
+  // Its spark, and the chevron that says it opens a menu (design package, task N).
+  await expect(row(page).getByRole("button", { name: "Send to AI · Claude Code" }).locator("svg.ic")).toHaveCount(2);
+  await expect(row(page).getByRole("button", { name: "Send to AI · Claude Code" }).locator("svg.ic").first()).toBeVisible();
+  await whoSays(page, "Edits files in this project, asks before commands");
+  await footFits(page);
+  await shootFoot(page, "row-on-1440");
+  // The switch and the who-line are in the menu, the switch its last row.
+  await openMenu(page);
   await expect(toggle(page)).toBeVisible();
   await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
   await expect(who(page)).toHaveText("Edits files in this project, asks before commands");
   await expect(who(page)).toBeVisible();
   expect(await who(page).evaluate((el) => getComputedStyle(el).fontSize)).toBe("12px");
-  await footFits(page);
-  await shootFoot(page, "row-on-1440");
+  await menuFits(page);
   await toggle(page).click();
   await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
   await expect(who(page)).toHaveText("Copies a prompt for your own chat");
   expect((await rushes.api("GET", "/api/agent")).status.on).toBe(false);
+  await closeMenu(page);
+  await whoSays(page, "Copies a prompt for your own chat");
   // Off, the row still names the agent, and Send is as it was.
   await expect(row(page).getByRole("button", { name: "Send to AI · Claude Code" })).toBeVisible();
   await expect(sendBtn(page)).toHaveAccessibleName("Send 1");
@@ -306,7 +346,7 @@ test("agent menu changes permissions and removes a rule", async ({ page, startWi
   await menu.getByRole("menuitemradio", { name: "Manual" }).click();
   await expect(menu.getByRole("menuitemradio", { name: "Manual" })).toHaveAttribute("aria-checked", "true");
   await expect(menu.getByRole("menuitemradio", { name: "Accept edits" })).toHaveAttribute("aria-checked", "false");
-  await expect(who(page)).toHaveText("Asks before everything");
+  await whoSays(page, "Asks before everything");
   await menu.getByRole("menuitem", { name: "Remove Always for npx hyperframes here" }).click();
   await expect(menu.getByText("No Always rules yet", { exact: true })).toBeVisible();
   await expect(menu.getByText("Always for npx hyperframes here", { exact: true })).toHaveCount(0);
@@ -341,7 +381,7 @@ test("Set up Send to AI opens the first-Send sheet, and picking an agent turns i
   const setUp = row(page).getByRole("button", { name: "Set up Send to AI" });
   await expect(setUp).toBeVisible();
   await expect(toggle(page)).toHaveCount(0);
-  await expect(who(page)).toHaveText("Copies a prompt for your own chat");
+  await whoSays(page, "Copies a prompt for your own chat");
   await footFits(page);
   await shootFoot(page, "row-setup-1440");
   await setUp.click();
@@ -352,8 +392,8 @@ test("Set up Send to AI opens the first-Send sheet, and picking an agent turns i
   await primary(page, "Send to Claude Code").click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(row(page).getByRole("button", { name: "Send to AI · Claude Code" })).toBeVisible();
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
-  await expect(who(page)).toHaveText(/^Edits files in this project, asks before commands/);
+  await switchIs(page, true);
+  await whoSays(page, /^Edits files in this project, asks before commands/);
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: true, agent: "claude", asked: true });
   // A note was waiting, and the sheet's button says Send: it went to the agent.
   await expect(page.locator(".toast")).toHaveText(/^(Sent to|Starting) Claude Code$/);
@@ -387,12 +427,12 @@ test("Start a fresh conversation shows once there is one, and drops it", async (
   await page.goto(rushes.url);
   await videoReady(page);
   await rushes.api("POST", "/api/batches", {});
-  await expect(who(page)).toHaveText("Edits files in this project, asks before commands · next Send continues the conversation", { timeout: 10_000 });
+  await whoSays(page, "Edits files in this project, asks before commands · next Send continues the conversation", { timeout: 10_000 });
   await row(page).getByRole("button", { name: "Send to AI · Claude Code" }).click();
   const fresh = agentMenu(page).getByRole("menuitem", { name: "Start a fresh conversation" });
   await expect(fresh).toBeVisible();
   await fresh.click();
-  await expect(who(page)).toHaveText("Edits files in this project, asks before commands");
+  await whoSays(page, "Edits files in this project, asks before commands");
   expect((await rushes.api("GET", "/api/agent")).status.session).toBeNull();
 });
 
@@ -405,7 +445,7 @@ test("with nothing waiting the foot keeps the row: Set up, then off and on again
   await expect(sendBtn(page)).toHaveCount(0);
   const setUp = row(page).getByRole("button", { name: "Set up Send to AI" });
   await expect(setUp).toBeVisible();
-  await expect(who(page)).toHaveText("Copies a prompt for your own chat");
+  await whoSays(page, "Copies a prompt for your own chat");
   await footFits(page);
   await shootFoot(page, "empty-setup-1440");
   // Nothing waits: the sheet sets Send to AI up and sends nothing, and its button says so (I3).
@@ -415,22 +455,22 @@ test("with nothing waiting the foot keeps the row: Set up, then off and on again
   await expect(sheet(page).getByRole("button", { name: "Send to Claude Code" })).toHaveCount(0);
   await primary(page, "Use Claude Code").click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
+  await switchIs(page, true);
   expect((await rushes.api("GET", "/api/batches/latest").catch(() => null))?.batch ?? null).toBeNull();
   // Off with nothing waiting: the row stays where it was, so the switch can turn it on again.
-  const before = (await toggle(page).boundingBox())!;
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
-  await expect(toggle(page)).toBeVisible();
-  await expect(who(page)).toHaveText("Copies a prompt for your own chat");
-  const after = (await toggle(page).boundingBox())!;
+  const before = (await agentBtn(page).boundingBox())!;
+  await flip(page);
+  await switchIs(page, false);
+  await expect(agentBtn(page)).toBeVisible();
+  await whoSays(page, "Copies a prompt for your own chat");
+  const after = (await agentBtn(page).boundingBox())!;
   expect(Math.abs(after.x - before.x) + Math.abs(after.y - before.y)).toBeLessThanOrEqual(1);
   await expect(sendBtn(page)).toHaveCount(0);
   await footFits(page);
   await shootFoot(page, "empty-off-1440");
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
-  await expect(who(page)).toHaveText("Edits files in this project, asks before commands");
+  await flip(page);
+  await switchIs(page, true);
+  await whoSays(page, "Edits files in this project, asks before commands");
   expect((await rushes.api("GET", "/api/agent")).status.on).toBe(true);
   await footFits(page);
   await shootFoot(page, "empty-on-1440");
@@ -439,8 +479,8 @@ test("with nothing waiting the foot keeps the row: Set up, then off and on again
   await expect(row(page)).toBeVisible();
   await footFits(page);
   await shootFoot(page, "empty-on-900");
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
+  await flip(page);
+  await switchIs(page, false);
   await footFits(page);
   await shootFoot(page, "empty-off-900");
 });
@@ -465,8 +505,10 @@ test("Remove by keyboard keeps focus in the menu", async ({ page, startWithAgent
       if (!el || !el.closest('[role="menu"][aria-label="Send to AI"]')) return null;
       return `${el.getAttribute("role")}: ${el.getAttribute("aria-label") ?? el.textContent}`;
     });
-  // The last row is the last rule's Remove.
+  // The last row is the switch (design package, task N); the one above it is the last rule's Remove.
   await page.keyboard.press("End");
+  await expect.poll(focused).toBe("menuitemcheckbox: Send to AI");
+  await page.keyboard.press("ArrowUp");
   await expect.poll(focused).toBe("menuitem: Remove Always for web requests here");
   await page.keyboard.press("Enter");
   await expect(menu.getByText("Always for web requests here", { exact: true })).toHaveCount(0);
@@ -750,8 +792,8 @@ test("after Copy a prompt, a project whose agent.json says on shows the switch o
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: false, agent: "claude", asked: true });
   await page.goto(rushes.url);
   await videoReady(page);
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
-  await expect(who(page)).toHaveText("Copies a prompt for your own chat");
+  await switchIs(page, false);
+  await whoSays(page, "Copies a prompt for your own chat");
   await footFits(page);
   await shootFoot(page, "forged-on-reads-off-1440");
   await sendBtn(page).click();
@@ -807,7 +849,7 @@ test("not signed in falls back to the dialog with Set up", async ({ page, startW
   const copied = await watchClipboard(page);
   await page.goto(rushes.url);
   await videoReady(page);
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
+  await switchIs(page, true);
   await sendBtn(page).click();
   // Nothing was started: today's dialog, with why above the prompt.
   await expect(sentPop(page)).toBeVisible();
@@ -956,7 +998,7 @@ test("Send to <A> asks to notify in the key press itself, and saves Manual", asy
   expect(await notifyAsked()).toEqual(["keydown"]);
   // What was picked is what is kept: the user's own rules file, read back through the status.
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: true, agent: "claude", asked: true, permissions: "ask-all" });
-  await expect(who(page)).toHaveText(/^Asks before everything/);
+  await whoSays(page, /^Asks before everything/);
 });
 
 test("Escape while Send to <A> is on its way doesn't cancel it into a send: the sheet finishes what it started", async ({ page, startWithAgent }) => {
@@ -1474,8 +1516,9 @@ async function noteFits(page: Page, c: Locator): Promise<void> {
   for (const b of r.parts) {
     expect(b!.width).toBeGreaterThan(40);
     inside(b!, r.card);
-    // In the text column, right of the circle: never under it.
-    expect(b!.x).toBeGreaterThanOrEqual(r.chk.x + r.chk.width);
+    // Design package, task N: the circle lies over the avatar in the head row. The badge sits right of it on that row,
+    // and the thread takes the card's full width below it: never under the circle.
+    expect(b!.x >= r.chk.x + r.chk.width - 0.5 || b!.y >= r.chk.y + r.chk.height - 0.5).toBe(true);
   }
   // Nothing cut off or scrolled sideways.
   expect(r.spill).toEqual([]);
@@ -1597,8 +1640,10 @@ test("a note with no agent activity is as it was: no badge, thread or box", asyn
   expect(await c.evaluate((el) => [...el.children].map((e) => e.className))).toEqual(["chk", "nt nhead", "nx", "nrm"]);
   // Its height is the circle's row and the text's, nothing more.
   const [box, nt, nx] = [(await c.boundingBox())!, (await c.locator(".nt").boundingBox())!, (await c.locator(".nx").boundingBox())!];
-  expect(box.y + box.height - (nx.y + nx.height)).toBeLessThanOrEqual(11.5);
-  expect(nx.y - (nt.y + nt.height)).toBeLessThanOrEqual(2.5);
+  // Design package, task N: the mockup's card has 11 px of padding under the text, inside a 1 px edge.
+  expect(box.y + box.height - (nx.y + nx.height)).toBeLessThanOrEqual(12.5);
+  // Design package, task N: the mockup's 5 px between the head row and the note's words.
+  expect(nx.y - (nt.y + nt.height)).toBeLessThanOrEqual(5.5);
 });
 
 test("a long thread shows its last three, wraps, and Fixed in v2 goes to the fix", async ({ page, rushes }) => {
@@ -1965,7 +2010,7 @@ test("set up on one project, a new project starts on with no sheet, and Send goe
   await page.goto(rushes.url);
   await videoReady(page);
   await expect(row(page).getByRole("button", { name: "Set up Send to AI" })).toHaveCount(0);
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
+  await switchIs(page, true);
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: true, agent: "claude", asked: true });
   await sendBtn(page).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -1984,13 +2029,13 @@ test("notes copied while Send to AI was off are offered to the agent once it is 
   await primary(page, "Next").click();
   await primary(page, "Send to Claude Code").click();
   await expect(toastEl(page)).toHaveText(/^(Sent to|Starting) Claude Code$/);
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
+  await switchIs(page, true);
   // That first note is done (the fake agent's turn doesn't answer it), so nothing else waits for Send again.
   await expect.poll(async () => (await rushes.api("GET", "/api/agent")).status.phase, { timeout: 10_000 }).not.toBe("working");
   for (const n of (await rushes.api("GET", "/api/notes")).notes) await rushes.api("PATCH", `/api/notes/${n.id}`, { status: "done" });
   // The user switches Send to AI off, writes two notes and sends: the prompt is copied, nothing goes to the agent.
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "false");
+  await flip(page);
+  await switchIs(page, false);
   for (const text of ["Hold the title longer.", "Softer music under the end card."]) {
     await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text });
   }
@@ -2002,8 +2047,8 @@ test("notes copied while Send to AI was off are offered to the agent once it is 
   // While off, the prompt is theirs to paste: nothing is offered.
   await expect(foot(page).locator(".sendagain")).toHaveCount(0);
   // Turned on: the two notes are offered to Claude Code, saying they were copied.
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
+  await flip(page);
+  await switchIs(page, true);
   await expect(foot(page).locator(".sendagain-why")).toHaveText("2 notes were copied as a prompt, not sent to Claude Code");
   const prompts = async () => (await readAgentLog(rushes.agentLog)).filter((m) => m.method === "session/prompt").length;
   const before = await prompts();
@@ -2028,7 +2073,7 @@ test("Copy a prompt on one project: a new project asks nothing and Send copies a
   await page.goto(rushes.url);
   await videoReady(page);
   // As after Copy a prompt on any project: off, with the row as the way back in.
-  await expect(who(page)).toHaveText("Copies a prompt for your own chat");
+  await whoSays(page, "Copies a prompt for your own chat");
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: false, asked: true });
   await sendBtn(page).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -2055,10 +2100,10 @@ test("the agent menu shows four permission rows, and picking Bypass shows its wa
   await expect(menu.getByText(BYPASS_WARNING, { exact: true })).toHaveCount(0);
   await menu.getByRole("menuitemradio", { name: "Auto" }).click();
   await expect(menu.getByRole("menuitemradio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
-  await expect(who(page)).toHaveText("Auto: Claude Code decides what to ask");
+  await whoSays(page, "Auto: Claude Code decides what to ask");
   await menu.getByRole("menuitemradio", { name: "Bypass" }).click();
   await expect(menu.getByText(BYPASS_WARNING, { exact: true })).toBeVisible();
-  await expect(who(page)).toHaveText("Bypass: nothing asks, nothing is checked");
+  await whoSays(page, "Bypass: nothing asks, nothing is checked");
   await menuFits(page);
   await shootFoot(page, "menu-bypass-1440");
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ permissions: "bypass" });
@@ -2103,7 +2148,7 @@ test("Auto chosen on one project is the default: a second project starts on, in 
   await page.goto(rushes.url);
   await videoReady(page);
   // On, with the Mac-wide permissions.
-  await expect(toggle(page)).toHaveAttribute("aria-checked", "true");
-  await expect(who(page)).toHaveText(/^Auto: Claude Code decides what to ask/);
+  await switchIs(page, true);
+  await whoSays(page, /^Auto: Claude Code decides what to ask/);
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: true, agent: "claude", asked: true, permissions: "auto" });
 });

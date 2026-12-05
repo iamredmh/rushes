@@ -1210,7 +1210,8 @@ test.describe("the notes panel", () => {
     await expect(notesPanel(page)).toBeVisible();
     await expect(sendButton(page)).toHaveCount(0);
     await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 0.5, text: "Hold the end card." });
-    await expect(sendButton(page)).toHaveText("Send1");
+    // Design package, task N: Send says what it sends, as in the mockup.
+    await expect(sendButton(page)).toHaveText("Send 1 note");
     await expect(sendButton(page)).toHaveAccessibleName("Send 1");
     // Its tooltip says what the count counts: what has not been sent yet.
     await expect(sendButton(page)).toHaveAttribute("data-tip", "Notes and edits on this film not sent yet, from every tab");
@@ -1358,7 +1359,8 @@ test.describe("the notes panel", () => {
     expect((await monitor(page).boundingBox())!.width).toBe(before.width);
     expect(drawer.x).toBeLessThan(before.x + before.width);
     expect(Math.round(drawer.x + drawer.width)).toBe(1000);
-    await notesPanel(page).getByRole("button", { name: "Hide the notes panel · N" }).click();
+    // Design package, task N: the panel's own fold, at the right of its tab row (the mockup's "Fold notes away").
+    await notesPanel(page).getByRole("button", { name: "Fold notes away · N" }).click();
     await expect(notesPanel(page)).toBeHidden();
     await panelToggle(page).click();
     await expect(notesPanel(page)).toBeVisible();
@@ -1788,20 +1790,23 @@ test("m4: after a note on the whole mix, the next note is on this frame again", 
   await expect.poll(async () => (await rushes.api("GET", "/api/notes?stage=picture")).notes.length).toBe(1);
 });
 
-// ---- final review I6: the target line names its target, on a line of its own ----
+// ---- final review I6: the target line names its target. Design package, task N: one chip under the note's words, the
+// menu, the time and the name on one line, a long name ending in an ellipsis with the whole name in its tooltip ----
 test.describe("the note's target line", () => {
-  test("at the panel's default width it names a take with its sound, and a shot, in full on their own line", async ({ page, rushes }) => {
+  test("at the panel's default width it names a take with its sound, and a shot, in full beside the menu", async ({ page, rushes }) => {
     await rushes.addCut();
     await rushes.api("PUT", "/api/videos/hero/shots", { shots: [{ name: "Opening wide", start: 0 }, { name: "The laptop lid", start: 2 }] });
     await rushes.addVariant("music", "B · Warm keys", { seconds: 4, freq: 330 });
     await page.goto(rushes.testUrl());
     await videoReady(page);
     expect(Math.round((await notesPanel(page).boundingBox())!.width)).toBe(360);
-    // This frame: the menu and the timecode on the first line, the shot on the second.
+    // This frame: the menu, the timecode and the shot, on one line.
     await expect(noteTargetWhen(page)).toHaveText("00:00:00:00");
     await expect(noteTargetName(page)).toHaveText("01 Opening wide");
     await expectReadableInRow(noteTargetName(page), noteTargetLine(page));
-    expect((await noteTargetName(page).boundingBox())!.y).toBeGreaterThan((await noteTargetMenu(page).boundingBox())!.y + 10);
+    const [nm, mn] = [(await noteTargetName(page).boundingBox())!, (await noteTargetMenu(page).boundingBox())!];
+    expect(Math.abs(nm.y + nm.height / 2 - (mn.y + mn.height / 2))).toBeLessThanOrEqual(3);
+    expect(nm.x).toBeGreaterThan(mn.x + mn.width);
     // A take on its tab, at a moment: "This moment" and the time, then the take with its sound.
     await openReviewTab(page, "Music");
     await takeName(page, "B · Warm keys").click();
@@ -1812,7 +1817,7 @@ test.describe("the note's target line", () => {
     await expectReadableInRow(noteTargetName(page), noteTargetLine(page));
   });
 
-  test("a long name wraps to a second line, then ends in an ellipsis with the whole name in its tooltip", async ({ page, rushes }) => {
+  test("a long name ends in an ellipsis on its one line, with the whole name in its tooltip", async ({ page, rushes }) => {
     // A read is named with its round: two long names make one name of three lines and more.
     const round = "Round 4 · The director's second pass, slower and warmer";
     const read = "Gerald, retimed to the new cut with every breath kept";
@@ -1826,9 +1831,9 @@ test.describe("the note's target line", () => {
     await expect(name).toHaveAttribute("data-tip", `Voice · ${round} · ${read}`);
     const lines = await name.locator(".ntclamp").evaluate((el) => {
       const lh = parseFloat(getComputedStyle(el).lineHeight);
-      return { lines: Math.round(el.clientHeight / lh), cut: el.scrollHeight > el.clientHeight };
+      return { lines: Math.round(el.clientHeight / lh), cut: el.scrollWidth > el.clientWidth };
     });
-    expect(lines).toEqual({ lines: 2, cut: true });
+    expect(lines).toEqual({ lines: 1, cut: true });
     // Inside the panel, whatever it holds.
     const [n, p] = [(await name.boundingBox())!, (await notesPanel(page).boundingBox())!];
     expect(n.x + n.width).toBeLessThanOrEqual(p.x + p.width);

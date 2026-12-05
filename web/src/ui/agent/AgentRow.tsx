@@ -1,9 +1,11 @@
-// §28, 5.3: the Send to AI row in the notes panel's foot, above Send. The agent's name opens the agent menu (AgentMenu);
-// the switch on the right turns Send to AI on and off. With no agent chosen the row is the way in, "Set up Send to AI".
-// Every change goes to the server, and the status it answers is folded in at once (the SSE event follows).
+// §28, 5.3: the agent in the notes panel's Send bar, left of Send. The agent's name opens the agent menu (AgentMenu). With
+// no agent chosen it is the way in, "Set up Send to AI". Every change goes to the server, and the status it answers is
+// folded in at once (the SSE event follows). Design package, task N (Red, 4 Dec 2026, the mockup's "✦ Claude Code ⌄"):
+// the Send to AI switch and the line saying what Send does now moved into the menu; the bar still says Off while it is
+// off, and the line is the name's tooltip.
 import type { MutableRef } from "preact/hooks";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { focusAfterRemove, menuAgents, menuRowCount, rowReady, rowText, setDeskPlatform } from "../../agent.js";
+import { agentName, focusAfterRemove, footLine, menuAgents, menuRowCount, rowReady, rowText, setDeskPlatform } from "../../agent.js";
 import { api, ApiError } from "../../api.js";
 import type { AgentId, AgentInfo, AgentRules, AgentStatus, AlwaysRule } from "../../types.js";
 import { Icon } from "../Icon.js";
@@ -117,17 +119,21 @@ export function AgentRow({ status, onSetUp, menu: opener, onStatus, toast }: Age
   // Until the sheet is answered the row is only the way in: no menu, no switch.
   const ready = rowReady(status);
   return (
-    <div class="agentrow">
+    <div class={`agentrow${ready && !status.on ? " off" : ""}`}>
       <span class="mwrap" ref={menu.wrap}>
         <button
           ref={menu.button}
           type="button"
           class="aname"
+          aria-label={text}
           aria-haspopup={ready ? "menu" : undefined}
           aria-expanded={menu.open}
+          data-tip={menu.open ? undefined : footLine(status)}
           onClick={() => (menu.open ? menu.close(false) : ready ? show() : onSetUp())}
         >
-          <span class="alabel">{text}</span>
+          <Icon name="spark" />
+          <span class="alabel">{ready ? agentName(status.agent) : text}</span>
+          {ready && !status.on && <span class="aoff">· Off</span>}
           {ready && <Icon name="chev" />}
         </button>
         {menu.open && (
@@ -141,12 +147,10 @@ export function AgentRow({ status, onSetUp, menu: opener, onStatus, toast }: Age
             onFresh={() => void fresh()}
             onPermissions={permissions}
             onRemove={(r) => void remove(r)}
+            onSwitch={() => void setup({ on: !status.on }, status.agent)}
           />
         )}
       </span>
-      {ready && (
-        <button type="button" role="switch" class="aswitch" aria-label="Send to AI" aria-checked={status.on} onClick={() => void setup({ on: !status.on }, status.agent)} />
-      )}
     </div>
   );
 }

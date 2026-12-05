@@ -103,7 +103,7 @@ export function NoteThread({ n }: { n: Note }) {
         <div key={i} class={`nline ${l.by}`}>
           {l.by === "user"
             ? <span class="nwho" role="img" aria-label="You, sending it back"><Icon name="undo" /></span>
-            : <span class="nwho" role="img" aria-label="Agent"><Icon name="reply" /></span>}
+            : <span class="nwho" role="img" aria-label="Agent"><Icon name="spark" /></span>}
           {/* The reply as written, its hidden characters spelled out (as an ask card's command), line by line. */}
           <span class="ntext" dir="auto">
             {threadParts(l.text).map((parts, j) => (

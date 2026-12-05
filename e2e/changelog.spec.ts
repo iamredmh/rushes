@@ -613,14 +613,15 @@ for (const width of [1440, 1280, 1100]) {
     // At 1100 px and wider the panel is the right-hand column, not a drawer.
     await expect(notesPanel(page)).toBeVisible();
     const row = await barRow(page);
-    // Notes, Activity, Picks (round 3, task N) and (§36) Proxies, on one line.
-    expect(row).toHaveLength(4);
+    // Notes, Activity and Picks (round 3, task N), on one line; Proxies is a view in the filter menu (design package, task N).
+    expect(row).toHaveLength(3);
     const mids = row.map((c) => c.mid);
     expect(Math.max(...mids) - Math.min(...mids), JSON.stringify(row)).toBeLessThanOrEqual(2);
     const [s, p] = [(await send.boundingBox())!, (await notesPanel(page).boundingBox())!];
     expect(s.x + s.width).toBeLessThanOrEqual(p.x + p.width); // in the panel's foot
     expect(s.y + s.height).toBeLessThanOrEqual(p.y + p.height);
-    expect((await page.locator(".npanel .ntabs").boundingBox())!.height).toBeLessThan(50);
+    // One line: the mockup's tab row is 54 px (12 px over and 10 px under the 32 px icon buttons; design package, task N).
+    expect((await page.locator(".npanel .ntabs").boundingBox())!.height).toBeLessThan(60);
     expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(50);
     // Nothing in the top bar spills out of it, and nothing in it spills out of its own box (a cut
     // button wider than its slot, a film's name past its button).
@@ -648,7 +649,8 @@ test("Send fills the foot of the notes panel, at the window's right, when there'
   await videoReady(page);
   const send = (await sendButton(page).boundingBox())!;
   const panel = (await notesPanel(page).boundingBox())!;
-  expect(Math.round(send.x + send.width)).toBe(Math.round(panel.x + panel.width) - 10);
+  // Design package, task N: the Send bar's 14 px of padding on the right, as in the mockup.
+  expect(Math.round(send.x + send.width)).toBe(Math.round(panel.x + panel.width) - 14);
   expect(panel.x + panel.width).toBeGreaterThan(1400);
 });
 

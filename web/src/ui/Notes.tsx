@@ -5,7 +5,7 @@ import { api, mediaUrl } from "../api.js";
 import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
 import type { Mark, Note } from "../types.js";
 import { markTitle, noteState, toCheck } from "../desk.js";
-import { groupNotes, markLabels, NOTE_GROUP_LABEL, noteAuthor } from "../noteCards.js";
+import { groupNotes, isNewNote, markLabels, NOTE_GROUP_LABEL, noteAuthor } from "../noteCards.js";
 import { recordUndo, removeNote, statusUndo } from "../undo.js";
 import { NoteBadge, NoteThread, type NotesAgent } from "./agent/NoteThread.js";
 import { FormatScope } from "./FormatScope.js";
@@ -92,8 +92,8 @@ export function FixCheck({ n, open, onOpen, onClose, keys = false, toast, onChan
     </form>
   ) : (
     <div class="ncheck" role="group" aria-label="Check the fix" onClick={stop} onKeyDown={stopPress}>
-      <button type="button" class="btn sm" data-tip={keys ? "Keep this fix · K" : "Keep this fix"} onClick={() => void keepFix(n, toast, onChanged)}>Keep</button>
-      <button type="button" class="btn sm" data-tip={keys ? "Not fixed: back to To do · X" : "Not fixed: back to To do"} onClick={onOpen}>Send back</button>
+      <button type="button" class="btn sm nkeep" data-tip={keys ? "Keep this fix · K" : "Keep this fix"} onClick={() => void keepFix(n, toast, onChanged)}>Keep</button>
+      <button type="button" class="btn sm nsendback" data-tip={keys ? "Not fixed: back to To do · X" : "Not fixed: back to To do"} onClick={onOpen}>Send back</button>
     </div>
   );
 }
@@ -160,31 +160,53 @@ export interface NotesProps {
    * and Tracks while the notes are closed), drawn there as one field. Null or left out: at the foot of the list.
    */
   dockAt?: HTMLElement | null;
-  /** Buttons inside the docked field, before Add (the Timeline's Draw). */
+  /** Buttons inside the docked field, before Add (the Timeline's Draw). Design package, task N: also along the foot of the
+   *  note field at the panel's foot. */
   dockTools?: ComponentChildren;
+  /** Task N: this project's last visit on this device (noteCards.ts lastVisit), for the New chip; null or left out: none. */
+  newSince?: number | null;
 }
 
 const FILTERS: readonly Filter[] = ["all", "todo", "done", "check"];
 const isFilter = (v: string): v is Filter => (FILTERS as readonly string[]).includes(v);
 
+const FILTER_WORDS: Readonly<Record<Filter, string>> = { all: "All", todo: "To do", done: "Done", check: "To check" };
+
 /**
  * All, To do and Done as one menu, for the notes panel's tab row (Red, round 2), where the Notes tab already counts to-dos.
- * To check, with its count, while any note waits for the user's check (or while it is the filter in use).
+ * To check, with its count, while any note waits for the user's check (or while it is the filter in use). Design package,
+ * task N (Red, 4 Dec 2026, the mockup's filter icon): drawn as an icon, the menu itself still the browser's own list over
+ * it; the filter in use is its tooltip, and a dot on the icon while it isn't All. Proxies, where there are proxies, is in
+ * the same menu as a view of the panel.
  */
-export function NoteFilterMenu({ filter, onChange, check = 0 }: { filter: Filter; onChange(f: Filter): void; check?: number }) {
+export function NoteFilterMenu({ filter, onChange, check = 0, proxies }: {
+  filter: Filter;
+  onChange(f: Filter): void;
+  check?: number;
+  proxies?: { open: boolean; onOpen(): void };
+}) {
+  const value = proxies?.open ? "proxies" : filter;
+  const tip = proxies?.open ? "Showing Proxies" : `Filter: ${FILTER_WORDS[filter]}`;
   return (
-    <span class="onwrap nfilter">
-      <select class="sel" aria-label="Filter notes" value={filter} onChange={(e) => {
+    <span class={`nfilter${filter !== "all" && !proxies?.open ? " on" : ""}`} data-tip={tip}>
+      <Icon name="filter" />
+      <select class="sel" aria-label="Filter notes" value={value} onChange={(e) => {
         const v = (e.target as HTMLSelectElement).value;
-        if (isFilter(v)) onChange(v);
+        if (v === "proxies") proxies?.onOpen();
+        else if (isFilter(v)) onChange(v);
         (e.target as HTMLSelectElement).blur();
       }}>
         <option value="all">All</option>
         <option value="todo">To do</option>
         <option value="done">Done</option>
         {(check > 0 || filter === "check") && <option value="check">{check > 0 ? `To check (${check})` : "To check"}</option>}
+        {proxies && (
+          <optgroup label="View">
+            <option value="proxies">Proxies</option>
+          </optgroup>
+        )}
       </select>
-      <Icon name="chev" />
+      {filter !== "all" && !proxies?.open && <i class="nfdot" aria-hidden="true" />}
     </span>
   );
 }
@@ -264,6 +286,8 @@ interface NoteCardProps {
   n: Note;
   /** Task N: the mark it carries on the picture, numbered ("Box 1"), or null. */
   mark: string | null;
+  /** Design package, task N: written by someone else since your last visit (isNewNote). */
+  isNew: boolean;
   atT: number | null;
   atTOut: number | null;
   atFrom: string | null;
@@ -280,7 +304,7 @@ interface NoteCardProps {
 }
 
 /** One card. It redraws only when what it shows changes; the selected card always does (its extra controls follow the page). */
-const NoteCard = memo(function NoteCard({ n, mark, atT, atTOut, atFrom, label, tag, selected, opened, backOpen, readOnly, version, ctx }: NoteCardProps) {
+const NoteCard = memo(function NoteCard({ n, mark, isNew, atT, atTOut, atFrom, label, tag, selected, opened, backOpen, readOnly, version, ctx }: NoteCardProps) {
   const c = ctx.current!;
   // Desk views, round 3 (Red, 4 Dec 2026): the card's head names who wrote it (an initial in a circle, then You, the guest
   // or the agent), its time, the mark it carries ("Box 1", as numbered on the picture) and, on the right, Fixed in <v> or
@@ -295,22 +319,28 @@ const NoteCard = memo(function NoteCard({ n, mark, atT, atTOut, atFrom, label, t
         <Icon name="check" />
       </button>
       <div class="nt nhead">
-        <span class={`nav ${who.kind}`} aria-hidden="true">{who.initial}</span>
-        {/* §39: a note a guest left on a share link names them. */}
-        {who.kind === "guest"
-          ? <span class="nby guest" data-tip="Left on a share link">{who.name} · guest</span>
-          : <span class="nby">{who.name}</span>}
-        {n.stage !== "storyboard" && <button class="t" onClick={() => atT !== null && ctx.current!.onSeek?.(atT, n)}>{noteTime(atT, atTOut)}</button>}
-        {mark && <span class="nmk">{mark}</span>}
+        {/* Design package, task N: one head line, as the mockup's. Who, the time and the mark on the left, and what the note
+            is on (its scope, format and the cut it came from) after them in dim text, wrapping to a line of its own only
+            when it doesn't fit; New and Fixed in <v> or Kept · <v> stay on the right of the first line. */}
+        <span class="nlead">
+          <span class={`nav ${who.kind}`} aria-hidden="true">{who.initial}</span>
+          {/* §39: a note a guest left on a share link names them. */}
+          {who.kind === "guest"
+            ? <span class="nby guest" data-tip="Left on a share link">{who.name} · guest</span>
+            : <span class="nby">{who.name}</span>}
+          {n.stage !== "storyboard" && <button class="t" onClick={() => atT !== null && ctx.current!.onSeek?.(atT, n)}>{noteTime(atT, atTOut)}</button>}
+          {mark && <span class="nmk">{mark}</span>}
+          {more && (
+            <span class="nt non">
+              {label && (c.onPick ? <button class="on onpick" onClick={() => ctx.current!.onPick?.(n)}>{label}</button> : <span class="on">{label}</span>)}
+              {tag && <span class={`ftag${tag === "All" ? " all" : ""}`}>{tag}</span>}
+              {atFrom && <span class="from">from {atFrom}</span>}
+            </span>
+          )}
+        </span>
+        {isNew && <span class="nnew" data-tip="New since you last opened this project">New</span>}
         {c.agent && <NoteBadge n={n} agent={c.agent} version={version} where="head" onSeek={(t, note) => ctx.current!.onSeek?.(t, note)} />}
       </div>
-      {more && (
-        <div class="nt non">
-          {label && (c.onPick ? <button class="on onpick" onClick={() => ctx.current!.onPick?.(n)}>{label}</button> : <span class="on">{label}</span>)}
-          {tag && <span class={`ftag${tag === "All" ? " all" : ""}`}>{tag}</span>}
-          {atFrom && <span class="from">from {atFrom}</span>}
-        </div>
-      )}
       {marksLabel(n.marks) && <div class="nmarks">{marksLabel(n.marks)}</div>}
       {n.shot && n.stage !== "storyboard" && <div class="shotref">Shot {shotLabel(n.shot.n)} · {n.shot.name}</div>}
       <div class={`nx${longNote(n.text) && !opened ? " folded" : ""}`}>{n.text}</div>
@@ -342,14 +372,14 @@ const NoteCard = memo(function NoteCard({ n, mark, atT, atTOut, atFrom, label, t
       )}
     </div>
   );
-}, (a, b) => !b.selected && !a.selected && a.n === b.n && a.mark === b.mark && a.atT === b.atT && a.atTOut === b.atTOut && a.atFrom === b.atFrom && a.label === b.label
+}, (a, b) => !b.selected && !a.selected && a.n === b.n && a.mark === b.mark && a.isNew === b.isNew && a.atT === b.atT && a.atTOut === b.atTOut && a.atFrom === b.atFrom && a.label === b.label
   && a.tag === b.tag && a.opened === b.opened && a.backOpen === b.backOpen && a.readOnly === b.readOnly && a.version === b.version
   && a.agentStatus === b.agentStatus && a.agentUnfinished === b.agentUnfinished && a.ctx === b.ctx);
 
 /** The notes column used on every tab: list, filter, done circles and the note box. */
 export function Notes({
   notes, version, placeholder, attachments, inputRef, toast, onAdd, onSeek, onPick, onChanged, onTextChange, target, marks, onLabel, fixedTimes, selectedId,
-  formatTag, cardExtra, formatScope, listFooter, readOnly, instead, filter: shownFilter, agent, cardCompare, sendBack, dockAt, dockTools,
+  formatTag, cardExtra, formatScope, listFooter, readOnly, instead, filter: shownFilter, agent, cardCompare, sendBack, dockAt, dockTools, newSince = null,
 }: NotesProps) {
   const [ownFilter, setFilter] = useState<Filter>("all");
   const filter = shownFilter ?? ownFilter;
@@ -516,6 +546,10 @@ export function Notes({
       <Icon name="send" />
     </button>
   );
+  // Task N: at the panel's foot, Add is the mockup's ↵ key, at the end of the field's foot row.
+  const addKey = (
+    <button type="button" class="ckey" data-tip="Add note  ↵" aria-label="Add note" onClick={() => void submit()}>↵</button>
+  );
   const composer = (docked: boolean) =>
     docked ? (
       <div class="comp dcomp" hidden={readOnly}>
@@ -535,35 +569,42 @@ export function Notes({
         {scope && <span class="dscope" data-tip={formatScope!.hint}>{scope}</span>}
       </div>
     ) : (
+      // Design package, task N (the mockup's note field at the panel's foot): one box, the words at the top and along its
+      // foot the target as a small chip (its menu, the time and what it is on, the whole label in its tooltip), the page's
+      // tools (Draw on the Timeline) and the ↵ key that adds the note. Marks, the format switch and anything waiting to be
+      // attached stay above the box; the format's hint under it.
       <div class="comp" hidden={readOnly}>
-        {target && (
-          <div class="row ntarget" role="group" aria-label="Note target">
-            {targetMenu}
-            {(() => {
-              // The first line: the menu and the time; the second: the name, which wraps to two lines before it is cut
-              // short, whole in its tooltip. The name is left out while it only repeats the menu's choice. The parts
-              // read as one label (with " · " between them) to anything that reads the line's text.
-              const when = target.when ?? null;
-              const name = target.name ?? (when === null ? target.label : "");
-              const showName = name !== "" && name !== target.menu?.options.find((o) => o.value === target.menu!.value)?.label;
-              if (when === null && !showName) return null;
-              return (
-                <span class="ntl" data-target="">
-                  {when !== null && <span class="ntwhen">{when}</span>}
-                  {when !== null && showName && <span class="ntsep"> · </span>}
-                  {showName && <span class="ntname tip-wrap tip-start" data-tip={name}><span class="ntclamp">{name}</span></span>}
-                </span>
-              );
-            })()}
-            {clearTarget}
-          </div>
-        )}
         {marksRow}
         {scope && <div class="row">{scope}</div>}
         {attachments && <div class="row">{attachments}</div>}
         <div class="cbox">
           {textBox(false)}
-          {addButton}
+          <div class="cfoot">
+            {target && (
+              <span class="ntarget" role="group" aria-label="Note target">
+                {targetMenu}
+                {(() => {
+                  // The menu's choice, then the time and the name (left out while it only repeats the menu's choice), cut
+                  // short on the one line; the parts read as one label (with " · " between them) to anything that reads it.
+                  const when = target.when ?? null;
+                  const name = target.name ?? (when === null ? target.label : "");
+                  const showName = name !== "" && name !== target.menu?.options.find((o) => o.value === target.menu!.value)?.label;
+                  if (when === null && !showName) return null;
+                  const whole = [when, showName ? name : null].filter((x) => x !== null).join(" · ");
+                  return (
+                    <span class="ntl" data-target="" data-tip={whole}>
+                      {when !== null && <span class="ntwhen">{when}</span>}
+                      {when !== null && showName && <span class="ntsep"> · </span>}
+                      {showName && <span class="ntname" data-tip={name}><span class="ntclamp">{name}</span></span>}
+                    </span>
+                  );
+                })()}
+                {clearTarget}
+              </span>
+            )}
+            {dockTools}
+            {addKey}
+          </div>
         </div>
         {formatScope && <p class="fhint">{formatScope.hint}</p>}
       </div>
@@ -589,6 +630,7 @@ export function Notes({
               key={n.id}
               n={n}
               mark={markNo.get(n.id) ?? null}
+              isNew={isNewNote(n, newSince)}
               atT={at.t}
               atTOut={at.tOut}
               atFrom={at.from}

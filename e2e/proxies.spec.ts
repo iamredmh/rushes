@@ -33,12 +33,18 @@ const isAccent = (b: Locator) =>
 test.describe("proxies you can choose and switch on (§36)", () => {
   test.skip(!hasFfmpeg, "needs ffmpeg and ffprobe");
 
-  test("the Proxies tab sits after Activity, with four quality checkboxes, 1080p Low ticked, and the two Make buttons", async ({ page, rushes }) => {
+  test("the Proxies view is in the notes panel's filter menu, with four quality checkboxes, 1080p Low ticked, and the two Make buttons", async ({ page, rushes }) => {
     await rushes.addCut();
     await page.goto(rushes.url);
+    // Design package, task N: the tabs are Notes, Activity and Picks; Proxies moved into the filter menu, as a view.
     const tabs = page.getByRole("tablist", { name: "Notes panel" }).getByRole("tab");
-    await expect(tabs).toHaveText(["Notes", "Activity", "Picks", "Proxies"]);
+    await expect(tabs).toHaveText(["Notes", "Activity", "Picks"]);
+    const filter = page.getByRole("combobox", { name: "Filter notes" });
+    await expect(filter.locator("optgroup[label='View'] option")).toHaveText(["Proxies"]);
     const panel = await openProxiesTab(page);
+    await expect(page.locator(".nfilter")).toHaveAttribute("data-tip", "Showing Proxies");
+    // No tab is chosen while Proxies shows.
+    for (const t of await tabs.all()) await expect(t).toHaveAttribute("aria-selected", "false");
     const presets = panel.getByRole("group", { name: "Quality" }).getByRole("checkbox");
     await expect(presets).toHaveCount(4);
     await expect(panel.getByRole("radio")).toHaveCount(0);
@@ -48,15 +54,10 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await expect(panel.getByRole("switch", { name: "Always make proxies for this project" })).toHaveAttribute("aria-checked", "false");
     await expect(panel.getByRole("button", { name: /Make proxies for this cut/ })).toContainText("1");
     await expect(panel.getByRole("button", { name: /Make proxies for all films/ })).toContainText("1");
-    // The arrows move across the tabs: Picks (round 3, task N) sits between Activity and Proxies.
-    await page.getByRole("tab", { name: "Proxies" }).press("ArrowLeft");
-    await expect(page.getByRole("tab", { name: "Picks" })).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("tab", { name: "Picks" }).press("ArrowLeft");
-    await expect(page.getByRole("tab", { name: /^Activity/ })).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("tab", { name: /^Activity/ }).press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Picks" })).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("tab", { name: "Picks" }).press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Proxies" })).toHaveAttribute("aria-selected", "true");
+    // Choosing a filter goes back to the notes.
+    await filter.selectOption("all");
+    await expect(page.getByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
+    await expect(panel).toBeHidden();
   });
 
   test("the Proxies tab works in the narrow drawer too", async ({ page, rushes }) => {
