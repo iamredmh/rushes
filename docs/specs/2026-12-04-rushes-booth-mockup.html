@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rushes Booth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a founder deciding how his own voiceover booth should behave inside the desk he is rebuilding
+   IDEA the Booth as one more Review tab of the new desk: same top bar, tool strip, transport and tracks; the prompter takes the notes panel's place
+   PICTURE a live 1440x900 desk you can drive in Theatre, Cutting room and Tracks: count-in, record, prompter, hold, pace, picture off, takes as tracks
+   COLOUR page in Rushes paper with Rushes blue; the desk in its own tokens (#1b1b1b ground, #232323 panels, Theatre glass, voice teal, playhead red)
+   TYPE Geist + Geist Mono for timecodes, as the desk
+   LAYOUT intro and keys, the desk scaled to fit, how it sits in each view, what has to be true, five calls, build order */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#111214);--card:light-dark(#fff,#1a1b1f);--line:light-dark(#e2e2dd,#2f3137);--ink:light-dark(#0e0f12,#e9eaec);--ink2:light-dark(#3a3d44,#c6c8cd);--muted:light-dark(#686c74,#9a9ca3);--blue:light-dark(#2a63e6,#6d9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,ui-sans-serif,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.4vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.025em;margin:0 0 10px;font-weight:700}
+h2{font-size:clamp(24px,2.8vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;color:var(--ink2);max-width:72ch}
+.small{font-size:14px;color:var(--muted)}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 14px;font-size:14px;color:var(--ink2);align-items:center}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+kbd{font:500 12.5px "Geist Mono",ui-monospace,monospace;min-width:24px;height:24px;padding:0 6px;display:inline-grid;place-items:center;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:0 1px 0 var(--line)}
+.vpick{display:flex;gap:8px;margin-left:auto}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card p,.card li{font-size:15px;color:var(--ink2)}
+.card ol,.card ul{margin:0;padding-left:20px}
+.card li{margin-bottom:6px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:14px}
+.q p{font-size:15px;color:var(--ink2);margin-bottom:10px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button,.pbtn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.opts button[aria-pressed=true],.pbtn[aria-pressed=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--bg))}
+.opts button:focus-visible,.pbtn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pick{font-size:13px;color:var(--blue);font-weight:600;margin-left:6px}
+.pbtn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.copyrow{display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.build{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+.stage{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 1px 0 var(--line),0 18px 50px -24px rgba(0,0,0,.5)}
+.stage:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media(max-width:980px){.cols,.build{grid-template-columns:minmax(0,1fr)}.vpick{margin-left:0}}
+
+/* ===== the desk, in its own tokens ===== */
+.desk{--k-bg:#1b1b1b;--k-app:#232323;--k-raised:#2e2e2e;--k-hover:#363636;--k-line:#3a3a3a;--k-text:#e8e8e8;--k-text-2:#a8a8a8;--k-text-3:#8a8a8a;--accent:#4c8dff;--accent-2:#7aa9ff;--vo:#3fb7a6;--ph:#ff4d4d;--rec:#ff4d4d;--todo:#f2b84b;--g-bg:rgba(22,22,26,.56);--g-edge:rgba(255,255,255,.14);--g-fill:rgba(255,255,255,.07);--g-hover:rgba(255,255,255,.12);--e:cubic-bezier(.2,.8,.2,1);
+position:absolute;left:0;top:0;width:1440px;height:900px;overflow:hidden;transform-origin:0 0;background:var(--k-bg);color:var(--k-text);font:13px/1.4 Geist,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
+.desk.th{background:#000}
+.desk *{box-sizing:border-box}
+.desk button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.desk button:focus-visible{outline:2px solid var(--accent-2);outline-offset:1px}
+.desk svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{font-family:"Geist Mono",ui-monospace,Menlo,monospace}
+.sp{flex:1}
+.el{position:absolute;transition:left .5s var(--e),top .5s var(--e),width .5s var(--e),height .5s var(--e),opacity .3s,border-radius .45s,background-color .45s,border-color .45s}
+.el.off{opacity:0;pointer-events:none}
+.th .glass{background:var(--g-bg);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);border:1px solid var(--g-edge);border-radius:18px;box-shadow:0 18px 40px -16px rgba(0,0,0,.6)}
+/* top bar */
+#top{display:flex;align-items:center;gap:8px;padding:0 10px;white-space:nowrap;z-index:6}
+.cr #top,.tk #top{background:var(--k-app);border-bottom:1px solid var(--k-line)}
+.chip{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;border-radius:10px;border:1px solid transparent;transition:background-color .45s,border-color .45s}
+.th .chip{height:44px;padding:0 12px;border-radius:14px;background:var(--g-bg);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-color:var(--g-edge)}
+.logo{width:22px;height:22px;border-radius:6px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.logo svg{width:12px;height:12px;fill:#fff}
+.chip b{font-weight:600}.chip .d{color:var(--k-text-2)}
+.pill{font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid var(--k-line);color:var(--k-text-2)}
+.segc{padding:3px;gap:2px;border-color:var(--k-line);background:var(--k-bg)}
+.segc>span,.segc>button{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;color:var(--k-text-2);font-weight:500}
+.segc>.on{background:var(--k-raised);color:var(--k-text);font-weight:600}
+.views .on{background:var(--accent);color:#fff}
+.th .segc>.on{background:rgba(255,255,255,.92);color:#111}
+.th .views .on{background:var(--accent);color:#fff}
+.views button .lb{max-width:0;overflow:hidden;white-space:nowrap;transition:max-width .4s var(--e)}
+.views button.on .lb{max-width:110px}
+.ibtn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--k-text-2)}
+.th .rvb .bt{display:inline}.rvb .bt{display:none;color:var(--k-text-2);font-weight:500}
+/* review tabs */
+#rtabs{display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--k-app);border-bottom:1px solid var(--k-line);z-index:5}
+.th #rtabs{opacity:0;pointer-events:none}
+.rt{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:8px;color:var(--k-text-2);font-weight:500;position:relative}
+.rt .n{font-family:"Geist Mono",monospace;font-size:12px}
+.rt .dt{width:6px;height:6px;border-radius:50%;background:var(--todo);position:absolute;right:4px;top:5px}
+.rt.on{background:var(--k-raised);color:var(--k-text);font-weight:600}
+.rt .rd{width:9px;height:9px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 2px rgba(255,77,77,.25)}
+/* tool strip */
+#tools{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;z-index:4}
+.cr #tools,.tk #tools{background:var(--k-app);border-right:1px solid var(--k-line)}
+.th #tools{opacity:0;pointer-events:none}
+#tools .ibtn.dim{opacity:.3}
+#tools .ibtn.on{background:var(--accent);color:#fff}
+#tools .sep{height:10px}
+/* monitor */
+#mon{z-index:1;background:#141414;border-bottom:1px solid var(--k-line)}
+.th #mon{background:#000;border:0}
+.mbar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--k-text-2);font-size:12px;border-bottom:1px solid #262626;white-space:nowrap}
+.mbar b{color:var(--k-text);font-weight:600}
+.th .mbar,.tk .mbar{display:none}
+.frame{position:absolute;overflow:hidden;background:#000;transition:left .5s var(--e),top .5s var(--e),width .5s var(--e),height .5s var(--e),opacity .3s}
+.frame svg{position:absolute;inset:0;width:100%;height:100%}
+.frame .tag{position:absolute;right:10px;bottom:10px;font:12px "Geist Mono",monospace;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px}
+.th .frame .tag{bottom:244px;right:30px}
+.frame .silent{position:absolute;left:10px;bottom:10px;font-size:12px;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;color:#d6d6d6}
+.th .frame .silent{left:30px;bottom:244px}
+.shade{position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0) 16%,rgba(0,0,0,0) 62%,rgba(0,0,0,.55));opacity:0;transition:opacity .4s;pointer-events:none}
+.th .shade{opacity:1}
+.count{position:absolute;inset:0;display:none;place-items:center;font:700 120px/1 Geist,sans-serif;color:#fff;background:rgba(0,0,0,.4);z-index:3}
+.count.on{display:grid}
+.nopic .frame{opacity:0}
+.slate{position:absolute;inset:0;display:grid;place-items:center;color:var(--k-text-3);font-size:13px;opacity:0;transition:opacity .3s}
+.nopic .slate{opacity:1}
+.th.nopic .slate{opacity:0}
+/* dock (Theatre) */
+#dock{z-index:2}
+.cr #dock,.tk #dock{opacity:0;pointer-events:none}
+/* transport */
+#tr{display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3;white-space:nowrap}
+.cr #tr,.tk #tr{background:var(--k-app);border-bottom:1px solid var(--k-line)}
+.tc{font-size:14px}.tc small{color:var(--k-text-3);font-size:12px}
+.rec{width:34px;height:34px;border-radius:50%;border:2px solid var(--rec)!important;display:grid;place-items:center;flex:none}
+.rec i{width:18px;height:18px;border-radius:50%;background:var(--rec);transition:all .2s}
+.recording .rec i{width:12px;height:12px;border-radius:3px}
+.tb{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;background:var(--k-raised)!important;border:1px solid var(--k-line)!important;font-weight:500;color:var(--k-text)}
+.th .tb{background:var(--g-fill)!important;border-color:var(--g-edge)!important}
+.tb[aria-pressed=true]{background:rgba(76,141,255,.2)!important;border-color:var(--accent)!important}
+.tb:disabled{opacity:.35;cursor:default}
+.light{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--k-text-3);border:1px solid var(--k-line);border-radius:5px;padding:2px 6px}
+.recording .light{color:#fff;background:#d93636;border-color:#d93636}
+.micwrap{position:relative}
+.micb .dot{width:7px;height:7px;border-radius:50%;background:#55c082}
+.micb .dot.bt{background:var(--todo)}
+.meter{width:90px;height:6px;background:#333;border-radius:3px;overflow:hidden;position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--vo) 0 70%,var(--todo) 70% 88%,var(--rec) 88%);width:0}
+.menu{position:absolute;right:0;bottom:38px;width:300px;background:#262626;border:1px solid #444;border-radius:10px;padding:5px;display:none;z-index:20;box-shadow:0 16px 40px -12px rgba(0,0,0,.7);white-space:normal}
+.menu.on{display:block}
+.menu button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:7px}
+.menu button:hover,.menu button[aria-checked=true]{background:#333}
+.menu small{display:block;color:var(--k-text-3)}
+.menu .foot{padding:7px 10px 3px;color:var(--k-text-3);font-size:12px;border-top:1px solid #3a3a3a;margin-top:4px}
+/* tracks */
+#lanes{z-index:2;display:flex;flex-direction:column}
+.cr #lanes,.tk #lanes{background:var(--k-bg)}
+.row{display:grid;grid-template-columns:var(--lw,168px) minmax(0,1fr);border-bottom:1px solid #262626;position:relative}
+.th .row{border-color:rgba(255,255,255,.08)}
+.th .lab{border-color:rgba(255,255,255,.08)}
+.lab{display:flex;align-items:center;gap:8px;padding:0 10px;border-right:1px solid #262626;overflow:hidden;white-space:nowrap}
+.lab b{font-weight:600}.lab small{color:var(--k-text-3)}
+.lab .sw{width:8px;height:8px;border-radius:2px;background:var(--vo);flex:none}
+.trk{position:relative;margin:0 12px}
+.ruler{height:24px}
+.ruler .tk2{position:absolute;top:6px;font:11px "Geist Mono",monospace;color:var(--k-text-3);border-left:1px solid #3a3a3a;padding-left:4px;height:14px;line-height:14px}
+.srow{height:32px}
+.tall .srow{height:42px}
+.sec{position:absolute;top:7px;bottom:7px;border-radius:5px;background:rgba(63,183,166,.2);border:1px solid rgba(63,183,166,.55);color:#bfeee6;font:11px "Geist Mono",monospace;display:flex;align-items:center;padding:0 6px;overflow:hidden;white-space:nowrap}
+.sec.from{background:rgba(255,77,77,.2);border-color:var(--rec);color:#ffd0d0}
+.krow{height:32px}
+.tall .krow{height:var(--kh,58px)}
+.krow.used .lab b{color:var(--vo)}
+.kpick{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--k-text-3)!important;flex:none;position:relative}
+.kpick[aria-checked=true]{border-color:var(--vo)!important}
+.kpick[aria-checked=true]::before{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--vo)}
+.kplay{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--k-text-2);margin-left:auto}
+.wv{position:absolute;top:5px;bottom:5px;border-radius:5px;background:rgba(63,183,166,.1);border:1px solid rgba(63,183,166,.35);overflow:hidden}
+.krow.live .wv{background:rgba(255,77,77,.12);border-color:rgba(255,77,77,.5)}
+.krow:not(.used) .wv svg rect{fill:#5f8f88}
+.wv svg{position:absolute;inset:0;width:100%;height:100%}
+.prow{height:40px;display:none}
+.nopic .prow{display:grid}
+.shot{position:absolute;top:5px;bottom:5px;border-radius:4px;overflow:hidden}
+.shot span{position:absolute;left:4px;bottom:3px;font:11px "Geist Mono",monospace;background:rgba(0,0,0,.65);padding:0 4px;border-radius:3px}
+.more{padding:6px 12px;color:var(--k-text-3);font-size:12px;display:flex;gap:16px}
+.th .more{padding:6px 14px}
+.ph{position:absolute;top:0;bottom:0;width:1.5px;background:var(--ph);pointer-events:none;z-index:2}
+.th .ph{background:#fff}
+#plh{position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none}
+/* prompter */
+#prompt{z-index:3;display:flex;flex-direction:column;overflow:hidden}
+.cr #prompt,.tk #prompt{background:var(--k-app);border-left:1px solid var(--k-line)}
+.th #prompt{background:rgba(14,14,17,.74)}
+.phd{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-bottom:1px solid var(--k-line);white-space:nowrap;flex:none}
+.th .phd{border-color:var(--g-edge)}
+.phd b{font-size:14px}
+.phd .m{margin-left:auto;color:var(--k-text-3);font-size:12px}
+.ptx{position:relative;flex:1;overflow:hidden;cursor:pointer;background:#141414}
+.th .ptx{background:transparent}
+.lines{position:absolute;left:0;right:0;top:0;padding:0 clamp(26px,6%,64px);will-change:transform}
+.ln{font-size:var(--pf,30px);line-height:1.3;font-weight:500;color:#5e5e5e;padding:9px 0;transition:color .25s}
+.th .ln{color:rgba(255,255,255,.38)}
+.ln .dir{display:block;font-size:12.5px;font-style:italic;color:#6d8f8a;font-weight:400;margin-bottom:2px}
+.ln.cur{color:#fff}.ln.cur .dir{color:#7fd6c8}
+.ln.past{color:#3b3b3b}.th .ln.past{color:rgba(255,255,255,.18)}
+.ln .cue{display:block;height:3px;background:#333;border-radius:2px;margin-top:8px;overflow:hidden;opacity:0}
+.ln .cue i{display:block;height:100%;width:0;background:var(--vo)}
+.ln.next .cue{opacity:1}
+.guide{position:absolute;left:0;right:0;top:32%;border-top:1px dashed rgba(63,183,166,.55);pointer-events:none;z-index:2}
+.guide::before{content:"";position:absolute;left:8px;top:-7px;border:7px solid transparent;border-left-color:var(--vo)}
+.fade{position:absolute;left:0;right:0;height:48px;pointer-events:none;z-index:1}
+.fade.t{top:0;background:linear-gradient(#141414,rgba(20,20,20,0))}.fade.b{bottom:0;background:linear-gradient(rgba(20,20,20,0),#141414)}
+.th .fade{display:none}
+.held{position:absolute;right:12px;top:10px;z-index:3;background:var(--todo);color:#201500;font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px;display:none}
+.isheld .held{display:block}
+.pft{flex:none;border-top:1px solid var(--k-line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.th .pft{border-color:var(--g-edge)}
+.pseg{display:flex;padding:2px;border-radius:9px;background:var(--k-bg);border:1px solid var(--k-line)}
+.th .pseg{background:rgba(0,0,0,.3);border-color:var(--g-edge)}
+.pseg button{height:28px;padding:0 10px;border-radius:7px;color:var(--k-text-2);font-weight:500}
+.pseg button[aria-pressed=true]{background:var(--k-raised);color:var(--k-text);font-weight:600}
+.th .pseg button[aria-pressed=true]{background:rgba(255,255,255,.92);color:#111}
+.pace{display:flex;align-items:center;gap:4px}
+.pace button{width:28px;height:28px;border-radius:7px;background:var(--k-raised);border:1px solid var(--k-line);font-size:16px;font-weight:600}
+.th .pace button{background:var(--g-fill);border-color:var(--g-edge)}
+.pace button:disabled{opacity:.3;cursor:default}
+.pace .v{min-width:86px;text-align:center;font-size:12px;line-height:1.2}
+.pace .v small{display:block;color:var(--k-text-3);font-size:11px;font-family:Geist,sans-serif}
+/* the line between picture and prompter */
+#div{z-index:8;cursor:col-resize;display:grid;place-items:center;touch-action:none;outline:none}
+#div::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--k-line);transition:background .2s,width .2s}
+.th #div::before{background:transparent}
+#div i{position:relative;width:6px;height:44px;border-radius:3px;background:#4a4a4a;transition:background .2s}
+.th #div i{background:rgba(255,255,255,.35)}
+#div:hover::before,#div:focus-visible::before,.dragging #div::before{background:var(--accent);width:2px}
+#div:hover i,#div:focus-visible i,.dragging #div i{background:var(--accent)}
+#divtip{position:absolute;top:50%;left:50%;transform:translate(-50%,40px);white-space:nowrap;font:12px "Geist Mono",monospace;background:#000;border:1px solid #444;color:#ddd;padding:3px 8px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s}
+.dragging #divtip,#div:focus-visible #divtip{opacity:1}
+.dragging .el,.dragging .frame{transition:none!important}
+.dragging{cursor:col-resize}
+.narrow .tc small,.narrow .lab small{display:none}
+.narrow .meter{width:56px}
+.tc{flex:none}
+.tb.ico{width:30px;padding:0;justify-content:center}
+.tb.micb{width:auto;padding:0 8px;gap:5px}
+.chev{font-size:10px;color:var(--k-text-3)}
+.ibtn.tg[aria-pressed=true]{background:var(--k-raised);color:var(--k-text)}
+.th .ibtn.tg[aria-pressed=true]{background:rgba(255,255,255,.16);color:#fff}
+.cr .frame .silent,.tk .frame .silent{display:none}
+.mbar{overflow:hidden;text-overflow:ellipsis}
+.lab b{flex:none}
+.lab small{overflow:hidden;text-overflow:ellipsis}
+.sec{justify-content:center;padding:0}
+.nopic .menu{bottom:auto;top:38px}
+.menu .mh{padding:8px 10px 4px;font-size:11px;font-weight:600;color:var(--k-text-3)}
+.mseg{display:flex;gap:4px;padding:2px 6px 6px}
+.mseg button{flex:1;height:28px;border-radius:7px;background:#2e2e2e;text-align:center;padding:0}
+.mseg button[aria-pressed=true]{background:var(--accent);color:#fff}
+/* status, toast */
+#status{display:flex;align-items:center;gap:14px;padding:0 12px;font:12px "Geist Mono",monospace;color:var(--k-text-3);background:var(--k-app);border-top:1px solid var(--k-line);z-index:5}
+.th #status{opacity:0}
+#status .a{color:var(--accent-2)}
+#toast{z-index:30;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;border:1px solid rgba(242,184,75,.5);background:rgba(32,24,8,.92);color:#f3d39a;font-size:12.5px;opacity:0;pointer-events:none;transition:opacity .3s,top .5s var(--e)}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.el,.frame,.ln{transition:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Rushes Booth</h1>
+<p class="lede">The Booth, built into the new desk. It's one more Review tab, straight after Voice, but it gets its own layout: the picture and the prompter side by side, half the screen each, with your takes collected in a small tray under the picture. Drag the line between them to give either side more room. Turn the picture off and the tracks fill the left side.</p>
+<div class="keys">
+<span><kbd>Return</kbd> record / stop</span><span><kbd>Space</kbd> or click: pause / carry on</span><span>Scroll or <kbd>↑</kbd><kbd>↓</kbd> one line</span><span><kbd>−</kbd><kbd>=</kbd> pace</span><span><kbd>P</kbd> picture</span><span><kbd>L</kbd> redo line</span><span><kbd>[</kbd><kbd>]</kbd> move the line</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> views</span>
+<div class="vpick" role="group" aria-label="View"><button class="pbtn" data-v="th">Theatre</button><button class="pbtn" data-v="cr" aria-pressed="true">Cutting room</button><button class="pbtn" data-v="tk">Tracks</button></div>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Booth prototype: click, then use the keys">
+<div class="desk cr" id="desk">
+  <div class="el" id="dock"></div>
+  <div class="el" id="mon">
+    <div class="mbar"><b>Cut v12</b>&nbsp;Sound pass · no sound</div>
+    <div class="frame" id="frame">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3a6b"/><stop offset="1" stop-color="#e8a66a"/></linearGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4f7a"/><stop offset="1" stop-color="#10243d"/></linearGradient></defs>
+        <rect width="1600" height="900" fill="url(#sky)"/><circle cx="1000" cy="520" r="90" fill="#ffd59a"/><rect y="560" width="1600" height="340" fill="url(#sea)"/>
+        <g id="pan"><path d="M0 600 C300 470 520 520 760 590 S1300 450 1700 560 S2400 470 3200 600 V900 H0Z" fill="#203049"/><path d="M0 700 C260 620 500 660 820 720 S1500 600 1900 690 S2700 640 3200 720 V900 H0Z" fill="#141f30"/><path d="M0 800 C400 740 700 780 1100 820 S1900 760 2400 800 S2900 790 3200 820 V900 H0Z" fill="#0a111b"/></g>
+      </svg>
+      <div class="shade"></div>
+      <span class="silent">Picture only · no sound</span>
+      <span class="tag" id="tag">f0 · shot 01</span>
+      <div class="count" id="count">3</div>
+    </div>
+    <div class="slate">Picture off · press P to bring it back</div>
+  </div>
+  <div class="el" id="top">
+    <div class="chip"><span class="logo"><svg viewBox="0 0 10 10"><path d="M2 1.5 8.5 5 2 8.5Z"/></svg></span><b>Rushes demo</b><span class="d">Film</span><b>Meet the desk</b><span class="d">Cut <span class="mono" style="color:var(--accent-2)">v12</span> Sound pass</span><span class="pill">Latest</span></div>
+    <div class="sp"></div>
+    <div class="chip segc"><span><svg class="i"><use href="#i-list"/></svg>Plan</span><span class="on rvb"><svg class="i"><use href="#i-film"/></svg>Review<span class="bt">· Booth</span></span><span><svg class="i"><use href="#i-grid"/></svg>Assets</span></div>
+    <div class="sp"></div>
+    <div class="chip"><button class="ibtn tg" id="picb" aria-pressed="true" title="Picture · P" aria-label="Picture"><svg class="i"><use href="#i-pic"/></svg></button><span class="ibtn"><svg class="i"><use href="#i-eye"/></svg></span></div>
+    <div class="chip segc views"><button data-v="th" aria-label="Theatre"><svg class="i"><use href="#i-th"/></svg><span class="lb">&nbsp;Theatre</span></button><button data-v="cr" class="on" aria-label="Cutting room"><svg class="i"><use href="#i-cr"/></svg><span class="lb">&nbsp;Cutting room</span></button><button data-v="tk" aria-label="Tracks"><svg class="i"><use href="#i-tk"/></svg><span class="lb">&nbsp;Tracks</span></button></div>
+    <div class="chip"><span class="ibtn"><svg class="i"><use href="#i-note"/></svg></span><span class="ibtn">⋯</span></div>
+  </div>
+  <div class="el" id="rtabs">
+    <span class="rt"><svg class="i"><use href="#i-film"/></svg>Timeline</span>
+    <span class="rt"><svg class="i"><use href="#i-mic"/></svg>Voice <span class="n">3</span></span>
+    <span class="rt on"><span class="rd"></span>Booth</span>
+    <span class="rt"><svg class="i"><use href="#i-music"/></svg>Music <span class="n">1</span></span>
+    <span class="rt"><svg class="i"><use href="#i-bolt"/></svg>Effects <span class="n">1</span></span>
+  </div>
+  <div class="el glass" id="tools">
+    <span class="ibtn on"><svg class="i"><use href="#i-ptr"/></svg></span><span class="ibtn"><svg class="i"><use href="#i-note"/></svg></span><span class="ibtn"><svg class="i"><use href="#i-range"/></svg></span>
+    <span class="ibtn dim"><svg class="i"><use href="#i-box"/></svg></span><span class="ibtn dim"><svg class="i"><use href="#i-pin"/></svg></span><span class="ibtn dim"><svg class="i"><use href="#i-pen"/></svg></span><span class="ibtn dim"><svg class="i"><use href="#i-cam"/></svg></span>
+    <span class="sep"></span><span class="ibtn"><svg class="i"><use href="#i-undo"/></svg></span>
+  </div>
+  <div class="el" id="tr">
+    <span class="tc mono" id="clock">0:00.0<small> / 0:40.00</small></span>
+    <span class="sp"></span>
+    <button class="tb ico" id="reh" title="Rehearse: plays the cut and rolls the script without recording" aria-label="Rehearse"><svg class="i"><use href="#i-play"/></svg></button>
+    <button class="rec" id="rec" title="Record · Return" aria-label="Record (Return)"><i></i></button>
+    <span class="light">REC</span>
+    <span class="sp"></span>
+    <span class="meter" title="Input level"><i id="lvl"></i></span>
+    <div class="micwrap"><button class="tb ico micb" id="micb" title="Microphone and count-in" aria-label="Microphone and count-in" aria-haspopup="true" aria-expanded="false"><span class="dot" id="micdot"></span><svg class="i"><use href="#i-mic"/></svg><span class="chev">▾</span></button><div class="menu" id="menu" role="menu"></div></div>
+  </div>
+  <div class="el" id="lanes">
+    <div class="row ruler"><div class="lab"></div><div class="trk" id="ruler"></div></div>
+    <div class="row srow"><div class="lab" title="Click a line to record from it, with a 2 s run-up"><span class="sw"></span><b>Script</b><small id="fromlbl">whole film</small></div><div class="trk" id="secs"></div></div>
+    <div id="krows"></div>
+    <div class="row prow"><div class="lab"><b>Picture</b><small>v12 · 5 shots</small></div><div class="trk" id="shots"></div></div>
+    <div class="more"><span id="older"></span></div>
+    <div id="plh"></div>
+  </div>
+  <div class="el glass" id="prompt">
+    <div class="phd"><b>Prompter</b><span class="m" id="pmode">Following cut v12</span></div>
+    <div class="ptx" id="ptx"><div class="fade t"></div><div class="guide"></div><div class="held">Paused</div><div class="lines" id="lines"></div><div class="fade b"></div></div>
+    <div class="pft">
+      <div class="pseg" role="group" aria-label="Who sets the pace"><button id="mFollow" aria-pressed="true">Follow the cut</button><button id="mPace" aria-pressed="false">My pace</button></div>
+      <div class="pace" id="pace"><button id="slow" aria-label="Slower">−</button><span class="v mono" id="pacev"></span><button id="fast" aria-label="Faster">+</button></div>
+      <span class="sp"></span>
+      <button class="tb ico" id="redo" title="Redo line · L (jumps back to the start of this line)" aria-label="Redo line"><svg class="i"><use href="#i-redo"/></svg></button>
+    </div>
+  </div>
+  <div class="el" id="div" role="separator" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0" aria-label="Line between picture and prompter: drag, or use the arrow keys"><i></i><span id="divtip">50 · 50</span></div>
+  <div class="el" id="status"><span class="a">16:9</span><span>25 fps</span><span>v12</span><span>48 kHz WAV</span><span class="sp"></span><span>v0.24.3</span></div>
+  <div class="el" id="toast"><span>⚠</span><span>AirPods add about a fifth of a second of delay and sound like a phone call while the mic is open. Rushes allows for the delay, but plug in a mic or use the built-in one for a usable read.</span></div>
+</div>
+</div>
+<p class="small" style="margin-top:10px">The script, takes, cut and mic names are samples. Nothing here opens your mic.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-list" viewBox="0 0 16 16"><path d="M5 4h8M5 8h8M5 12h8M2.5 4h0M2.5 8h0M2.5 12h0"/></symbol>
+<symbol id="i-film" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 3v10M11 3v10M2 6.5h3M2 9.5h3M11 6.5h3M11 9.5h3"/></symbol>
+<symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+<symbol id="i-eye" viewBox="0 0 16 16"><path d="M2 8s2.3-4 6-4 6 4 6 4-2.3 4-6 4-6-4-6-4Z"/><path d="M3 13 13 3"/></symbol>
+<symbol id="i-th" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M7 6.5v3l2.5-1.5Z"/></symbol>
+<symbol id="i-cr" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10M10 3v6M10 9h4"/></symbol>
+<symbol id="i-tk" viewBox="0 0 16 16"><path d="M3 4h10M3 8h7M3 12h9"/></symbol>
+<symbol id="i-note" viewBox="0 0 16 16"><path d="M3 3h10v6.5L9.5 13H3Z"/><path d="M9.5 13V9.5H13"/></symbol>
+<symbol id="i-mic" viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="7.5" rx="2"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14"/></symbol>
+<symbol id="i-music" viewBox="0 0 16 16"><path d="M6 12V3.5l7-1.5V10.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="10.5" r="1.5"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 16 16"><path d="M9 2 4 9h4l-1 5 5-7H8Z"/></symbol>
+<symbol id="i-ptr" viewBox="0 0 16 16"><path d="M4 2.5 12 8l-3.5.8L10.5 13l-1.6.7-2-4.2L4 12Z"/></symbol>
+<symbol id="i-range" viewBox="0 0 16 16"><path d="M3 3v10M13 3v10M5 8h6M6.5 6.5 5 8l1.5 1.5M9.5 6.5 11 8l-1.5 1.5"/></symbol>
+<symbol id="i-box" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1" stroke-dasharray="2 2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 16 16"><path d="M8 14s4.5-4 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 16 16"><path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12Z"/></symbol>
+<symbol id="i-cam" viewBox="0 0 16 16"><path d="M2.5 5.5h2.5l1.2-1.8h3.6L11 5.5h2.5v7h-11Z"/><circle cx="8" cy="9" r="2"/></symbol>
+<symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 6H10.5a3 3 0 0 1 0 6H6M5 6l2.5-2.5M5 6l2.5 2.5"/></symbol>
+<symbol id="i-pic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m3.5 11.5 3-3.5 2.5 2.5 1.5-1.5 2 2.5"/><circle cx="10.5" cy="6" r="1"/></symbol>
+<symbol id="i-redo" viewBox="0 0 16 16"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3M12.5 2.5v2.7H9.8"/></symbol>
+<symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5Z"/></symbol>
+</defs></svg>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+<h2>How it sits in the new desk</h2>
+<div class="cols">
+  <div class="card"><h3>Picture and prompter, side by side</h3><p>The Booth isn't for reviewing audio, so it doesn't borrow the Timeline's layout. The picture goes on the left and the prompter on the right, half each to start. The prompter's text grows as its side gets wider. Your takes sit in a small tray under the picture, holding the script lines and the latest takes, all lined up with the cut. Older takes are still there in Voice's Booth round.</p></div>
+  <div class="card"><h3>A line you can move</h3><p>Drag the line between the two sides anywhere from 30% to 70%, or use [ and ], or the arrow keys once it's selected. Double-click it to go back to half and half. While you drag, it shows the split, for example "Picture 40 · Prompter 60". Rushes remembers the split on this Mac.</p></div>
+  <div class="card"><h3>Picture off</h3><p>The picture disappears and the tracks take over the left side, with tall lanes, full waveforms, and a picture lane underneath so you can still see where the shots fall. The prompter stays where it is, and it can still follow the cut, because the clock keeps running.</p></div>
+</div>
+<div class="cols" style="grid-template-columns:1fr">
+  <div class="card" style="border-color:var(--accent,#4c8dff)"><h3>Drive it with the mouse</h3><p>Click the script to pause it, and click again to carry on. Each scroll notch moves one line: up goes back a line, down skips ahead. Halfway through a line, the first notch up takes you back to the start of that line. If the script is following the cut, a click or a scroll hands the pace to you from that spot. The picture and the recording keep running, and you trim the extra later. Before you record, scrolling picks the line to start from.</p></div>
+</div>
+<div class="cols">
+  <div class="card"><h3>The three views</h3><p>All three use the same split. Cutting room uses the desk's graphite panels. Theatre runs the picture edge to edge on the left, with the prompter as a glass panel and the transport and tray in the dock. Tracks gives the tray more height for comparing takes.</p></div>
+  <div class="card"><h3>Keys that don't clash</h3><p>R is Box in the new key map, so Record is Return. P is already the picture toggle, so it does the same here. Space plays in other tabs; in the Booth it pauses the script and carries on, like a click. L redoes a line, [ and ] move the line, and 1, 2 and 3 switch views, as they do everywhere else.</p></div>
+  <div class="card"><h3>Tucked away</h3><p>Only Record and the prompter's pace switch stay on show. Count-in and the mic choice live in the mic menu, next to the level meter. Rehearse and Redo line are icon buttons with tooltips. Pause has no button: click the script, or press Space. The picture switch is in the top bar's toggles, where the desk already keeps it. − and + only appear when you're on My pace. Script lines show just their number (hover to read the line), and a take's time is in its tooltip.</p></div>
+</div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+<h2>What has to be true for it to work</h2>
+<div class="cols">
+  <div class="card"><h3>Lining the voice up with the picture</h3><ol>
+  <li>The mic opens when you go into the Booth, so nothing is lost while it starts up.</li>
+  <li>Record starts the take straight away and counts in 3-2-1 on screen only, so no beeps reach the mic.</li>
+  <li>On "go" the cut plays from the start, or from 2 s before the line you picked.</li>
+  <li>Rushes notes the exact audio sample at which the first frame appeared, allows for the mic's own delay, and trims off the count-in. The take then starts on that frame and drops into place in the Mix.</li>
+  </ol><p class="small">You can expect it to land within a frame on a built-in or USB mic.</p></div>
+  <div class="card"><h3>The microphone</h3><ul>
+  <li>The browser asks for the mic once. After that, the Booth lists every input on the Mac and remembers your choice. The first time, it uses whatever macOS has set as the input.</li>
+  <li>It switches off the browser's echo removal, noise removal and automatic volume, which are built for calls.</li>
+  <li>It records uncompressed WAV at 48 kHz.</li>
+  <li>The mic only works on your own desk or through the tunnel. It won't work on plain-http share links.</li>
+  </ul></div>
+  <div class="card"><h3>What Rushes already has</h3><ul>
+  <li>Every script line already knows where it sits in the film, plus a reading speed and a direction note, so the prompter needs nothing new.</li>
+  <li>Reads already record which cut they were made for.</li>
+  <li>The one new piece is a way for the browser to send the recording to Rushes. At the moment everything comes in from a file path.</li>
+  </ul></div>
+</div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+<h2>Five calls for you</h2>
+<p class="small">My pick is marked. Choose, then copy your answers into the chat.</p>
+<div id="qs"></div>
+<div class="copyrow"><button class="pbtn pri" id="copy">Copy my answers</button><span class="small" id="copied"></span></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+<h2>What I'd build first, and what waits</h2>
+<div class="build">
+  <div class="card"><h3>First version, on the desk-views branch</h3><ul>
+  <li>Booth tab after Voice in all three views, using the film's latest cut with the sound off</li>
+  <li>Mic list in the transport, a level meter, and a toast warning for Bluetooth and for a signal that's too loud</li>
+  <li>Count-in and record, either the whole film or from a chosen line</li>
+  <li>Prompter that follows the cut or your own pace (− and +), click to pause and carry on, scroll a line at a time, and Redo line</li>
+  <li>Picture on and off, takes as lanes, play a take against the picture, Use in Voice</li>
+  </ul></div>
+  <div class="card"><h3>Later</h3><ul>
+  <li>Pick-ups: re-record one line and drop it into a take at the right spot</li>
+  <li>Choosing the best line from each take to build one read</li>
+  <li>Recording from a guest link, once share links are on https</li>
+  <li>A one-off clap test to check the timing on an unusual mic setup</li>
+  </ul></div>
+</div>
+</div></div>
+
+<script>
+{
+const LEN = 40, WPS = 2.6;
+const S = [
+  [0.5, 4.2, "Every film starts as a page of words.", "Warm, unhurried"],
+  [4.6, 9.0, "You write what you want to say, and the agent builds a first cut around it.", ""],
+  [9.4, 14.0, "Then you watch it, stop where it feels wrong, and say so in plain English.", ""],
+  [14.5, 19.5, "A note on a frame. A box around the thing that's off. A line that runs too long.", "Light, a little wry"],
+  [20.0, 24.8, "Press send, and every note goes back to the agent in one go.", "Lift here"],
+  [25.2, 30.0, "The next cut comes back with each change marked, so you know what moved.", ""],
+  [30.5, 35.0, "Voice, music and effects get the same treatment, take by take.", ""],
+  [35.5, 39.5, "And when it's right, you lock it, and it's done.", "Land it, slower"]
+];
+const SHOTS = [[0, 9.2, "#2b4a78", "#e0a46c"], [9.2, 19.8, "#1f3550", "#9fb6d8"], [19.8, 27.4, "#3a2f55", "#e48d72"], [27.4, 34.6, "#16324a", "#6fb0c9"], [34.6, 40, "#2a2440", "#f2c27a"]];
+const words = S.map(s => s[2].split(/\s+/).length);
+const cum = words.map((_, i) => words.slice(0, i).reduce((a, b) => a + b, 0));
+const MICS = [{ n: "MacBook Pro Microphone", d: "Built-in", bt: false }, { n: "Shure MV7+", d: "USB", bt: false }, { n: "AirPods Pro", d: "Bluetooth", bt: true }];
+const DV = 10;
+const st = { cin: 3, split: 0.5, view: "cr", mode: "follow", pace: 1, pic: true, run: null, t: 0, w: 0, from: 0, line: -1, held: false, holdBtn: false, count: 0, mic: 0, used: 2, n: 3, lvl: 0, takes: [
+  { n: 1, from: 0, dur: 39.6, at: "14:02", line: -1, seed: 7 },
+  { n: 2, from: 0, dur: 39.8, at: "14:06", line: -1, seed: 19 },
+  { n: 3, from: 12.5, dur: 9.1, at: "14:09", line: 3, seed: 31 }
+] };
+const $ = id => document.getElementById(id);
+const desk = $("desk"), stage = $("stage"), linesEl = $("lines");
+const pct = t => t / LEN * 100 + "%";
+linesEl.innerHTML = S.map((s, i) => `<div class="ln">${s[3] ? `<span class="dir">${s[3]}</span>` : ""}${s[2]}<span class="cue"><i></i></span></div>`).join("");
+const lnEls = [...linesEl.children];
+$("ruler").innerHTML = [0, 5, 10, 15, 20, 25, 30, 35].map(t => `<span class="tk2" style="left:${pct(t)}">0:${String(t).padStart(2, "0")}</span>`).join("");
+$("secs").innerHTML = S.map((s, i) => `<button class="sec" data-i="${i}" style="left:${pct(s[0])};width:${(s[1] - s[0]) / LEN * 100}%" title="Line ${i + 1}: ${s[2]} Click to record from here, with a 2 s run-up." aria-label="Record from line ${i + 1}">${i + 1}</button>`).join("");
+$("shots").innerHTML = SHOTS.map((s, i) => `<div class="shot" style="left:${pct(s[0])};width:calc(${(s[1] - s[0]) / LEN * 100}% - 2px);background:linear-gradient(180deg,${s[3]},${s[2]})"><span>0${i + 1}</span></div>`).join("");
+const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, "0")}`; };
+function wave(seed, from, dur) {
+  let s = seed * 9301 + 49297, out = "";
+  const n = Math.max(4, Math.round(dur * 4));
+  for (let i = 0; i < n; i++) {
+    s = s * 16807 % 2147483647;
+    const x = from + i / n * dur, on = S.some(q => x >= q[0] && x <= q[1]);
+    const h = on ? 20 + (s % 100) * 0.7 : 3;
+    out += `<rect x="${i / n * 1000 + 1}" y="${50 - h / 2}" width="${1000 / n * 0.55}" height="${h}" fill="#3fb7a6"/>`;
+  }
+  return `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+}
+function drawTakes() {
+  const live = st.run === "rec" && st.count === 0;
+  const cap = Math.max(1, st.cap || 3);
+  const shown = st.takes.slice().reverse();
+  let h = "";
+  if (live) h += `<div class="row krow live"><div class="lab"><span class="kpick" style="border-color:var(--rec)!important"></span><b style="color:#ff8a8a">Take ${st.n + 1}</b><small>recording</small></div><div class="trk"><div class="wv" id="livewv" style="left:${pct(st.from)};width:0"></div></div></div>`;
+  h += shown.slice(0, live ? cap - 1 : cap).map(k => `<div class="row krow${st.used === k.n ? " used" : ""}"><div class="lab" title="Take ${k.n} · ${k.line >= 0 ? `from line ${k.line + 1}` : "whole film"} · recorded ${k.at} · ${k.dur.toFixed(1)} s"><button class="kpick" role="radio" aria-checked="${st.used === k.n}" data-use="${k.n}" aria-label="Use take ${k.n} in Voice"></button><b>Take ${k.n}</b><small>${k.line >= 0 ? `from ${k.line + 1}` : "whole"}</small><button class="kplay" data-play="${k.n}" aria-label="Play take ${k.n} with the picture"><svg class="i"><use href="#i-play"/></svg></button></div><div class="trk"><div class="wv" style="left:${pct(k.from)};width:${k.dur / LEN * 100}%">${wave(k.seed, k.from, k.dur)}</div></div></div>`).join("");
+  $("krows").innerHTML = h;
+  const hidden = st.takes.length - (live ? cap - 1 : cap);
+  const u = st.takes.find(k => k.n === st.used);
+  $("older").textContent = (u ? `Take ${u.n} is in Voice` : "No take in Voice yet") + (hidden > 0 ? ` · ${hidden} older in Voice's Booth round` : "");
+}
+function drawMics() {
+  $("menu").innerHTML = `<div class="mh">Microphone</div>` + MICS.map((m, i) => `<button role="menuitemradio" aria-checked="${st.mic === i}" data-mic="${i}">${m.n}<small>${m.d}</small></button>`).join("") + `<div class="mh">Count-in</div><div class="mseg">${[3, 2, 0].map(c => `<button data-cin="${c}" aria-pressed="${st.cin === c}">${c ? c + " s" : "Off"}</button>`).join("")}</div><div class="foot">Mics are read from this Mac when you open the Booth. Your choices are kept on this Mac.</div>`;
+  $("micb").title = `${MICS[st.mic].n} · count-in ${st.cin ? st.cin + " s" : "off"}`;
+  $("micdot").className = "dot" + (MICS[st.mic].bt ? " bt" : "");
+  $("toast").classList.toggle("on", MICS[st.mic].bt);
+}
+function geo() {
+  const g = {};
+  if (st.view === "th") {
+    const Lw = Math.round((1440 - DV) * st.split), Rx = Lw + DV;
+    const dockH = st.pic ? 214 : 808, dockY = st.pic ? 900 - 16 - dockH : 76;
+    Object.assign(g, { top: [0, 0, 1440, 64], rtabs: [0, 64, 1440, 0], tools: [16, 268, 48, 332], mon: [0, 0, Lw, 900], tr: [16, dockY, Lw - 32, 50], lanes: [16, dockY + 50, Lw - 32, dockH - 52], prompt: [Rx, 76, 1440 - Rx - 16, 808], status: [0, 900, 1440, 0], dock: [16, dockY, Lw - 32, dockH], div: [Lw, 76, DV, 808] });
+    g.frame = [0, 0, Lw, 900];
+    g.toast = [Lw / 2, st.pic ? dockY - 52 : 90, Lw - 60];
+    return g;
+  }
+  const X0 = 48, Y0 = 84, W = 1392, H = 790, trh = 46, tray = st.view === "tk" ? 340 : 214;
+  const Lw = Math.round((W - DV) * st.split), monH = H - trh - tray;
+  Object.assign(g, { top: [0, 0, 1440, 44], rtabs: [0, 44, 1440, 40], tools: [0, 84, 48, 790], status: [0, 874, 1440, 26], dock: [X0, Y0, Lw, 0], div: [X0 + Lw, Y0, DV, H], prompt: [X0 + Lw + DV, Y0, W - Lw - DV, H] });
+  if (st.pic) Object.assign(g, { mon: [X0, Y0, Lw, monH], tr: [X0, Y0 + monH, Lw, trh], lanes: [X0, Y0 + monH + trh, Lw, tray] });
+  else Object.assign(g, { mon: [X0, Y0, Lw, 0], tr: [X0, Y0, Lw, trh], lanes: [X0, Y0 + trh, Lw, H - trh] });
+  const bw = Lw - 16, bh = Math.max(0, monH - 46), fw = Math.min(bw, bh * 16 / 9), fh = fw * 9 / 16;
+  g.frame = [(Lw - fw) / 2, 38 + (bh - fh) / 2, fw, fh];
+  g.toast = [X0 + Lw / 2, st.pic ? Y0 + 44 : Y0 + trh + 12, Lw - 60];
+  return g;
+}
+function place(instant) {
+  const g = geo();
+  for (const k of ["top", "rtabs", "tools", "mon", "tr", "lanes", "prompt", "status", "dock", "div"]) {
+    const r = g[k], el = $(k);
+    el.style.left = r[0] + "px"; el.style.top = r[1] + "px"; el.style.width = r[2] + "px"; el.style.height = r[3] + "px";
+  }
+  const f = $("frame"), fr = g.frame;
+  f.style.left = fr[0] + "px"; f.style.top = fr[1] + "px"; f.style.width = fr[2] + "px"; f.style.height = fr[3] + "px";
+  const t = $("toast"); t.style.left = g.toast[0] + "px"; t.style.top = g.toast[1] + "px"; t.style.maxWidth = g.toast[2] + "px";
+  const tall = g.lanes[3] > 300, rowH = tall ? 58 : 32;
+  const avail = g.lanes[3] - 24 - (tall ? 42 : 32) - 30 - (st.pic ? 0 : 40);
+  st.cap = Math.floor(avail / rowH);
+  desk.style.setProperty("--kh", Math.round(Math.min(96, Math.max(58, avail / Math.min(st.cap, st.takes.length + 1)))) + "px");
+  const pw = g.prompt[2];
+  desk.style.setProperty("--pf", Math.round(Math.min(42, Math.max(24, pw / 22))) + "px");
+  desk.className = `desk ${st.view}${st.pic ? "" : " nopic"}${st.run === "rec" ? " recording" : ""}${st.held ? " isheld" : ""}${tall ? " tall" : ""}${g.tr[2] < 640 ? " narrow" : ""}${instant ? " dragging" : ""}`;
+  $("tools").classList.toggle("off", st.view === "th");
+  $("dock").className = "el" + (st.view === "th" ? " glass" : "");
+  const pc = Math.round(st.split * 100);
+  $("divtip").textContent = st.pic ? `Picture ${pc} · Prompter ${100 - pc}` : `Tracks ${pc} · Prompter ${100 - pc}`;
+  $("div").setAttribute("aria-valuenow", pc);
+  document.querySelectorAll("[data-v]").forEach(b => { const on = b.dataset.v === st.view; b.classList.toggle("on", on); if (b.classList.contains("pbtn")) b.setAttribute("aria-pressed", on); });
+  drawTakes();
+  if (instant) render(); else setTimeout(render, 520);
+}
+function setSplit(v, instant) { st.split = Math.min(0.7, Math.max(0.3, v)); place(instant); }
+function setView(v) { st.view = v; place(); }
+function setFrom(i) {
+  st.line = i; st.from = i < 0 ? 0 : Math.max(0, S[i][0] - 2);
+  document.querySelectorAll(".sec").forEach(b => b.classList.toggle("from", +b.dataset.i === i));
+  $("fromlbl").textContent = i < 0 ? "whole film" : `from line ${i + 1}`;
+  if (!st.run) { st.t = st.from; st.w = i < 0 ? 0 : cum[i]; render(); }
+}
+function pos() {
+  if (st.mode === "follow") {
+    if (st.t < S[0][0]) return 0;
+    let i = 0;
+    while (i < S.length - 1 && st.t >= S[i + 1][0]) i++;
+    return i + Math.min(1, Math.max(0, (st.t - S[i][0]) / (S[i][1] - S[i][0]))) * 0.98;
+  }
+  let i = 0;
+  while (i < S.length - 1 && st.w >= cum[i + 1]) i++;
+  return Math.min(S.length - 0.02, i + Math.min(1, (st.w - cum[i]) / words[i]));
+}
+function render() {
+  const f = pos(), i = Math.floor(f), fr = f - i;
+  const ph = $("ptx").clientHeight;
+  const a = lnEls[i].offsetTop, b = i + 1 < lnEls.length ? lnEls[i + 1].offsetTop : a + lnEls[i].offsetHeight;
+  linesEl.style.transform = `translateY(${ph * 0.32 - 9 - (a + fr * (b - a))}px)`;
+  lnEls.forEach((el, j) => { el.className = "ln" + (j === i ? " cur" : j < i ? " past" : j === i + 1 ? " next" : ""); });
+  if (lnEls[i + 1]) {
+    const p = st.mode === "follow" && st.t > S[i][1] ? Math.min(1, (st.t - S[i][1]) / Math.max(0.1, S[i + 1][0] - S[i][1])) : 0;
+    lnEls[i + 1].querySelector(".cue i").style.width = p * 100 + "%";
+  }
+  $("clock").innerHTML = `${fmt(st.t)} <small>/ 0:40.00</small>`;
+  const shot = SHOTS.findIndex(s => st.t >= s[0] && st.t < s[1]);
+  $("tag").textContent = `f${Math.floor(st.t * 25)} · shot 0${(shot < 0 ? 4 : shot) + 1}`;
+  $("pan").setAttribute("transform", `translate(${-st.t / LEN * 1600} 0)`);
+  $("lvl").style.width = st.lvl * 100 + "%";
+  const tr = $("secs"), lr = $("lanes").getBoundingClientRect(), rr = tr.getBoundingClientRect(), sc = lr.width / $("lanes").offsetWidth || 1;
+  $("plh").innerHTML = `<span class="ph" style="left:${(rr.left - lr.left) / sc + st.t / LEN * tr.offsetWidth}px"></span>`;
+  const lw = $("livewv");
+  if (lw) lw.style.width = (st.t - st.from) / LEN * 100 + "%";
+}
+function stop(keep) {
+  if (!st.run) return;
+  const was = st.run;
+  st.run = null; st.count = 0; st.held = false; desk.classList.remove("isheld"); paceLabel();
+  $("count").classList.remove("on"); $("reh").setAttribute("aria-pressed", "false");
+  if (was === "rec" && keep && st.t - st.from > 1) {
+    const d = new Date();
+    st.takes.push({ n: ++st.n, from: st.from, dur: st.t - st.from, at: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, line: st.line, seed: st.n * 13 });
+  }
+  place();
+}
+function start(kind) {
+  if (st.run) { stop(true); return; }
+  st.run = kind; st.t = st.from; st.w = st.line < 0 ? 0 : cum[st.line];
+  if (kind === "rec" && st.cin) { st.count = st.cin; $("count").textContent = st.cin; $("count").classList.add("on"); }
+  else $("reh").setAttribute("aria-pressed", "true");
+  place(); render();
+}
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const target = st.run === "rec" && st.count === 0 ? 0.35 + Math.random() * 0.45 : 0.04 + Math.random() * 0.06;
+  st.lvl += (target - st.lvl) * 0.25;
+  if (st.count > 0) {
+    st.count -= dt;
+    $("count").textContent = Math.max(1, Math.ceil(st.count));
+    if (st.count <= 0) { st.count = 0; $("count").classList.remove("on"); drawTakes(); }
+  } else if (st.run) {
+    st.t += dt;
+    if (!st.held) st.w += dt * WPS * st.pace;
+    if (st.t >= LEN) { st.t = LEN; stop(true); }
+  }
+  render();
+  requestAnimationFrame(tick);
+}
+function paceLabel() {
+  $("pacev").innerHTML = st.mode === "follow" ? `1.00×<small>set by the cut</small>` : `${st.pace.toFixed(2)}×<small>${Math.round(WPS * 60 * st.pace)} words/min</small>`;
+  $("pmode").textContent = st.mode === "follow" ? "Following cut v12" : st.held ? "Paused · click or Space to carry on" : "Your pace · click to pause, scroll a line at a time";
+  $("pace").style.display = st.mode === "follow" ? "none" : "flex";
+}
+function setMode(m, keepW) {
+  if (m === "pace" && st.mode !== "pace" && !keepW) st.w = st.line < 0 ? cum[Math.floor(pos())] : cum[st.line];
+  st.mode = m;
+  $("mFollow").setAttribute("aria-pressed", m === "follow"); $("mPace").setAttribute("aria-pressed", m === "pace");
+  $("slow").disabled = $("fast").disabled = m === "follow";
+  paceLabel();
+}
+function bump(d) { if (st.mode !== "pace") return; st.pace = Math.min(1.6, Math.max(0.6, Math.round((st.pace + d) * 20) / 20)); paceLabel(); }
+function hold(on) { if (!st.run || st.mode !== "pace") return; st.held = on; desk.classList.toggle("isheld", on); paceLabel(); }
+// Taking the wheel: a click or a scroll while following the cut hands the pace to you, from where the script is now.
+function takeOver() { if (st.mode === "pace") return; const f = pos(), i = Math.floor(f); st.mode = "pace"; st.w = cum[i] + (f - i) * words[i]; setMode("pace", true); }
+function toggleHold() { if (!st.run || st.count > 0) return; if (st.mode === "follow") { takeOver(); hold(true); return; } hold(!st.held); }
+// One notch = one line. Mid-line, the first notch up goes back to the start of the line you're on.
+function stepLine(dir) {
+  if (!st.run) { const i = st.line < 0 ? -1 : st.line; setFrom(Math.min(S.length - 1, Math.max(-1, i + dir))); return; }
+  if (st.count > 0) return;
+  takeOver();
+  const f = pos(), i = Math.floor(f), into = (st.w - cum[i]) / words[i];
+  const to = dir < 0 ? (into > 0.2 ? i : i - 1) : i + 1;
+  st.w = cum[Math.min(S.length - 1, Math.max(0, to))];
+  render();
+}
+function redo() { const i = Math.floor(pos()); if (st.mode === "follow") { if (st.run) st.t = Math.max(0, S[i][0] - 2); } else st.w = cum[i]; }
+function pic(on) { st.pic = on; $("picb").setAttribute("aria-pressed", on); $("picb").title = on ? "Picture on · P" : "Picture off · P"; place(); }
+function scale() { const w = stage.clientWidth; desk.style.transform = `scale(${w / 1440})`; stage.style.height = w * 900 / 1440 + "px"; render(); }
+$("rec").onclick = () => start("rec");
+$("reh").onclick = () => start("reh");
+$("mFollow").onclick = () => setMode("follow");
+$("mPace").onclick = () => setMode("pace");
+$("slow").onclick = () => bump(-0.05);
+$("fast").onclick = () => bump(0.05);
+$("redo").onclick = redo;
+$("picb").onclick = () => pic(!st.pic);
+document.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => setView(b.dataset.v)));
+$("secs").onclick = e => { const b = e.target.closest(".sec"); if (b && !st.run) setFrom(st.line === +b.dataset.i ? -1 : +b.dataset.i); };
+const dv = $("div");
+let drag = false;
+const deskX = e => { const r = desk.getBoundingClientRect(); return (e.clientX - r.left) / (r.width / 1440); };
+dv.addEventListener("pointerdown", e => { drag = true; dv.setPointerCapture(e.pointerId); e.preventDefault(); place(true); });
+dv.addEventListener("pointermove", e => { if (!drag) return; const x = deskX(e); setSplit(st.view === "th" ? (x - DV / 2) / (1440 - DV) : (x - 48 - DV / 2) / (1392 - DV), true); });
+const endDrag = () => { if (!drag) return; drag = false; place(true); desk.classList.remove("dragging"); };
+dv.addEventListener("pointerup", endDrag);
+dv.addEventListener("pointercancel", endDrag);
+dv.addEventListener("dblclick", () => setSplit(0.5));
+dv.addEventListener("keydown", e => { if (e.key === "ArrowLeft") { e.preventDefault(); setSplit(st.split - 0.02); } if (e.key === "ArrowRight") { e.preventDefault(); setSplit(st.split + 0.02); } });
+const ptx = $("ptx");
+ptx.addEventListener("click", toggleHold);
+// A notched wheel sends one big delta per click; a trackpad sends many small ones. Add them up and step at 40 px, at most every 180 ms.
+let wAcc = 0, wLast = 0;
+ptx.addEventListener("wheel", e => {
+  e.preventDefault();
+  const now = performance.now(), d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+  if (now - wLast > 400) wAcc = 0;
+  wAcc += d;
+  if (Math.abs(wAcc) >= 40 && now - wLast > 180) { stepLine(Math.sign(wAcc)); wAcc = 0; wLast = now; }
+}, { passive: false });
+$("micb").onclick = e => { e.stopPropagation(); const m = $("menu"), on = !m.classList.contains("on"); m.classList.toggle("on", on); $("micb").setAttribute("aria-expanded", on); };
+$("menu").onclick = e => { const c = e.target.closest("[data-cin]"); if (c) { st.cin = +c.dataset.cin; drawMics(); return; } const b = e.target.closest("[data-mic]"); if (!b) return; st.mic = +b.dataset.mic; drawMics(); $("menu").classList.remove("on"); $("micb").setAttribute("aria-expanded", "false"); };
+document.addEventListener("click", e => { if (!e.target.closest(".micwrap")) $("menu").classList.remove("on"); });
+$("krows").onclick = e => {
+  const u = e.target.closest("[data-use]"), p = e.target.closest("[data-play]");
+  if (u) { st.used = st.used === +u.dataset.use ? 0 : +u.dataset.use; drawTakes(); }
+  if (p && !st.run) { const k = st.takes.find(x => x.n === +p.dataset.play); st.line = k.line; st.from = k.from; start("reh"); }
+};
+stage.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); if (!e.repeat) toggleHold(); }
+  else if (k === "arrowup") { e.preventDefault(); stepLine(-1); }
+  else if (k === "arrowdown") { e.preventDefault(); stepLine(1); }
+  else if (k === "enter") { e.preventDefault(); start("rec"); }
+  else if (k === "p") pic(!st.pic);
+  else if (k === "l") redo();
+  else if (k === "-" || k === "_") bump(-0.05);
+  else if (k === "=" || k === "+") bump(0.05);
+  else if (k === "1") setView("th");
+  else if (k === "2") setView("cr");
+  else if (k === "3") setView("tk");
+  else if (k === "[") setSplit(st.split - 0.05);
+  else if (k === "]") setSplit(st.split + 0.05);
+  else if (k === "escape") stop(true);
+});
+stage.addEventListener("pointerdown", () => stage.focus({ preventScroll: true }));
+const ro = new ResizeObserver(scale); ro.observe(stage);
+drawMics(); setMode("follow"); place(); scale(); requestAnimationFrame(tick);
+
+const Q = [
+  { q: "With the picture on, who sets how fast the script rolls?", why: "Rushes already knows where each line sits in the cut, so the prompter can light each line as the picture reaches it. Your own pace, with − and +, suits reading with the picture off or using it only as a guide.", o: ["The cut sets it; − and + only with My pace", "My pace always, even with the picture on", "Start on the cut, switch any time (as in the booth above)"], pick: 2 },
+  { q: "When you stop on a line mid-take, what should happen?", why: "Holding the script while the take keeps recording is simple, and the extra gets trimmed later. With the picture running, though, holding throws you out of step, so Redo line jumps back 2 s instead and keeps you on the picture.", o: ["Hold freezes the script only; recording and picture carry on", "Hold freezes everything; Resume continues the same take", "Click pauses the script, scroll moves a line; Redo line (back 2 s) for the picture"], pick: 2 },
+  { q: "Anything in your ears while you record?", why: "You asked for no music or effects. Quietly hearing the current placeholder read can help with timing, but it needs headphones or it leaks into the mic.", o: ["Nothing: silent picture", "Optional guide read in headphones, off unless you turn it on"], pick: 1 },
+  { q: "Which cut does the Booth play?", why: "The latest cut keeps changing as the agent works. If a new cut arrives in the middle of a session, your takes stay marked with the cut they were recorded against.", o: ["Always the latest cut", "The cut showing in the Cut menu, latest by default"], pick: 1 },
+  { q: "Who can record?", why: "Browsers only open a mic on a secure address. Your desk and the MacBook tunnel are fine. Guest links would need Rushes Cloud on https first.", o: ["Just whoever runs the desk, for now", "Guests too, so a client could record from a share link"], pick: 0 }
+];
+const ans = Q.map(x => x.pick);
+function drawQs() {
+  $("qs").innerHTML = Q.map((x, i) => `<div class="q"><h3>${i + 1}. ${x.q}</h3><p>${x.why}</p><div class="opts">${x.o.map((o, j) => `<button data-q="${i}" data-o="${j}" aria-pressed="${ans[i] === j}">${o}${x.pick === j ? `<span class="pick">my pick</span>` : ""}</button>`).join("")}</div></div>`).join("");
+}
+$("qs").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; ans[+b.dataset.q] = +b.dataset.o; drawQs(); };
+$("copy").onclick = async () => {
+  const t = "Booth answers:\n" + Q.map((x, i) => `${i + 1}. ${x.q} → ${x.o[ans[i]]}`).join("\n");
+  try { await navigator.clipboard.writeText(t); $("copied").textContent = "Copied. Paste it into the chat."; }
+  catch { $("copied").textContent = t; }
+};
+drawQs();
+}
+</script>
+</body>
+</html>
