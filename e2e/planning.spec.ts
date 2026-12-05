@@ -1,5 +1,6 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { test as agentTest } from "./agentFixture.js";
 import { test, expect, reviewTab, openWorkspace, workspaceTab, notesPanel, sendButton, sentDialog, planSwitch, planTab, openPlanPage, editedMark, baselineText, planStatus, noteTargetLabel, currentFilm, briefBox, briefCard } from "./fixture.js";
 
 // §24 step 2, §27: Plan is a workspace with a three-part switch (Brief, Script, Storyboard); brief.md is the file of record for the Brief page.
@@ -134,7 +135,9 @@ test("with no brief.md, Brief is an empty page that asks once, its prompt behind
   await expect(page.getByLabel("Prompt for your agent")).toHaveCount(0);
 });
 
-test("with Send to AI on, the empty page's one button asks the agent by name", async ({ page, rushes }) => {
+// Turning Send to AI on needs an installed agent, so this runs against the fake (e2e/agentFixture.ts): CI has no Claude Code.
+agentTest("with Send to AI on, the empty page's one button asks the agent by name", async ({ page, startWithAgent }) => {
+  const rushes = await startWithAgent({ turns: [] });
   await rushes.api("PUT", "/api/script", SCRIPT);
   await rushes.api("POST", "/api/agent/setup", { on: true, agent: "claude" });
   await page.goto(rushes.url);
