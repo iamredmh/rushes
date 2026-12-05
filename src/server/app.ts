@@ -72,6 +72,13 @@ import { adoptAgentDefaultsOnce, rememberDefault } from "./agent/setupOnce.js";
 import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js";
 
 import { VERSION } from "../version.js";
+
+/** Red, 5 Dec 2026: a rule counts only the notes still on the desk; a removed note leaves its rule standing, one fewer. */
+function liveFrom<R extends { from: string[] }>(rules: R[], notes: { id: string }[]): R[] {
+  const live = new Set(notes.map((n) => n.id));
+  return rules.map((r) => ({ ...r, from: r.from.filter((id) => live.has(id)) }));
+}
+
 export { VERSION };
 
 async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
@@ -1042,7 +1049,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         versions: await Promise.all(v.versions.map(async (ver) => ({ ...ver, proxyNeed: await jobs.needNow(fromManifestPath(store.root, ver.file)) }))),
       })),
     );
-    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: rules.rules });
+    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes) });
   });
 
   // ---- found: the project's other files (§20) ----
@@ -1351,7 +1358,12 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a house rule. Offer one with rushes_suggest_rule instead.`, 403, "user_only");
   };
   const ruleId = (c: Context) => c.req.param("id") ?? "";
-  app.get("/api/rules", async (c) => c.json(await store.read("rules")));
+  // "From N notes" counts the notes still there: a note the user removed (kept only in notes.json's `removed`) is simply
+  // not there to the desk, so a rule made from it no longer counts it (Red, 4 Dec 2026, the remove cross).
+  app.get("/api/rules", async (c) => {
+    const [rules, notes] = await Promise.all([store.read("rules"), store.read("notes")]);
+    return c.json({ ...rules, rules: liveFrom(rules.rules, notes.notes) });
+  });
   app.post("/api/rules", async (c) => {
     userOnly(c, "add");
     const b = await body(c, z.object({ text: z.string().max(4000), from: z.array(z.string().max(64)).max(50).optional() }));
