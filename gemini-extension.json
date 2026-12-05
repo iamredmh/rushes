@@ -1,6 +1,6 @@
 {
   "name": "rushes",
-  "version": "0.25.0",
+  "version": "0.25.1",
   "description": "Review desk for AI-made video: pin a note to the exact frame and your agent fixes it.",
   "mcpServers": {
     "rushes": {
