@@ -107,7 +107,8 @@ function PosterFrame({ path, name }: { path: string; name: string }) {
 }
 
 /** Each sound's colour on the desk, as its track. */
-const SOUND_COLOUR: Record<LaneStage, string> = { voice: "var(--vo)", music: "var(--music)", sfx: "var(--sfx)" };
+// Task L (4 Dec 2026): the bars take the track heads' solid colours, as the mockup's bin does.
+const SOUND_HEAD: Record<LaneStage, string> = { voice: "var(--vo-head)", music: "var(--music-head)", sfx: "var(--sfx-head)" };
 const SOUNDS: readonly LaneStage[] = ["voice", "music", "sfx"];
 
 export interface CutsBinProps {
@@ -180,7 +181,7 @@ export function CutsBin({ video, shown, videos, notes, sounds, onPick }: CutsBin
           <div class="cbsound" role="list">
             {inUse.map(({ stage, row }) => (
               <div key={stage} role="listitem" class="cbsnd" data-stage={stage}>
-                <span class="cbbar" style={{ background: SOUND_COLOUR[stage] }} />
+                <span class="cbbar" style={{ background: SOUND_HEAD[stage] }} />
                 <span class="cbtext">
                   <b>{SOUND_TAB[stage]}</b>
                   <small dir="auto">{row.round} · {row.variant.name}</small>

@@ -2020,7 +2020,7 @@ test.describe("a tall cut (fix round 1)", () => {
     await expectColumnFilled(page);
   });
 
-  test("with a shot list, the note box still fits, and the Picture track sits at the timeline's foot, over the zoom bar", async ({ page, rushes }) => {
+  test("with a shot list, the note box still fits, and the Picture track is the first row, straight under the ruler", async ({ page, rushes }) => {
     await rushes.addVerticalCut();
     await rushes.api("PUT", "/api/videos/hero/shots", { shots: [{ name: "Open", start: 0 }, { name: "Turn", start: 1 }] });
     await page.goto(rushes.url);
@@ -2028,12 +2028,14 @@ test.describe("a tall cut (fix round 1)", () => {
     await expect(shotBlocks(page)).toHaveCount(2);
     await expectAllOnScreen(page);
     await expectColumnFilled(page);
-    // Red, 16 Nov: the shots sit at the foot of the tracks, straight above the zoom bar.
+    // Red, 4 Dec 2026 ("match the mockup"): Picture is the first row, straight under the ruler; the zoom sits in the
+    // ruler's head, with no row of its own.
     const track = (await page.locator(".ptrack").boundingBox())!;
     const r = (await ruler(page).boundingBox())!;
-    const zoom = (await page.locator(".zrow").boundingBox())!;
-    expect(track.y).toBeGreaterThan(r.y + r.height);
-    expect(Math.abs(zoom.y - (track.y + track.height))).toBeLessThan(2);
+    expect(track.y).toBeGreaterThanOrEqual(r.y + r.height - 1);
+    expect(track.y - (r.y + r.height)).toBeLessThan(3);
+    await expect(page.locator(".zrow")).toHaveCount(0);
+    await expect(page.locator(".rrow .zctl .zbar")).toBeVisible();
   });
 
   test("a 16:9 cut fills the monitor at 1440×900: its full width or its full height, whichever it meets first", async ({ page, rushes }) => {

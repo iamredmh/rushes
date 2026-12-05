@@ -35,6 +35,11 @@ const SPLIT_KEY = "rushes:split";
  *  timeline is where the notes go, so it can take most of the column, and starts at DEFAULT_SPLIT. */
 const SPLIT_MAX = 0.75;
 export const DEFAULT_SPLIT = 0.4;
+/** Design package, task L (Red, 4 Dec 2026, "match the mockup"): Cutting room's panel starts smaller, at the mockup's rows,
+ *  so the monitor reaches about y600 at 1440x900. A sound's tab in Cutting room starts at the same share. */
+export const CR_SPLIT = 0.3;
+/** With the cut's own sound as a fifth row (not in the mockup), enough for its 40 px lane (Red, 16 Nov). */
+export const CR_SPLIT_CUT_SOUND = 0.36;
 const SPLIT_MIN = 0.08;
 
 function readVolume(): { level: number; muted: boolean } {

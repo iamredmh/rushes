@@ -24,8 +24,8 @@ import { ActivityList, type ActivityListProps } from "./ActivityList.js";
 import { PicksTab, type PicksTabProps } from "./PicksTab.js";
 import { ProxiesTab, type ProxiesTabProps } from "./ProxiesTab.js";
 
-/** The panel's width: 360 px until dragged (Red, 16 Nov: room for the notes), kept between these. */
-export const PANEL_WIDTH = 360;
+/** The panel's width: 368 px until dragged (the mockup's, design package task L; Red, 16 Nov: room for the notes), kept between these. */
+export const PANEL_WIDTH = 368;
 export const PANEL_MIN = 240;
 export const PANEL_MAX = 560;
 /** Below this the panel is a drawer over the work area. */

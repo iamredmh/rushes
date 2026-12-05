@@ -1484,3 +1484,293 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell.dv-theatre .dock .dltog:hover { background: var(--g-hover); }
 /* The version stays at the window's foot in Theatre, readable on the dark ground in either theme. */
 .shell.dv-theatre > .ver { color: var(--g-text-2); }
+
+/* ==== Design package, Task L (Red, 4 Dec 2026: "We need the design to match the mockup as closely as possible"). ====
+   Cutting room and Tracks, their layout and timeline, from desk-views-tabs (round 2) and tokens.md §1, §3 and §4: a 56 px
+   top bar and a 34 px tab row; the notes the full height under the top bar; the tool strip down the whole left edge (in
+   Tracks too); the monitor's box with the picture 16 px in; a left-aligned 38 px transport; a 26 px ruler that holds the
+   marks as drops and the range as a green bar (no separate band); Picture first, then the sounds, under 168 px solid
+   heads; clips tinted in their track's colour. The take rows in Voice, Music and Effects are tinted in every view.
+   The build's extras stay, quieter: the status bar (11 px dim mono, no shape or frame rate the title bar already shows),
+   the level sliders (on hover over a head), the Preview tag (dim text in the cut chip), the volume (a speaker, its slider
+   on hover) and full screen (a small icon at the far right). Zoom sits in the ruler's head (ZoomControls). */
+
+/* -- Task L: each lane's colours, for its clips and waveform (data-sound on the sound rows and on a sound's tab). -- */
+.strack, .takes { --wave: var(--c); }
+[data-sound="vo"] { --h: var(--vo-head); --clip: var(--vo-clip); --wave: var(--vo-wave); --top: var(--vo-top); --label: var(--vo-label); --take: var(--vo-take); --take-wave: var(--vo-take-wave); }
+[data-sound="music"] { --h: var(--music-head); --clip: var(--music-clip); --wave: var(--music-wave); --top: var(--music-top); --label: var(--music-label); --take: var(--music-take); --take-wave: var(--music-take-wave); }
+[data-sound="sfx"] { --h: var(--sfx-head); --clip: var(--sfx-clip); --wave: var(--sfx-wave); --top: var(--sfx-top); --label: var(--sfx-label); --take: var(--sfx-take); --take-wave: var(--sfx-take-wave); }
+.soundtab[data-sound] .takes { --wave: inherit; }
+/* Theatre's dock keeps its own look (task T): the bright lane colour on its rows; its takes take the Theatre take tints. */
+.shell.dv-theatre .strack { --wave: var(--c); }
+.shell.dv-theatre .soundtab[data-sound] .takes { --wave: var(--take-wave); }
+/* The clip label is Cutting room's and Tracks' (and the desk outside the views); Theatre's rows show none. */
+.shell.dv-theatre .strack .sblock .clbl { display: none; }
+.shell.dv-theatre .rrow .zctl { display: none; }
+
+/* -- Task L: the zoom in the ruler's head: out, in, and a small bar for the whole cut. -- */
+.rrow .thead { gap: 2px; }
+.zctl { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; }
+.zctl .zbar { flex: 1 1 auto; min-width: 40px; height: 22px; margin: 0 0 0 4px; }
+.zctl .ztrack { height: 8px; border-radius: 4px; }
+.zctl .zthumb { border-radius: 4px; }
+.zctl .zgrip { width: 6px; border-radius: 3px; }
+
+/* -- Task L: the top bar, 56 px, everywhere but Theatre (Theatre's glass chips are task T's). -- */
+:where(.shell:not(.dv-theatre)) > .top { height: 56px; }
+.shell:not(.dv-theatre) > .top { padding: 0 12px; gap: 10px; background: var(--bar); border-bottom-color: var(--line); }
+.shell:not(.dv-theatre) > .top .tleft, .shell:not(.dv-theatre) > .top .tright { gap: 6px; }
+.shell:not(.dv-theatre) > .top .proj { font-weight: 600; }
+.shell:not(.dv-theatre) > .top :is(.pick, .vbtn), .shell:not(.dv-theatre) > .top .filmsel.plain { height: 36px; padding: 0 8px; border-radius: var(--r-9); font-weight: 600; }
+/* The cut chip reads as the mockup's "Cut v4 · from titles.html": the name, then the label and Preview in dim small text. */
+.shell:not(.dv-theatre) > .top .vbtn small { color: var(--text); font-size: var(--t-ui); font-weight: 600; }
+.shell:not(.dv-theatre) > .top .vbtn .vid { font-family: var(--sans); font-size: var(--t-ui); font-weight: 600; color: var(--text); }
+.shell:not(.dv-theatre) > .top .vbtn .vlbl { color: var(--text-3); font-size: var(--t-meta); font-weight: 400; }
+.shell:not(.dv-theatre) > .top .vbtn .vlbl::before { content: "· "; }
+.shell:not(.dv-theatre) > .top .vbtn .vtag.preview { padding: 0; border: 0; background: none; color: var(--text-3); font: 400 var(--t-small)/1 var(--sans); letter-spacing: 0; }
+.shell:not(.dv-theatre) > .top .vbtn .vtag.preview::before { content: "· "; }
+/* The workspaces: a segment group, the chosen one raised. Words only, as the mockup (a lock or a tick still shows). */
+.shell:not(.dv-theatre) > .top .ws { gap: 2px; padding: 3px; border-color: var(--line); border-radius: var(--r-12); background: var(--seg); }
+.shell:not(.dv-theatre) > .top .ws .tab { height: 30px; padding: 0 12px; border-radius: var(--r-9); color: var(--text-soft); font-weight: 500; }
+.shell:not(.dv-theatre) > .top .ws .tab > svg.ic:first-child { display: none; }
+.shell:not(.dv-theatre) > .top .ws .tab:hover { background: var(--hover); color: var(--text); }
+.shell:not(.dv-theatre) > .top .ws .tab[aria-selected="true"] { background: var(--seg-on); color: var(--text); font-weight: 500; }
+/* The toggles (bin, notes, small picture, hide) on the bar's ground; the views in a segment group, the chosen one blue. */
+.shell:not(.dv-theatre) > .top .vswitch { gap: 10px; margin-right: 4px; }
+.shell:not(.dv-theatre) > .top .vtg { gap: 2px; margin-right: 0; padding: 3px; }
+.shell:not(.dv-theatre) > .top .vsx { justify-content: center; width: 34px; height: 32px; padding: 0; border-radius: var(--r-9); color: var(--text-3); }
+.shell:not(.dv-theatre) > .top .vsx:hover { background: var(--hover); color: var(--text); }
+.shell:not(.dv-theatre) > .top .vsx[aria-pressed="true"] { background: var(--seg-on); color: var(--text); }
+.shell:not(.dv-theatre) > .top .vswitch .ic { width: 18px; height: 18px; }
+.shell:not(.dv-theatre) > .top .vseg { gap: 2px; padding: 3px; border-color: var(--line); border-radius: var(--r-12); background: var(--seg); }
+.shell:not(.dv-theatre) > .top .vseg button { height: 32px; padding: 0 9px; border-radius: var(--r-9); color: var(--text-2); font-weight: 600; }
+.shell:not(.dv-theatre) > .top .vseg button.on .vname { margin-left: 7px; }
+.shell:not(.dv-theatre) > .top .vseg button.on, .shell:not(.dv-theatre) > .top .vseg button.on:hover { color: var(--on-accent); }
+/* Share as words at the right (task T gives it its icon), and More as a 34 px icon button. */
+.shell:not(.dv-theatre) > .top .sharebtn { height: 36px; margin-right: 0; padding: 0 10px; border-radius: var(--r-9); background: transparent; color: var(--text); font-weight: 600; }
+.shell:not(.dv-theatre) > .top .sharebtn:hover { background: var(--hover); }
+.shell:not(.dv-theatre) > .top .ibtn { width: 34px; height: 34px; border-radius: var(--r-9); }
+.shell:not(.dv-theatre) > .top .ibtn .ic { width: 18px; height: 18px; }
+/* The drawer (a narrow window) opens under the taller bar. */
+@media (max-width: 1099px) { .npanel.drawer { top: 56px; } }
+
+/* -- Task L: Review's tab row, 34 px, on the bar's ground. -- */
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) { min-height: 0; height: 34px; padding: 0 8px; gap: 2px; background: var(--bar); border-bottom-color: var(--line); }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab { height: 30px; padding: 0 11px; border-radius: var(--r-9); color: var(--text-2); font-weight: 500; }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab:hover { background: var(--hover); color: var(--text); }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab[aria-selected="true"] { background: var(--tab-on); color: var(--text); font-weight: 500; }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab .ic { width: 16px; height: 16px; }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .tcount { color: var(--text-3); font-size: var(--t-small); }
+
+/* -- Task L: the layout. The tab row runs over the work column only, so the notes panel is the full height under the top
+   bar. It is lifted out of the flow at its own place (top: auto), and the work column starts under it. -- */
+.shell:is(.dv-cutting, .dv-tracks) > .work { position: relative; }
+/* (:has() cannot nest, so the Tracks sound tabs, which keep their own layout, are left out with :not(:has(.soundcols)).) */
+.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) { position: absolute; left: 0; right: 0; z-index: 34; pointer-events: none; }
+.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) > * { pointer-events: auto; }
+.shell:is(.dv-cutting, .dv-tracks):not(.nhidden) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) { right: var(--notes-w, 368px); }
+.shell:is(.dv-cutting, .dv-tracks) { --tl-top: 0px; }
+.shell:is(.dv-cutting, .dv-tracks) .work:has(> .rtabrow + .body):not(:has(.soundcols)) { --tl-top: 34px; }
+/* The work column: the tool strip down its whole left edge, the rest beside it. */
+.shell:is(.dv-cutting, .dv-tracks) .deskcols:not(.soundcols) > .tl { position: relative; padding: var(--tl-top) 0 0 52px; background: var(--bg); }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor:not(:fullscreen) { position: static; }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor:not(:fullscreen) > .tools { position: absolute; z-index: 7; left: 0; top: var(--tl-top); bottom: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .npanel:not(.drawer) { background: var(--app); }
+
+/* -- Task L: the tool strip, 52 px, 42 px buttons. -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl .tools { width: 52px; gap: 4px; padding: 6px 4px; background: var(--app); border-right: 1px solid var(--line); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool { width: 42px; height: 42px; border-radius: var(--r-11); color: var(--text-2); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool .ic { width: 18px; height: 18px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool:hover { background: var(--hover); color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-3); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool.proxytoggle { border-radius: var(--r-11); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool.proxytoggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool:disabled, .shell:is(.dv-cutting, .dv-tracks) .tl .tool.undotool[aria-disabled="true"] { background: transparent; color: var(--text-4); }
+
+/* -- Task L: the monitor. Its box on the monitor ground with a line round it, the title bar 34 px, the picture 16 px in.
+   The box and its bar follow the theme; the format switch and the proxy bar on it keep their dark set (framebox). -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor { --mb-bg: var(--monitor); --mb-line: var(--line); --mb-bar: var(--line-mon); --mb-3: var(--text-3); --mb-1: var(--text-value); background: var(--bg); }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor .framebox { background: var(--mb-bg); box-shadow: inset 0 0 0 1px var(--mb-line); }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor .fitbox { inset: 16px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor .frame { border-radius: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .monbar { height: 34px; gap: 10px; padding: 0 12px; margin: 1px 1px 0; border-bottom: 1px solid var(--mb-bar); color: var(--mb-3); font-size: var(--t-small); }
+.shell:is(.dv-cutting, .dv-tracks) .monbar .mbname { color: var(--mb-3); }
+.shell:is(.dv-cutting, .dv-tracks) .monbar .mbname b { color: var(--mb-1); font-weight: 600; }
+.shell:is(.dv-cutting, .dv-tracks) .monbar::before, .shell:is(.dv-cutting, .dv-tracks) .monbar .mbtag::before, .shell:is(.dv-cutting, .dv-tracks) .framebox:has(> .monfmt) .monbar .mbmeta::before { color: var(--mb-3); }
+.shell:is(.dv-cutting, .dv-tracks) .monbar .mbmeta { font-family: var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .framebox:has(> .monbar) > .fitbox { top: 51px; }
+.shell:is(.dv-cutting, .dv-tracks) .monbar ~ .monfmt { top: 4px; right: 8px; }
+/* Tracks' small picture: a band the mockup's inspector height, its picture inset. */
+.shell.dv-tracks.dv-pip .tl > .monitor { flex: 0 0 210px; min-height: 0; }
+.shell.dv-tracks.dv-pip .tl > .monitor .fitbox { inset: 10px; }
+
+/* -- Task L: the Cuts bin. -- */
+.shell.dv-cutting .cbin { background: var(--app); border-right: 1px solid var(--line); color: var(--text-2); }
+.shell.dv-cutting .cbin .cbh { padding: 10px 12px 6px; color: var(--text-3); font-size: var(--t-chip); font-weight: 600; }
+.shell.dv-cutting .cbrow { padding: 8px 12px; }
+.shell.dv-cutting .cbrow.on { background: var(--row-on); }
+.shell.dv-cutting .cbname { color: var(--text-name); font-size: var(--t-ui); font-weight: 600; }
+.shell.dv-cutting .cbname b { color: var(--text-name); }
+.shell.dv-cutting .cbtext small { color: var(--text-3); font-size: var(--t-chip); }
+.shell.dv-cutting .cbmade { margin: 8px 12px; padding: 10px; border-radius: var(--r-8); background: var(--made); border: 1px solid var(--line-made); color: var(--text-soft); font-size: var(--t-small); }
+.shell.dv-cutting .cbmade b, .shell.dv-cutting .cbsnd b { color: var(--text-value); font-weight: 600; }
+.shell.dv-cutting .cbmade q { color: var(--text-soft); }
+
+/* -- Task L: the transport, 38 px and left-aligned: previous, play, next, the timecode, the loudness, Balance and the
+   speaker (its slider on hover); full screen at the far right. -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport { display: flex; align-items: center; gap: 14px; height: 38px; padding: 0 12px; background: var(--app); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .tmid { order: 0; flex: none; gap: 4px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .tleft { order: 1; flex: none; gap: 8px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .dnote { order: 2; flex: 1 1 auto; min-width: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .tright { order: 3; flex: 1 1 auto; justify-content: flex-start; gap: 14px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport.hasnote > .tright { flex: none; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib { width: 30px; height: 28px; border-radius: var(--r-6); background: transparent; color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib:hover:not(:disabled) { background: var(--hover); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib .ic { width: 18px; height: 18px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tc { padding: 0; color: var(--accent-2); font: 400 var(--t-tc)/1 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tc small { margin-left: 6px; color: var(--text-3); font-size: inherit; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tc small .dur { color: inherit; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud { gap: 14px; margin-right: 0; color: var(--text-3); font: var(--t-small)/1 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .lcell { gap: 1px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud b { color: var(--text-value); font-weight: 500; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal { height: 25px; padding: 0 10px; border: 0; border-radius: var(--r-8); background: var(--btn-2); color: var(--text); font: 600 var(--t-small)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal:hover { background: var(--hover); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal[aria-pressed="true"] { color: var(--accent-3); box-shadow: inset 0 0 0 1px var(--accent-soft-2); }
+/* The volume: the speaker, then its slider while the pointer is on either (it stays a moment as the pointer crosses). */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib { width: 28px; height: 28px; border-radius: var(--r-6); background: transparent; color: var(--text-2); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib:hover { background: var(--hover); color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib .ic { width: 18px; height: 18px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .vol { width: 84px; margin: 0 0 0 -8px; opacity: 0; transition: opacity 0.15s 0.5s; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright:has(> .btn[aria-pressed]:hover, > .vol:hover, > .vol:focus-visible, > .vol:active) > .vol { opacity: 1; transition: opacity 0.15s; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib:last-child:not([aria-pressed]) { margin-left: auto; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib:last-child:not([aria-pressed]) .ic { width: 16px; height: 16px; }
+/* The divider between the picture and the timeline: a line to drag, taking no room of its own. */
+.shell.dv-cutting .tl > .dock > .tlsplit { position: relative; z-index: 6; height: 6px; margin: -3px 0; background: transparent; }
+.shell.dv-cutting .tl > .dock > .tlsplit:hover, .shell.dv-cutting .tl > .dock > .tlsplit:focus-visible { background: var(--accent-soft-2); }
+/* The note field in the transport (Tracks, or the notes folded): the mockup's slim field. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .dcomp .dfield { min-height: 28px; border-color: transparent; border-radius: var(--r-8); background: var(--field); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .dcomp .dfield:focus-within { border-color: var(--accent); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .dcomp .dfield > .input { height: 26px; }
+
+/* -- Task L: the timeline panel. Rows under 168 px solid heads, the lanes to 12 px from the right; the ruler 26 px. -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl > .dock > .deskpanel { padding: 4px 0 8px; background: var(--app); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .trow { grid-template-columns: 168px minmax(0, 1fr); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .thead { gap: 6px; padding: 0 10px; background: var(--head); border-right: 1px solid var(--line-head); color: var(--text-2); font-size: var(--t-ui); font-weight: 600; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow { border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow .thead { justify-content: flex-start; padding: 0 8px 0 4px; background: transparent; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow .thead .tbtn { width: 22px; height: 22px; border-radius: var(--r-6); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow .thead .tbtn .ic { width: 15px; height: 15px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel :is(.ruler, .tlane) { margin: 0 12px 0 0; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks > .trow { border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks > .trow > .tlane { margin: 3px 12px 3px 0; }
+
+/* The ruler: time along it as thin lines with their labels, the playhead's pointed head at its top. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler { height: 26px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rband { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rtick { top: 0; bottom: 0; height: auto; background: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rtick.major { border-left: 1px solid var(--line-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rlbl { top: 4px; left: 4px; color: var(--text-4); font: var(--t-meta)/1.4 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rhover { bottom: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .playhead { top: 0; bottom: 0; }
+/* A note's mark: a 12 x 16 drop in the middle of the ruler, in the mark colours. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk:not(.ring) { top: 5px; bottom: auto; width: 12px; height: 16px; border: 0; border-radius: 2px 2px 6px 6px; box-shadow: none; transform: translateX(-50%); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.todo:not(.ring) { background: var(--mark); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.done:not(.ring) { background: var(--done); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.sent:not(.ring) { background: var(--accent); }
+/* An all-format note on a cut with formats: the same drop, as an outline (the pointer passes through its middle). */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.ring { top: 6px; bottom: auto; width: 14px; height: 14px; transform: translateX(-50%); }
+/* A note's range, and the In/Out being marked: a green bar low in the ruler. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .span { top: 16px; bottom: auto; height: 6px; border-radius: var(--r-3); background: var(--mark-new); box-shadow: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .span.done { background: var(--done); opacity: 0.6; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .span.sent { background: var(--accent); }
+
+/* The rows' heights: the mockup's in Cutting room (Picture 64, Voice and Music 46, Effects 34), Tracks' own; fitted,
+   they share any room over in the same proportions. A dragged height still wins (tracks.ts sets it on the row). */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > .trow { flex: 46 1 46px; min-height: 24px; max-height: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > .ptrack { flex: 64 1 64px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > [data-row="sfx"] { flex: 34 1 34px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > [data-row="cut"] { flex: 47 1 47px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > .ptrack { flex: 70 1 70px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="vo"] { flex: 92 1 92px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="music"] { flex: 290 1 290px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="sfx"] { flex: 56 1 56px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="cut"] { flex: 92 1 92px; }
+
+/* The Picture row: its bar, its name, the count of shots; the shots' frames with their numbers. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ptrack .thead::before { content: ""; flex: none; width: 4px; height: 18px; border-radius: 2px; background: var(--pic-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ptrack .thead .pcount { color: var(--text-4); font: 400 var(--t-meta) var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock { top: 0; bottom: 0; border-radius: var(--r-4); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock.pthumb { border: 1.5px solid var(--scrim); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock.pthumb[aria-current="true"] { border-color: var(--scrim); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock.pthumb .plbl { left: 8px; bottom: 4px; padding: 0 5px; border-radius: var(--r-4); background: var(--g-shade-2); color: var(--on-black); font: 600 var(--t-meta)/1.4 var(--mono); }
+
+/* The sound rows' heads: a 4 x 18 bar, the name, the level as dim text, then M and S. The level's slider shows on hover
+   (or with focus in it), as a slim line along the head's foot. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead { position: relative; gap: 6px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .sw { width: 4px; height: 18px; border-radius: 2px; background: var(--h, var(--c)); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack.csound .shead .sw { background: var(--pic-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .snm { flex: 0 1 auto; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl { order: 1; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .sp { order: 2; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .ms { order: 3; width: 20px; height: 18px; border-radius: var(--r-4); background: var(--line-head); color: var(--text-soft); font: 500 var(--t-micro)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .ms + .ms { margin-left: -3px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .ms[aria-pressed="true"] { background: var(--todo-soft-2); color: var(--todo); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .db .dbu { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .db { width: auto; color: var(--text-4); font: 400 var(--t-meta) var(--mono); text-align: left; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl { position: static; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input { position: absolute; left: 20px; right: 10px; bottom: 2px; width: auto; height: 10px; margin: 0; background: transparent; opacity: 0; transition: opacity 0.12s 0.3s; -webkit-appearance: none; appearance: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--line-2); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-moz-range-track { height: 3px; border-radius: 2px; background: var(--line-2); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -3.5px; border: 0; border-radius: 50%; background: var(--h, var(--c)); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--h, var(--c)); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead:is(:hover, :focus-within) .slvl input { opacity: 1; transition: opacity 0.12s; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack.idle .shead { color: var(--text-3); }
+
+/* The clips: tinted in the track's colour, a 2 px line along the top, the name at the top left, the waveform under it. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock:not(.none) { top: 0; bottom: 0; padding: 0; border: 0; border-radius: var(--r-4); background: var(--clip); box-shadow: inset 0 2px 0 var(--top); overflow: hidden; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.stale:not(.none) { border: 1px dashed var(--todo); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.cut { --clip: var(--seg-on); --top: var(--pic-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock .clbl { position: absolute; left: 8px; top: 3px; padding: 0; border-radius: 0; background: none; color: var(--label); font: 600 var(--t-meta)/13px var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .wave { top: 17px; height: calc(100% - 20px); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .pwave { top: 17px; height: calc(100% - 20px); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.none { top: 0; bottom: 0; border-radius: var(--r-4); border-color: var(--line-2); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.none .slbl { font-size: var(--t-meta); }
+/* Outside the views (a narrow window) the label has no room over the waveform: the block keeps its old look. */
+.shell:not(.dv-cutting):not(.dv-tracks):not(.dv-theatre) .strack .sblock .clbl { display: none; }
+
+/* -- Task L: the take rows in Voice, Music and Effects, every view. Tinted clips; a take not in use at .5. -- */
+.soundtab[data-sound] .take .sblock:not(.none) { top: 0; bottom: 0; padding: 0; border: 0; border-radius: var(--r-4); background: var(--clip); box-shadow: inset 0 2px 0 var(--top); }
+.soundtab[data-sound] .take .sblock.stale:not(.none) { border: 1px dashed var(--todo); }
+.soundtab[data-sound] .take.picked .sblock:not(.none) { box-shadow: inset 0 2px 0 var(--top), inset 0 0 0 1px var(--accent); }
+.shell.dv-theatre .soundtab[data-sound] .take .sblock:not(.none) { background: var(--take); box-shadow: none; }
+.shell.dv-theatre .soundtab[data-sound] .take.picked .sblock:not(.none) { box-shadow: inset 0 0 0 1px var(--g-chosen); }
+.soundtab[data-sound] .takes .tlane.dim > :not(.playhead):not(.mk):not(.span) { opacity: 0.5; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .take .tlane { height: 34px; margin: 3px 12px 3px 0; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .take:has(.cue) .tlane { height: 52px; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .trow { border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .take .khead { gap: 7px; padding: 0 10px; background: var(--head); border-right: 1px solid var(--line-head); color: var(--text-value); font-weight: 600; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kpick { width: 15px; height: 15px; border-color: var(--text-4); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kpick[aria-checked="true"] { border-color: var(--accent); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kpick[aria-checked="true"]::before { width: 7px; height: 7px; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .kuse { height: 22px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 7px; background: transparent; color: var(--text-2); font: 600 var(--t-chip)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .kuse:hover { background: var(--hover); color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .kinuse { color: var(--accent-3); font: 600 var(--t-chip)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .khd { color: var(--text-group); font-size: var(--t-meta); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab :is(.ruler, .tlane) { margin-left: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler { height: 26px; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rband { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rtick { top: 0; bottom: 0; height: auto; background: none; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rtick.major { border-left: 1px solid var(--line-head); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rlbl { top: 4px; left: 4px; color: var(--text-4); font: var(--t-meta)/1.4 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .mk:not(.ring) { top: 5px; bottom: auto; width: 12px; height: 16px; border: 0; border-radius: 2px 2px 6px 6px; box-shadow: none; transform: translateX(-50%); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .mk.todo:not(.ring) { background: var(--mark); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .span { top: 16px; bottom: auto; height: 6px; border-radius: var(--r-3); background: var(--mark-new); box-shadow: none; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .playhead { top: 0; bottom: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kstick, .shell:is(.dv-cutting, .dv-tracks) .soundtab .kfoot { background: var(--app); }
+
+/* -- Task L: the status bar, quiet: the desk's ground, 11 px dim mono, the cut and the version. The shape and frame rate
+   go (the monitor's title bar says them), except a one-format cut's shape, which is a button (the other-shapes request). -- */
+.shell:is(.dv-cutting, .dv-tracks) > .status { background: var(--bg); border-top-color: var(--line); color: var(--text-4); font: var(--t-meta) var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) > .status .smeta { color: var(--text-4); font-size: var(--t-meta); }
+.shell:is(.dv-cutting, .dv-tracks) > .status .smeta > span:not(.sshape):not(:last-child) { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) > .status .sfmt { color: var(--text-3); }

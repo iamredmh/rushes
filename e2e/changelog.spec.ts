@@ -620,9 +620,9 @@ for (const width of [1440, 1280, 1100]) {
     const [s, p] = [(await send.boundingBox())!, (await notesPanel(page).boundingBox())!];
     expect(s.x + s.width).toBeLessThanOrEqual(p.x + p.width); // in the panel's foot
     expect(s.y + s.height).toBeLessThanOrEqual(p.y + p.height);
-    // One line: the mockup's tab row is 54 px (12 px over and 10 px under the 32 px icon buttons; design package, task N).
+    // One line: the mockup's tab row is 54 px (task N); the top bar is 56 px (task L).
     expect((await page.locator(".npanel .ntabs").boundingBox())!.height).toBeLessThan(60);
-    expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(50);
+    expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(60);
     // Nothing in the top bar spills out of it, and nothing in it spills out of its own box (a cut
     // button wider than its slot, a film's name past its button).
     expect(await page.locator("header.top").evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
