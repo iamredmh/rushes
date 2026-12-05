@@ -1152,7 +1152,9 @@ export function App() {
             notes={panelHere ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} inViews /> : null}
           />
         ) : null}
-        share={<ShareMenu video={video} toast={(m) => toast(m)} always={dv === "theatre"} />}
+        // Design package, "Share in the top bar" (Red, 4-5 Dec 2026: match the mockup): the chip shows in every view; with no
+        // Rushes Cloud it opens the set-up line.
+        share={<ShareMenu video={video} toast={(m) => toast(m)} always={!!dv} />}
         notesToggle={panelHere && !dv ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} /> : null}
         more={
           <MoreMenu
