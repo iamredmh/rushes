@@ -126,24 +126,47 @@ export function RowSizer({ row, name, tracks }: { row: string; name: string; tra
   );
 }
 
-/** The row under a timeline: zoom out, zoom in (about the playhead), and the bar. The Timeline tab and every sound's tab. */
-export function ZoomRow({ tv, duration, t }: { tv: TimeViewState; duration: number; t: number }) {
+/** Zoom out, zoom in (about the playhead). */
+function ZoomButtons({ tv, duration, t }: { tv: TimeViewState; duration: number; t: number }) {
   const press = (factor: number) => (e: MouseEvent) => {
     if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
     tv.set(zoomView(tv.view, duration, factor, t));
   };
   return (
+    <>
+      <button type="button" class="tbtn" data-tip="Zoom out · -" aria-label="Zoom out · -" disabled={!tv.zoomed} onClick={press(2)}>
+        <Icon name="zoomout" />
+      </button>
+      <button type="button" class="tbtn" data-tip="Zoom in · =" aria-label="Zoom in · =" disabled={duration <= 0 || tv.view.end - tv.view.start <= Math.min(duration, 2) + 1e-6} onClick={press(0.5)}>
+        <Icon name="zoomin" />
+      </button>
+    </>
+  );
+}
+
+/** The row under a timeline: zoom out, zoom in (about the playhead), and the bar. Every sound's tab. */
+export function ZoomRow({ tv, duration, t }: { tv: TimeViewState; duration: number; t: number }) {
+  return (
     <div class="trow zrow">
       <div class="thead">
-        <button type="button" class="tbtn" data-tip="Zoom out · -" aria-label="Zoom out · -" disabled={!tv.zoomed} onClick={press(2)}>
-          <Icon name="zoomout" />
-        </button>
-        <button type="button" class="tbtn" data-tip="Zoom in · =" aria-label="Zoom in · =" disabled={duration <= 0 || tv.view.end - tv.view.start <= Math.min(duration, 2) + 1e-6} onClick={press(0.5)}>
-          <Icon name="zoomin" />
-        </button>
+        <ZoomButtons tv={tv} duration={duration} t={t} />
       </div>
       <ZoomBar view={tv.view} duration={duration} t={t} onView={tv.set} />
     </div>
+  );
+}
+
+/**
+ * Design package, task L (Red, 4 Dec 2026: "match the mockup"): on the Timeline tab the zoom has no row of its own. Its
+ * buttons and a small bar for the whole cut (the stretch on screen as a thumb, drag it or its ends) sit in the ruler's
+ * head, which the mockup leaves empty, so the tracks keep the mockup's heights.
+ */
+export function ZoomControls({ tv, duration, t }: { tv: TimeViewState; duration: number; t: number }) {
+  return (
+    <span class="zctl">
+      <ZoomButtons tv={tv} duration={duration} t={t} />
+      <ZoomBar view={tv.view} duration={duration} t={t} onView={tv.set} />
+    </span>
   );
 }
 

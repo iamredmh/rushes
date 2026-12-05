@@ -42,7 +42,7 @@ async function watchChip(page: Page): Promise<() => Promise<string[]>> {
 async function chipFits(page: Page): Promise<void> {
   const bar = (await page.locator("header.top").boundingBox())!;
   const c = (await chip(page).boundingBox())!;
-  expect(bar.height).toBeLessThan(50);
+  expect(bar.height).toBeLessThan(60); // one line: 56 px since task L (4 Dec 2026)
   expect(c.x).toBeGreaterThanOrEqual(bar.x);
   expect(c.x + c.width).toBeLessThanOrEqual(bar.x + bar.width);
   expect(c.y).toBeGreaterThanOrEqual(bar.y);

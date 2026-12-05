@@ -26,7 +26,7 @@ import type { Asset, Mark, Note, Version } from "../types.js";
 import { shortLabel } from "../versions.js";
 import { waveDraws } from "./Lanes.js";
 import type { FilmsControl } from "./FilmsMenu.js";
-import { DEFAULT_SPLIT, PreviewDivider, type ReviewClock, SplitDivider, splitPanel, usePreviewSize, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
+import { CR_SPLIT, PreviewDivider, type ReviewClock, SplitDivider, splitPanel, usePreviewSize, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
 import { Icon } from "./Icon.js";
 import { NoCutSlate } from "./desk/NoCut.js";
 import { escapeIsFree, NotesPanel, PanelContext, useAllTabs, useNoteBox } from "./desk/NotesPanel.js";
@@ -213,6 +213,8 @@ export interface AudioStageProps {
 
 const NO_RANGE = { in: null, out: null } as { in: number | null; out: number | null };
 const COLOR: Record<SoundStage, string> = { voice: "var(--vo)", music: "var(--music)", sfx: "var(--sfx)" };
+// Task L: the sound's lane, so desk.css gives its takes the lane's clip tints and waveform colour.
+const LANE: Record<SoundStage, string> = { voice: "vo", music: "music", sfx: "sfx" };
 // Which folded groups are open, per sound, for the session.
 const awayOpen = new Set<SoundStage>();
 const looseOpen = new Set<SoundStage>();
@@ -815,10 +817,11 @@ export function AudioStage(props: AudioStageProps) {
   );
 
   if (laid) {
-    const sized = view === "cutting" ? splitPanel(split.split ?? DEFAULT_SPLIT, "tlpanel takespanel") : { class: "tlpanel takespanel", style: undefined };
+    // Task L (4 Dec 2026, the mockup): Cutting room's share, as the Timeline's, so the monitor keeps its size across tabs.
+    const sized = view === "cutting" ? splitPanel(split.split ?? CR_SPLIT, "tlpanel takespanel") : { class: "tlpanel takespanel", style: undefined };
     return (
       <div class="split deskcols">
-        <div class={`tl soundtab sview${view === "cutting" ? " svcr" : ""}`} ref={columnRef}>
+        <div class={`tl soundtab sview${view === "cutting" ? " svcr" : ""}`} ref={columnRef} data-sound={LANE[stage]}>
           <div class="monitor" ref={monitorRef} style={{ "--ar": String(aspect) }}>
             {toolStrip}
             {frame}
@@ -840,7 +843,7 @@ export function AudioStage(props: AudioStageProps) {
       class={`split deskcols soundcols${preview && previewSize.size !== null ? " pvsized" : ""}`}
       style={preview && previewSize.size !== null ? { "--pv": String(previewSize.size), "--ar": String(aspect) } : undefined}
     >
-      <div class="tl soundtab">
+      <div class="tl soundtab" data-sound={LANE[stage]}>
         {transport}
 
         {/* The tool strip keeps the Timeline's place, down the left edge, here beside the ruler, the Picture row and the takes. */}

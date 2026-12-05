@@ -29,8 +29,8 @@ import { type MixView, useMix } from "./desk/useMix.js";
 import { ToolStrip, usePenColor } from "./desk/ToolStrip.js";
 import { Transport } from "./desk/Transport.js";
 import { useTimeView, useTrackHeights } from "./desk/tracks.js";
-import { RowSizer, timelineWheel, ZoomRow } from "./desk/ZoomBar.js";
-import { DEFAULT_SPLIT, type ReviewClock, SplitDivider, splitPanel, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
+import { RowSizer, timelineWheel, ZoomControls } from "./desk/ZoomBar.js";
+import { CR_SPLIT, CR_SPLIT_CUT_SOUND, DEFAULT_SPLIT, type ReviewClock, SplitDivider, splitPanel, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
 import { shortLabel } from "../versions.js";
 import { LiveFrame } from "./desk/LiveFrame.js";
 import { DockLegend, useOpenTracks } from "./desk/dock.js";
@@ -1061,6 +1061,24 @@ export function Picture({
     }, STALL_MIN_MS);
   };
 
+  const pictureRow = (
+    <PictureTrack
+      shots={shots}
+      duration={duration}
+      t={t}
+      current={current?.n ?? null}
+      cutLabel={shortLabel(version) || version.id}
+      locked={video.lockedVersion === version.id}
+      onSeek={(start) => {
+        ref.current?.pause();
+        seekHere(shotSeek(start, fps));
+      }}
+      view={tv.view}
+      style={slim ? undefined : tracks.style("picture")}
+      sizer={slim ? undefined : <RowSizer row="picture" name="Picture" tracks={tracks} />}
+      thumbs={ffmpeg ? { video: video.id, version: version.id } : null}
+    />
+  );
   return (
     <div class="split deskcols">
       <div class="tl" ref={columnRef}>
@@ -1271,7 +1289,9 @@ export function Picture({
 
         <SplitDivider column={columnRef} split={split} />
 
-        <div {...withClass(splitPanel(split.split ?? DEFAULT_SPLIT), `deskpanel${tv.zoomed ? " zoomed" : ""}`)} onWheel={onWheel}>
+        {/* Design package, task L (Red, 4 Dec 2026): in Cutting room the panel starts at CR_SPLIT of the column (the mockup's
+            rows, the monitor to about y600; a sound's tab the same, so the picture keeps its size); elsewhere DEFAULT_SPLIT. */}
+        <div {...withClass(splitPanel(split.split ?? (cutView.view === "cutting" ? (mix.cut.shown ? CR_SPLIT_CUT_SOUND : CR_SPLIT) : DEFAULT_SPLIT)), `deskpanel${tv.zoomed ? " zoomed" : ""}`)} onWheel={onWheel}>
           <div class="trow rrow">
             <div class="thead">
               <button
@@ -1284,6 +1304,7 @@ export function Picture({
               >
                 <Icon name="fitrows" />
               </button>
+              <ZoomControls tv={tv} duration={duration} t={t} />
             </div>
             <Ruler duration={duration} t={t} marks={marks} live={liveRange} view={tv.view} onSeek={seekHere} onMark={(id) => {
               const p = placed.find(({ n }) => n.id === id);
@@ -1291,6 +1312,8 @@ export function Picture({
             }} />
           </div>
           <div id="tltracks" class={`tracks${tracks.heights === null ? " fitted" : ""}`} ref={tracks.box}>
+          {/* Task L: Picture first, then the sounds (the mockup's order); Theatre's dock keeps Picture at its foot. */}
+          {cutView.view !== "theatre" && pictureRow}
           <SoundTracks
             mix={mix}
             duration={duration}
@@ -1301,24 +1324,8 @@ export function Picture({
             rowStyle={slim ? undefined : tracks.style}
             sizer={slim ? undefined : (row) => <RowSizer row={row} name={row === "vo" ? "Voice" : row === "music" ? "Music" : row === "sfx" ? "Effects" : "Cut sound"} tracks={tracks} />}
           />
-          <PictureTrack
-            shots={shots}
-            duration={duration}
-            t={t}
-            current={current?.n ?? null}
-            cutLabel={shortLabel(version) || version.id}
-            locked={video.lockedVersion === version.id}
-            onSeek={(start) => {
-              ref.current?.pause();
-              seekHere(shotSeek(start, fps));
-            }}
-            view={tv.view}
-            style={slim ? undefined : tracks.style("picture")}
-            sizer={slim ? undefined : <RowSizer row="picture" name="Picture" tracks={tracks} />}
-            thumbs={ffmpeg ? { video: video.id, version: version.id } : null}
-          />
+          {cutView.view === "theatre" && pictureRow}
           </div>
-          <ZoomRow tv={tv} duration={duration} t={t} />
         </div>
         {cutView.view === "theatre" && (
           <DockLegend

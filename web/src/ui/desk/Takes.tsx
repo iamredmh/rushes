@@ -381,7 +381,8 @@ export function Takes(props: TakesProps) {
             <div class={`sblock${take.stale ? " stale" : ""}${label ? " none gone" : ""}`} style={label ? { left: "0%", width: "100%" } : { left: `${pct(0)}%`, width: `${pct(end) - pct(0)}%` }}>
               {label && <span class="slbl">{label}</span>}
             </div>
-            {it.clip && <Wave segments={[{ offset: 0, duration: loaded?.duration ?? 0, peaks: loaded ? loaded.peaks : null }]} length={view ? view.end - view.start : length} from={view?.start} color={color} />}
+            {/* Task L: the waveform's colour is --wave (desk.css), the bright tint on the tinted take. */}
+            {it.clip && <Wave segments={[{ offset: 0, duration: loaded?.duration ?? 0, peaks: loaded ? loaded.peaks : null }]} length={view ? view.end - view.start : length} from={view?.start} color="var(--wave)" />}
             {timed.map((c, i) => (
               <i
                 class={`cue-tick${card.shown === `m:${it.key}:${ckeys[i]}` ? " hot" : ""}`}

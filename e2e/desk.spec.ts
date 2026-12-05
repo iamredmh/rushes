@@ -213,7 +213,7 @@ for (const width of [1100, 1440]) {
     await page.goto(rushes.url);
     await videoReady(page);
     await expect(filmButton(page)).toContainText(NAMES[0]);
-    expect((await topBar(page).boundingBox())!.height).toBeLessThan(50);
+    expect((await topBar(page).boundingBox())!.height).toBeLessThan(60); // one line: 56 px since task L (4 Dec 2026)
     expect(await overlaps(page)).toEqual([]);
     // The first film's four formats: the switch under the bar is whole, on one line.
     await expect(toggle(page).getByRole("radio")).toHaveCount(4);
@@ -222,7 +222,7 @@ for (const width of [1100, 1440]) {
     // A long name on the film you are in still leaves the workspaces whole and nothing covered.
     await pickFilm(page, NAMES[2]);
     await expect(filmButton(page)).toContainText(NAMES[2]);
-    expect((await topBar(page).boundingBox())!.height).toBeLessThan(50);
+    expect((await topBar(page).boundingBox())!.height).toBeLessThan(60); // one line: 56 px since task L (4 Dec 2026)
     expect(await overlaps(page)).toEqual([]);
     // The workspaces sit in the middle of the bar.
     const ws = (await page.getByRole("tablist", { name: "Workspaces" }).boundingBox())!;
@@ -268,7 +268,7 @@ test("from 1100 to 1600 px the desk's bars never wrap and the format switch stay
     await page.setViewportSize({ width, height: 900 });
     const top = (await topBar(page).boundingBox())!.height;
     const bar = (await deskBar(page).boundingBox())!.height;
-    if (top >= 50) bad.push(`${width}: top bar ${Math.round(top)} px`);
+    if (top >= 60) bad.push(`${width}: top bar ${Math.round(top)} px`); // one line: 56 px since task L
     if (bar >= 50) bad.push(`${width}: row under it ${Math.round(bar)} px`);
     const whole = await toggleWhole(page);
     if (whole.length) bad.push(`${width}: ${whole.join(", ")}`);
@@ -637,9 +637,9 @@ test("with a read, a bed and a pass in use, the timeline shows a row each, named
     await expect(soundTrack(page, name).locator(".tcount")).toHaveCount(0);
     await expect(soundTrack(page, name).locator("canvas.wave")).toHaveCount(1);
   }
-  // Red, 16 Nov: the ruler, the sounds in this order, the Picture track at the foot, then the zoom bar.
+  // Red, 4 Dec 2026 ("match the mockup"): the ruler (the zoom in its head), the Picture track, then the sounds in this order.
   const rows = await page.locator(".tlpanel .trow").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-  expect(rows).toEqual([null, "Voice track", "Music track", "Effects track", "Picture track", null]);
+  expect(rows).toEqual([null, "Picture track", "Voice track", "Music track", "Effects track"]);
   expect(await heardNow(page)).toEqual(["round-1-voices/gerald", "music/warm-keys", "sfx/pass-a"]);
   // The video is the clock: Play starts it, and the engine follows.
   await transport(page).getByRole("button", { name: "Play · Space" }).click();
@@ -1741,7 +1741,8 @@ test("a sound's tab counts frames at the cut's frame rate, as the Timeline does"
   await writeFile(file, JSON.stringify(project, null, 2));
   await page.goto(rushes.testUrl());
   await videoReady(page);
-  await expect(statusBar(page)).toContainText("25 fps");
+  // Design package task L (4 Dec 2026): the monitor's title bar says the frame rate; the status bar no longer shows it.
+  await expect(page.locator(".monbar")).toContainText("25 fps");
   // Round 3: the Timeline's transport has Previous and Next note; a sound's tab steps frames from its buttons still.
   const step = transport(page).getByRole("button", { name: "Forward one frame · →" });
   await page.keyboard.press("ArrowRight");
@@ -1796,7 +1797,7 @@ test.describe("the note's target line", () => {
     await rushes.addVariant("music", "B · Warm keys", { seconds: 4, freq: 330 });
     await page.goto(rushes.testUrl());
     await videoReady(page);
-    expect(Math.round((await notesPanel(page).boundingBox())!.width)).toBe(360);
+    expect(Math.round((await notesPanel(page).boundingBox())!.width)).toBe(368); // the mockup's panel (task L)
     // This frame: the menu and the timecode on the first line, the shot on the second.
     await expect(noteTargetWhen(page)).toHaveText("00:00:00:00");
     await expect(noteTargetName(page)).toHaveText("01 Opening wide");

@@ -621,7 +621,7 @@ for (const width of [1440, 1280, 1100]) {
     expect(s.x + s.width).toBeLessThanOrEqual(p.x + p.width); // in the panel's foot
     expect(s.y + s.height).toBeLessThanOrEqual(p.y + p.height);
     expect((await page.locator(".npanel .ntabs").boundingBox())!.height).toBeLessThan(50);
-    expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(50);
+    expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(60); // one line: 56 px since task L (4 Dec 2026)
     // Nothing in the top bar spills out of it, and nothing in it spills out of its own box (a cut
     // button wider than its slot, a film's name past its button).
     expect(await page.locator("header.top").evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
