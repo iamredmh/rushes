@@ -1,10 +1,12 @@
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || require('os').tmpdir() + '/rushes-style-audit';
 require('fs').mkdirSync(OUT + '/pairs', { recursive: true });
+// The mockups live in the rushes-site repo; MOCKUPS points at its docs/research folder (default: a sibling checkout).
+const MOCKUPS = process.env.MOCKUPS || require('path').resolve(__dirname, '../../../../rushes-site/docs/research');
 const MK = {
-  views: 'file:///Users/mac_mini/Developer/rushes-site/docs/research/desk-views/index.html',
-  tabs: 'file:///Users/mac_mini/Developer/rushes-site/docs/research/desk-views-tabs/index.html',
-  looks: 'file:///Users/mac_mini/Developer/rushes-site/docs/research/desk-looks/index.html',
+  views: 'file://' + MOCKUPS + '/desk-views/index.html',
+  tabs: 'file://' + MOCKUPS + '/desk-views-tabs/index.html',
+  looks: 'file://' + MOCKUPS + '/desk-looks/index.html',
 };
 const BUILD = process.env.BUILD || 'http://127.0.0.1:4599/p/2ae785yx/';
 
