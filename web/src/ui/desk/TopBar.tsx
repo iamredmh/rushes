@@ -46,7 +46,7 @@ export interface TopBarProps {
   view?: ComponentChildren;
   /** §40: Share (ShareMenu), first on the right; renders nothing without Rushes Cloud. */
   share?: ComponentChildren;
-  /** §28: the agent's chip (AgentChip), before the notes toggle. */
+  /** The Activity pill (ActivityPill): the agent and the renders, before the notes toggle. */
   agent?: ComponentChildren;
   /** §27, 5.7: hides and shows the notes panel, in the workspaces that have one. */
   notesToggle?: ComponentChildren;

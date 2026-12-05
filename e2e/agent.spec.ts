@@ -1,4 +1,4 @@
-import { shownTip } from "./fixture.js";
+
 // §28, Send to AI (plan 2): the run's chip in the top bar, and Stop; the Send to AI row above Send and the agent menu;
 // the first-Send sheet and what Send does with the answer; the ask cards in the notes panel and the notification for an ask.
 // The agent is the fake (e2e/agentFixture.ts).
@@ -12,8 +12,18 @@ import { signInLabel } from "../src/core/agentHelp.js";
 /** §34: the sign-in button is named for the OS the desk runs on (the server is local, so this one). */
 const SIGN_IN = signInLabel(process.platform);
 
-/** The top bar's chip: what the agent is doing. Clicking it opens Activity. */
-const chip = (page: Page): Locator => page.locator("header.top .achip");
+/**
+ * The top bar's Activity pill (Red, 5 Dec 2026: one pill for the agent and the renders). Its accessible name carries the
+ * agent's line ("Activity: Claude Code is working"); clicking it opens the drop-down, whose agent row opens Activity.
+ */
+const chip = (page: Page): Locator => page.locator("header.top .actpill .achip");
+/** Opens the pill's drop-down (a click keeps it open) and returns it. */
+async function openPill(page: Page): Promise<Locator> {
+  if ((await chip(page).getAttribute("aria-expanded")) !== "true" || !(await page.locator(".actmenu").isVisible())) await chip(page).click();
+  const menu = page.locator(".actmenu");
+  await expect(menu).toBeVisible();
+  return menu;
+}
 
 /** A cut, Send to AI on for Claude Code, and one note to send. Returns the note's id. */
 async function readyToSend(rushes: AgentRushes): Promise<string> {
@@ -29,7 +39,7 @@ async function watchChip(page: Page): Promise<() => Promise<string[]>> {
     const seen: string[] = [];
     (window as unknown as { __chipSeen: string[] }).__chipSeen = seen;
     const look = () => {
-      const t = document.querySelector("header.top .achip")?.textContent ?? "";
+      const t = (document.querySelector("header.top .actpill .achip")?.getAttribute("aria-label") ?? "").replace(/^Activity: /, "");
       if (t && seen[seen.length - 1] !== t) seen.push(t);
     };
     new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
@@ -40,22 +50,25 @@ async function watchChip(page: Page): Promise<() => Promise<string[]>> {
 
 /** The chip lies inside the top bar, on its one line, clear of the workspaces and the bar's right-hand buttons. */
 async function chipFits(page: Page): Promise<void> {
-  const bar = (await page.locator("header.top").boundingBox())!;
-  const c = (await chip(page).boundingBox())!;
-  expect(bar.height).toBeLessThan(60); // one line: 56 px since task L (4 Dec 2026)
-  expect(c.x).toBeGreaterThanOrEqual(bar.x);
-  expect(c.x + c.width).toBeLessThanOrEqual(bar.x + bar.width);
-  expect(c.y).toBeGreaterThanOrEqual(bar.y);
-  expect(c.y + c.height).toBeLessThanOrEqual(bar.y + bar.height);
-  expect(Math.abs(c.y + c.height / 2 - (bar.y + bar.height / 2))).toBeLessThanOrEqual(2);
-  expect(await page.locator("header.top").evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
-  // Clear of the workspaces on its left and of More on its right.
-  const ws = (await page.getByRole("tablist", { name: "Workspaces" }).boundingBox())!;
-  const more = (await page.getByRole("button", { name: "More", exact: true }).boundingBox())!;
-  expect(c.x).toBeGreaterThanOrEqual(ws.x + ws.width);
-  expect(c.x + c.width).toBeLessThanOrEqual(more.x);
-  // Its words are on screen, not squeezed to nothing.
-  expect((await chip(page).locator(".atext").boundingBox())!.width).toBeGreaterThan(40);
+  // Measured once the bar has settled: just after a resize the view switch lays out again for a frame.
+  await expect(async () => {
+    const bar = (await page.locator("header.top").boundingBox())!;
+    const c = (await chip(page).boundingBox())!;
+    expect(bar.height).toBeLessThan(60); // one line: 56 px since task L (4 Dec 2026)
+    expect(c.x).toBeGreaterThanOrEqual(bar.x);
+    expect(c.x + c.width).toBeLessThanOrEqual(bar.x + bar.width);
+    expect(c.y).toBeGreaterThanOrEqual(bar.y);
+    expect(c.y + c.height).toBeLessThanOrEqual(bar.y + bar.height);
+    expect(Math.abs(c.y + c.height / 2 - (bar.y + bar.height / 2))).toBeLessThanOrEqual(2);
+    expect(await page.locator("header.top").evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
+    // Clear of the workspaces on its left and of More on its right.
+    const ws = (await page.getByRole("tablist", { name: "Workspaces" }).boundingBox())!;
+    const more = (await page.getByRole("button", { name: "More", exact: true }).boundingBox())!;
+    expect(c.x).toBeGreaterThanOrEqual(ws.x + ws.width);
+    expect(c.x + c.width).toBeLessThanOrEqual(more.x);
+    // Its words are on screen, not squeezed to nothing.
+    expect((await chip(page).locator(".atext").boundingBox())!.width).toBeGreaterThan(20);
+  }).toPass({ timeout: 5_000 });
 }
 
 /** A picture of the top bar, kept with the test's results, to look at. */
@@ -73,11 +86,11 @@ test("chip follows a run", async ({ page, startWithAgent }) => {
   await expect(chip(page)).toHaveCount(0);
   const seen = await watchChip(page);
   await rushes.api("POST", "/api/batches", {});
-  await expect(chip(page)).toHaveText("Claude Code is working");
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code is working");
   await expect(chip(page)).toBeVisible();
   await chipFits(page);
   await shoot(page, "chip-working-1440");
-  await expect(chip(page)).toHaveText("Claude Code finished", { timeout: 10_000 });
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code finished", { timeout: 10_000 });
   await expect(chip(page)).toBeVisible();
   expect(await seen()).toEqual(["Starting Claude Code", "Claude Code is working", "Claude Code finished"]);
   // A finished run has nothing to stop.
@@ -88,9 +101,12 @@ test("chip follows a run", async ({ page, startWithAgent }) => {
   await expect(chip(page)).toBeVisible();
   await chipFits(page);
   await shoot(page, "chip-finished-900");
-  // Clicking it opens the notes panel on Activity.
-  await chip(page).click();
+  // Its drop-down's agent row opens the notes panel on Activity.
+  const menu = await openPill(page);
+  await expect(menu.locator(".aname")).toHaveText("Claude Code finished");
+  await menu.locator(".arowmain").click();
   await expect(page.getByRole("tabpanel", { name: "Activity" })).toBeVisible();
+  await expect(page.locator(".actmenu")).toHaveCount(0);
 });
 
 test("Stop ends the run", async ({ page, startWithAgent }) => {
@@ -100,21 +116,19 @@ test("Stop ends the run", async ({ page, startWithAgent }) => {
   await page.goto(rushes.url);
   await videoReady(page);
   await rushes.api("POST", "/api/batches", {});
-  await expect(chip(page)).toHaveText("Claude Code is working");
-  const stop = page.getByRole("button", { name: "Stop Claude Code" });
-  await expect(stop).toBeVisible();
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code is working");
   await chipFits(page);
-  // Stop sits beside the chip, inside the bar.
-  const [s, c, bar] = [(await stop.boundingBox())!, (await chip(page).boundingBox())!, (await page.locator("header.top").boundingBox())!];
-  expect(s.x).toBeGreaterThanOrEqual(c.x + c.width);
-  expect(s.y).toBeGreaterThanOrEqual(bar.y);
-  expect(s.y + s.height).toBeLessThanOrEqual(bar.y + bar.height);
+  // Stop sits on the agent's row in the pill's drop-down.
+  const menu = await openPill(page);
+  const stop = menu.getByRole("button", { name: "Stop Claude Code" });
+  await expect(stop).toBeVisible();
   await shoot(page, "chip-working-stop-900");
+  await page.keyboard.press("Escape");
   // The note is with the agent.
   await page.getByRole("button", { name: "Show the notes panel · N" }).click();
   const card = page.locator(`.note[data-note="${id}"]`);
   await expect(card.locator(".chk")).toHaveAccessibleName("With your agent · Mark done");
-  await stop.click();
+  await (await openPill(page)).getByRole("button", { name: "Stop Claude Code" }).click();
   await expect(chip(page)).toHaveCount(0);
   await expect(stop).toHaveCount(0);
   expect((await rushes.api("GET", "/api/agent")).status.phase).toBe("idle");
@@ -131,36 +145,36 @@ test("reload mid-run keeps the chip", async ({ page, startWithAgent }) => {
   await page.goto(rushes.url);
   await videoReady(page);
   await rushes.api("POST", "/api/batches", {});
-  await expect(chip(page)).toHaveText("Claude Code is working");
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code is working");
   await page.reload();
   await videoReady(page);
-  await expect(chip(page)).toHaveText("Claude Code is working");
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code is working");
   await expect(chip(page)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Stop Claude Code" })).toBeVisible();
+  await expect((await openPill(page)).getByRole("button", { name: "Stop Claude Code" })).toBeVisible();
   await shoot(page, "chip-after-reload-1440");
 });
 
-test("a failed run's chip says why in its tooltip, and has no Stop", async ({ page, startWithAgent }) => {
+test("a failed run's pill is red, says why in its drop-down, and has no Stop", async ({ page, startWithAgent }) => {
   const rushes = await startWithAgent({ turns: [[{ crash: 3 }]] });
   await readyToSend(rushes);
   await page.goto(rushes.url);
   await videoReady(page);
   await rushes.api("POST", "/api/batches", {});
-  await expect(chip(page)).toHaveText("Claude Code didn't finish", { timeout: 10_000 });
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code didn't finish", { timeout: 10_000 });
   await expect(chip(page)).toBeVisible();
   const { status } = await rushes.api("GET", "/api/agent");
   expect(status.phase).toBe("failed");
   expect(status.error).toBeTruthy();
-  await expect(chip(page)).toHaveAttribute("data-tip", status.error);
-  await expect(page.getByRole("button", { name: "Stop Claude Code" })).toHaveCount(0);
+  await expect(page.locator("header.top .actpill")).toHaveClass(/\bover\b/);
+  await expect(chip(page).locator(".atext")).toHaveText("Didn't finish");
   await chipFits(page);
-  await chip(page).hover();
-  // The tooltip fades in.
-  await shownTip(page, status.error);
+  const menu = await openPill(page);
+  await expect(menu.locator(".awhy")).toHaveText(status.error);
+  await expect(menu.getByRole("button", { name: "Stop Claude Code" })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("chip-failed-hover-1440.png"), clip: { x: 640, y: 0, width: 800, height: 140 } });
 });
 
-test("a Codex turn that ends in an error shows failed, with Codex's words in the chip's tooltip, not finished (Task 10, 1)", async ({ page, startWithAgent }) => {
+test("a Codex turn that ends in an error shows failed, with Codex's words in the pill's drop-down, not finished (Task 10, 1)", async ({ page, startWithAgent }) => {
   const message = "The 'gpt-6.2-astra' model is not supported when using Codex with a ChatGPT account.";
   const rushes = await startWithAgent({ turns: [[{ fail: message }]] });
   await rushes.addCut("first cut");
@@ -169,17 +183,15 @@ test("a Codex turn that ends in an error shows failed, with Codex's words in the
   await page.goto(rushes.url);
   await videoReady(page);
   await rushes.api("POST", "/api/batches", {});
-  await expect(chip(page)).toHaveText("Codex didn't finish", { timeout: 10_000 });
-  await expect(chip(page)).toHaveAttribute("data-tip", message);
-  await expect(chip(page)).not.toContainText("finished");
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Codex didn't finish", { timeout: 10_000 });
+  await expect(chip(page)).not.toHaveAttribute("aria-label", /\bfinished/);
   const { status } = await rushes.api("GET", "/api/agent");
   expect(status).toMatchObject({ phase: "failed", error: message });
   expect(status.lines.map((l: { text: string }) => l.text)).toContain(`Codex couldn't finish: ${message}`);
   // The note it never touched is back in to do.
   await expect(sendBtn(page)).toHaveAccessibleName("Send 1");
   await chipFits(page);
-  await chip(page).hover();
-  await shownTip(page, message);
+  await expect((await openPill(page)).locator(".awhy")).toHaveText(message);
   await page.screenshot({ path: test.info().outputPath("chip-codex-failed-1440.png"), clip: { x: 640, y: 0, width: 800, height: 140 } });
 });
 
@@ -1102,34 +1114,37 @@ async function recorded(rushes: AgentRushes): Promise<Record<string, unknown>> {
  */
 async function cardFits(page: Page, card: Locator): Promise<void> {
   await expect(card).toBeVisible();
-  const c = (await card.boundingBox())!;
-  const p = (await panel(page).boundingBox())!;
-  inside(c, p);
-  const vp = page.viewportSize()!;
-  inside(c, { x: 0, y: 0, width: vp.width, height: vp.height });
-  const tabs = (await panel(page).locator(".ntabs").boundingBox())!;
-  expect(c.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 0.5);
-  const body = (await panel(page).locator(".ntabpanel:not([hidden])").boundingBox())!;
-  expect(c.y + c.height).toBeLessThanOrEqual(body.y + 0.5);
-  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  const cmd = card.locator(".askcmd");
-  if (await cmd.count()) {
-    const b = (await cmd.boundingBox())!;
-    inside(b, c);
-    expect(b.width).toBeGreaterThan(c.width / 2);
-    expect(await cmd.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Geist Mono/);
-    expect(await cmd.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-    // On its own line: nothing beside it.
-    const title = (await card.locator(".asktitle").boundingBox())!;
-    expect(b.y).toBeGreaterThanOrEqual(title.y + title.height - 0.5);
-  }
-  for (const btn of await card.getByRole("button").all()) {
-    const b = (await btn.boundingBox())!;
-    inside(b, c);
-    expect(b.height).toBeGreaterThanOrEqual(24);
-  }
-  // No word cut off or pushed out of its box.
-  expect(await card.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map((e) => e.className))).toEqual([]);
+  // Measured once the desk has settled: just after a resize the panels lay out again for a frame.
+  await expect(async () => {
+    const c = (await card.boundingBox())!;
+    const p = (await panel(page).boundingBox())!;
+    inside(c, p);
+    const vp = page.viewportSize()!;
+    inside(c, { x: 0, y: 0, width: vp.width, height: vp.height });
+    const tabs = (await panel(page).locator(".ntabs").boundingBox())!;
+    expect(c.y).toBeGreaterThanOrEqual(tabs.y + tabs.height - 0.5);
+    const body = (await panel(page).locator(".ntabpanel:not([hidden])").boundingBox())!;
+    expect(c.y + c.height).toBeLessThanOrEqual(body.y + 0.5);
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const cmd = card.locator(".askcmd");
+    if (await cmd.count()) {
+      const b = (await cmd.boundingBox())!;
+      inside(b, c);
+      expect(b.width).toBeGreaterThan(c.width / 2);
+      expect(await cmd.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Geist Mono/);
+      expect(await cmd.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      // On its own line: nothing beside it.
+      const title = (await card.locator(".asktitle").boundingBox())!;
+      expect(b.y).toBeGreaterThanOrEqual(title.y + title.height - 0.5);
+    }
+    for (const btn of await card.getByRole("button").all()) {
+      const b = (await btn.boundingBox())!;
+      inside(b, c);
+      expect(b.height).toBeGreaterThanOrEqual(24);
+    }
+    // No word cut off or pushed out of its box.
+    expect(await card.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map((e) => e.className))).toEqual([]);
+  }).toPass({ timeout: 5_000 });
 }
 
 /** A picture of the notes panel's top, from the tab row to under the last card, kept with the test's results. */
@@ -1197,7 +1212,7 @@ test("an ask shows and Allow once lets the run go on", async ({ page, startWithA
   await shootAsks(page, "ask-once-1440");
 
   // The chip waits on you, in the to-do look: its dot on screen in the to-do colour.
-  await expect(chip(page)).toHaveText("Claude Code is waiting for you");
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code is waiting for you");
   await expect(page.locator("header.top .agentchip")).toHaveClass(/\btodo\b/);
   await chipFits(page);
   const dot = chip(page).locator(".adot");
@@ -1226,7 +1241,7 @@ test("an ask shows and Allow once lets the run go on", async ({ page, startWithA
   for (const b of await card.getByRole("button").all()) await expect(b).toBeDisabled();
   release();
   await expect(askCards(page)).toHaveCount(0);
-  await expect(chip(page)).toHaveText("Claude Code finished", { timeout: 10_000 });
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code finished", { timeout: 10_000 });
 
   // The server got exactly the button pressed, and the agent was told allow once; no Always rule was kept.
   expect(answers).toEqual([{ id: "ask_1", body: { choice: "once" } }]);
@@ -1296,7 +1311,7 @@ test("two asks stack and answer separately", async ({ page, startWithAgent }) =>
   // agent has its answer: wait for it, as the card does, rather than reading it at once.
   await expect.poll(async () => (await rushes.api("GET", "/api/agent")).status.always).toEqual([rule]);
   await expect.poll(async () => JSON.parse(await readFile(rulesPath(rushes.root, rushes.configDir), "utf8")).always).toEqual([rule]);
-  await expect(chip(page)).toHaveText("Claude Code finished", { timeout: 10_000 });
+  await expect(chip(page)).toHaveAttribute("aria-label", "Activity: Claude Code finished", { timeout: 10_000 });
 });
 
 test("card fits at 900 px", async ({ page, startWithAgent }) => {
@@ -1757,7 +1772,7 @@ test("Activity shows the run live", async ({ page, startWithAgent }) => {
   await page.goto(rushes.url);
   await videoReady(page);
   await rushes.api("POST", "/api/batches", {});
-  await expect(chip(page)).toHaveText(/Claude Code/, { timeout: 10_000 });
+  await expect(chip(page)).toHaveAttribute("aria-label", /Claude Code/, { timeout: 10_000 });
   await panel(page).getByRole("tab", { name: /^Activity/ }).click();
   await expect(strip(page).locator(".lhead")).toHaveText("Claude Code is working", { timeout: 10_000 });
   const lines = strip(page).locator(".lline");

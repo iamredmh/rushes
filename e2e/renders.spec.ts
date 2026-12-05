@@ -13,31 +13,31 @@ const CLIP = fileURLToPath(new URL("./fixtures/clip.mp4", import.meta.url));
 const projectOf = (rushes: Rushes) => rushes.url.match(/\/p\/([a-z2-9]{8})\//)![1];
 const report = (rushes: Rushes, id: string, body: unknown) => rushes.api("POST", `/api/renders/${id}`, body, { "x-rushes-project": projectOf(rushes) });
 
-test("the chip shows Rendering with a bar, Rendered when the cut lands, and Open goes to it", async ({ page, rushes }) => {
+test("the Activity pill shows Rendering with a bar, Done when the cut lands, and Open goes to it", async ({ page, rushes }) => {
   await rushes.addCut("v1: first pass");
   await page.goto(rushes.url);
   await videoReady(page);
   const { id } = await rushes.api("POST", "/api/renders", { film: "Hero", label: "title up" });
   await report(rushes, id, { progress: 0.68 });
-  const chip = page.locator(".renderchip");
+  const chip = page.locator(".actpill");
   await expect(chip).toContainText("Rendering");
-  await chip.locator("button").first().click();
+  await chip.locator(".achip").click();
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "68");
-  await expect(page.locator(".rchipmenu")).toContainText("title up");
-  await expect(page.locator(".rchipmenu")).toContainText("68%");
+  await expect(page.locator(".actmenu")).toContainText("title up");
+  await expect(page.locator(".actmenu")).toContainText("68%");
   await rushes.addCut("v2: title up", "Hero", { render: id });
-  await expect(chip).toContainText("Rendered");
+  await expect(chip).toContainText("Done");
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2"); // the new cut came in on its own
   // Move the desk away (another film), then Open must bring back the rendered film and its new cut.
   await page.keyboard.press("Escape");
   await rushes.addCut("other v1", "Other");
   await pickFilm(page, "Other");
   await expect(currentFilm(page)).toContainText("Other");
-  await chip.locator("button").first().click();
+  await chip.locator(".achip").click();
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(currentFilm(page)).toContainText("Hero");
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
-  await expect(page.locator(".rchipmenu")).toHaveCount(0);
+  await expect(page.locator(".actmenu")).toHaveCount(0);
 });
 
 test("Open shows the row's own cut, even when its film has a newer one and the film you are on has a cut of that name", async ({ page, rushes }) => {
@@ -51,8 +51,8 @@ test("Open shows the row's own cut, even when its film has a newer one and the f
   await pickFilm(page, "Other");
   await expect(currentFilm(page)).toContainText("Other");
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
-  const chip = page.locator(".renderchip");
-  await chip.locator("button").first().click();
+  const chip = page.locator(".actpill");
+  await chip.locator(".achip").click();
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(currentFilm(page)).toContainText("Hero");
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
@@ -63,78 +63,71 @@ test("a failed render turns the chip red, and the drop-down shows its error", as
   await page.goto(rushes.url);
   const { id } = await rushes.api("POST", "/api/renders", { film: "Hero", label: "bad one" });
   await report(rushes, id, { state: "failed", error: "ffmpeg exited 1" });
-  const chip = page.locator(".renderchip");
+  const chip = page.locator(".actpill");
   await expect(chip).toContainText("Render failed");
   await expect(chip).toHaveClass(/over/);
-  await chip.locator("button").first().click();
-  await expect(page.locator(".rchipmenu")).toContainText("ffmpeg exited 1");
+  await chip.locator(".achip").click();
+  await expect(page.locator(".actmenu")).toContainText("ffmpeg exited 1");
   const key = `rushes-renders-seen-${projectOf(rushes)}`;
   expect(await page.evaluate((k) => localStorage.getItem(k), key)).not.toBeNull();
   // Reloaded with the drop-down still open: when the list was pulled inside the window after every render, about one
   // reload in seven never finished in Chromium under load (ERR_ABORTED). It is placed before it opens now.
   await videoReady(page);
   await page.reload();
-  await expect(page.locator(".renderchip")).toContainText("Render failed"); // ended under 10 min ago
+  await expect(page.locator(".actpill")).toContainText("Render failed"); // ended under 10 min ago
   await page.keyboard.press("Escape");
 });
 
-test("two renders show Rendering 2", async ({ page, rushes }) => {
+test("two renders show Working with a count of 2", async ({ page, rushes }) => {
   await page.goto(rushes.url);
   await rushes.api("POST", "/api/renders", { film: "Hero", label: "one" });
   await rushes.api("POST", "/api/renders", { film: "Hero", label: "two" });
-  await expect(page.locator(".renderchip")).toContainText("Rendering 2");
-  await page.locator(".renderchip button").first().click();
-  await expect(page.locator(".rchipmenu .rrow")).toHaveCount(2);
+  await expect(page.locator(".actpill .atext")).toHaveText("Working");
+  await expect(page.locator(".actpill .acount")).toHaveText("2");
+  await page.locator(".actpill .achip").click();
+  await expect(page.locator(".actmenu .rrow")).toHaveCount(2);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".rchipmenu")).toHaveCount(0);
+  await expect(page.locator(".actmenu")).toHaveCount(0);
 });
 
 test("the drop-down opens inside the window's edges, and stays inside when the window narrows", async ({ page, rushes }) => {
   await page.goto(rushes.url);
   await rushes.api("POST", "/api/renders", { film: "Hero", label: "a long label that runs on and on past the edge" });
   const inside = async () => {
-    const r = await page.locator(".rchipmenu").evaluate((m) => {
+    const r = await page.locator(".actmenu").evaluate((m) => {
       const b = m.getBoundingClientRect();
       return { left: b.left, right: b.right, edge: document.documentElement.clientWidth };
     });
     expect(r.left).toBeGreaterThanOrEqual(16 - 0.5);
     expect(r.right).toBeLessThanOrEqual(r.edge - 16 + 0.5);
   };
-  await page.locator(".renderchip button").first().click();
-  await expect(page.locator(".rchipmenu")).toBeVisible();
+  await page.locator(".actpill .achip").click();
+  await expect(page.locator(".actmenu")).toBeVisible();
   await inside();
   await page.setViewportSize({ width: 900, height: 800 });
-  await expect.poll(async () => (await page.locator(".rchipmenu").boundingBox())!.x + (await page.locator(".rchipmenu").boundingBox())!.width).toBeLessThanOrEqual(900 - 16 + 0.5);
+  await expect.poll(async () => (await page.locator(".actmenu").boundingBox())!.x + (await page.locator(".actmenu").boundingBox())!.width).toBeLessThanOrEqual(900 - 16 + 0.5);
   await inside();
 });
 
-test("a render that stops reporting turns the chip into an amber alert icon, its words on hover", async ({ page, rushes }) => {
+test("a render that stops reporting turns the pill amber, with an alert icon and its words", async ({ page, rushes }) => {
   await page.clock.install();
   await page.goto(rushes.url);
   const { id } = await rushes.api("POST", "/api/renders", { film: "Hero", label: "went quiet" });
   await report(rushes, id, { progress: 0.4 });
-  const chip = page.locator(".renderchip");
-  await expect(chip).toContainText("Rendering");
-  await expect(chip.locator(".aspin")).toHaveCount(1);
-  await page.clock.fastForward("11:00"); // past the 10-minute stall time; the chip's minute tick redraws it
-  const button = page.getByRole("button", { name: "No word from the render", exact: true });
-  await expect(button).toBeVisible();
+  const chip = page.locator(".actpill");
+  await expect(chip).toContainText("Rendering 40%");
+  await expect(chip.locator(".asheen")).toHaveCount(1);
+  await page.clock.fastForward("11:00"); // past the 10-minute stall time; the pill's minute tick redraws it
   await expect(chip).toHaveClass(/warn/);
-  await expect(button).toHaveAttribute("data-tip", "No word from the render");
-  await expect(button.locator("svg.awarn")).toBeVisible();
-  await expect(button).toHaveText(""); // icon only: no words in the bar
-  await expect(chip.locator(".aspin, .atext")).toHaveCount(0);
-  expect((await button.boundingBox())!.width).toBeLessThanOrEqual(30);
-  await button.hover();
-  await expect(page.locator(".tiplayer")).toHaveText("No word from the render");
-  await expect(page.locator(".tiplayer")).toHaveClass(/\bshow\b/);
-  await button.click();
-  await expect(page.locator(".rchipmenu")).toContainText("no word for 11 min");
-  await expect(page.locator(".tiplayer")).not.toHaveClass(/\bshow\b/); // the tip gives way to the list
+  await expect(chip.locator(".atext")).toHaveText("No word from the render");
+  await expect(chip.locator("svg.awarn")).toBeVisible();
+  await expect(chip.locator(".asheen")).toHaveCount(0); // still: it needs looking at
+  await chip.locator(".achip").click();
+  await expect(page.locator(".actmenu")).toContainText("no word for 11 min");
   await page.keyboard.press("Escape");
 });
 
-test("rushes render shows in the chip and one Activity line, and lands the cut", async ({ page, rushes }) => {
+test("rushes render shows in the Activity pill and one Activity line, and lands the cut", async ({ page, rushes }) => {
   await rushes.addCut("v1: first pass");
   await page.goto(rushes.url);
   await videoReady(page);
@@ -160,19 +153,19 @@ test("rushes render shows in the chip and one Activity line, and lands the cut",
   child.stderr!.on("data", (d) => (said += d));
   const exited = new Promise<number | null>((ok) => child.on("close", (code) => ok(code)));
   try {
-    const chip = page.locator(".renderchip");
+    const chip = page.locator(".actpill");
     await expect(chip).toContainText("Rendering");
     const line = rows.filter({ hasText: "Rendering Hero v2: title up" });
     await expect(line).toHaveCount(1);
     await expect(line.locator(".lpct")).toHaveText(" 80%");
     await expect(line).toHaveAccessibleName(/^Rendering Hero v2: title up 80% \(Picture, \d\d:\d\d, by the agent\)$/);
-    await chip.locator("button").first().click();
+    await chip.locator(".achip").click();
     await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "80");
     await page.keyboard.press("Escape");
     expect(child.exitCode).toBeNull(); // all of that while it was still running
     await writeFile(go, "");
     expect(await exited, said).toBe(0);
-    await expect(chip).toContainText("Rendered");
+    await expect(chip).toContainText("Done");
     // One line for the render, now saying it was rendered; the cut it landed as writes none of its own.
     await expect(rows).toHaveText([/^\d\d:\d\dPicture/, /v1 added: first pass/]);
     await expect(rows.first()).toContainText(/Rendered Hero v2: title up · \d\d:\d\d to \d\d:\d\d \(under a minute\)/);
@@ -196,8 +189,8 @@ test.describe("proxy jobs", () => {
     const panel = await openProxiesTab(page);
     await panel.getByRole("switch", { name: "Always make proxies for this project" }).click();
     await rushes.addProResCut({}, "v2");
-    await expect(page.locator(".renderchip")).toHaveCount(0);
+    await expect(page.locator(".actpill")).toHaveCount(0);
     await page.waitForTimeout(1500);
-    await expect(page.locator(".renderchip")).toHaveCount(0);
+    await expect(page.locator(".actpill")).toHaveCount(0);
   });
 });

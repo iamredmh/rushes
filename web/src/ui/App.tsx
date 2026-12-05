@@ -45,8 +45,7 @@ import { StatusBar } from "./desk/StatusBar.js";
 import { TopBar } from "./desk/TopBar.js";
 import { CutViewContext, HiddenPill, notesOpenIn, useCutView, VIEWS, ViewSwitch, type CutView } from "./desk/views.js";
 import { CutsBin, CutsBinToggle, MonitorBar, useCutsBin } from "./desk/CutsBin.js";
-import { AgentChip } from "./agent/AgentChip.js";
-import { RenderChip } from "./agent/RenderChip.js";
+import { ActivityPill } from "./agent/ActivityPill.js";
 import { useNewCut, useNewLive, usePlaying } from "./agent/useNewCut.js";
 import { rendersForFilm } from "../renders.js";
 import { actOnSend, askNotificationsOnce, planLead, useFirstSend, WhyLine } from "./agent/FirstSend.js";
@@ -1123,16 +1122,13 @@ export function App() {
           />
         }
         agent={
-          <>
-          <RenderChip
+          <ActivityPill
+            status={agent}
+            notes={state.notes.notes}
             renders={renders}
             films={state.project.videos}
             onOpen={openCut}
-          />
-          <AgentChip
-            status={agent}
-            notes={state.notes.notes}
-            onOpen={() => {
+            onActivity={() => {
               // §28: the run's lines are in Activity, in the notes panel (Review's when this page has none).
               if (!panelHere) show(reviewLast as Stage);
               notesOpenAfter(!panelHere);
@@ -1141,7 +1137,6 @@ export function App() {
             }}
             onStop={() => void api.post("/api/agent/stop", {}).catch((e) => toast((e as Error).message))}
           />
-          </>
         }
         view={dv ? (
           <ViewSwitch
