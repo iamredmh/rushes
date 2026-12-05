@@ -29,7 +29,7 @@ async function mockKey(p, key) { await p.keyboard.press(key); await p.waitForTim
 
 async function openBuild(ctx) {
   const p = await ctx.newPage();
-  await p.goto(BUILD, { waitUntil: 'networkidle' });
+  await p.goto(BUILD, { waitUntil: 'load' }); await p.waitForTimeout(2500); // the desk keeps a live connection open, so networkidle never comes
   await p.evaluate(() => document.fonts.ready);
   await p.waitForTimeout(1200);
   return p;
