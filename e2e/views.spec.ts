@@ -159,7 +159,7 @@ test("the note box: in Theatre's dock; at the foot of the notes in Cutting room 
   await page.keyboard.press("1");
   await expect(dockBox(page)).toBeVisible();
   await expect(panelBox(page)).toHaveCount(0);
-  await expect(dockBox(page)).toHaveAttribute("placeholder", /^Note at 0:00\.00…$/);
+  await expect(dockBox(page)).toHaveAttribute("placeholder", /^Note at 00:00\.00…$/);
   await page.keyboard.press("m");
   await expect(dockBox(page)).toBeFocused();
   await page.keyboard.type("Hold the title a beat longer.");

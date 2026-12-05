@@ -1805,3 +1805,9 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .npanel .comp .ntarget { background: transparent; color: var(--text-3); }
 .npanel .comp .ntarget .sel.ntsel { padding-left: 0; color: var(--text-2); }
 .npanel .comp .ntarget .ntwhen { color: var(--text-2); }
+
+/* Red, 5 Dec 2026: Share shows in every view now; on a narrow window it is its icon alone, named on hover. */
+@media (max-width: 1199px) {
+  .top .sharebtn .sharelbl { display: none; }
+  .shell > .top .sharebtn { padding: 0 9px; }
+}

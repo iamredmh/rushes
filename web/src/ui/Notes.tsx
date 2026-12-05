@@ -197,7 +197,7 @@ export function NoteFilterMenu({ filter, onChange, check = 0, proxies }: {
         (e.target as HTMLSelectElement).blur();
       }}>
         <option value="all">All</option>
-        <option value="todo">To do</option>
+        <option value="todo">To send</option>
         <option value="done">Done</option>
         {(check > 0 || filter === "check") && <option value="check">{check > 0 ? `To check (${check})` : "To check"}</option>}
         {proxies && (

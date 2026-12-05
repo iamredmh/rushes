@@ -112,9 +112,10 @@ export function ShareMenu({ video, toast, always = false }: ShareMenuProps) {
 
   return (
     <span class="mwrap sharemenu" ref={wrap}>
-      <button ref={button} type="button" class="sharebtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close(false) : (setOpen(true), void load()))}>
+      <button ref={button} type="button" class="sharebtn" aria-haspopup="dialog" aria-expanded={open} aria-label="Share" data-tip="Share" onClick={() => (open ? close(false) : (setOpen(true), void load()))}>
         <Icon name="share" />
-        Share
+        {/* Red, 5 Dec 2026: under 1200 px the word goes and the icon stays, with its hover name, so the bar stays one line. */}
+        <span class="sharelbl">Share</span>
       </button>
       {open && (
         <div class="dmenu sharepop" role="dialog" aria-label={`Share ${video.name}`} onKeyDown={(e) => e.key === "Escape" && close(true)}>

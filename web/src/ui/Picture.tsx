@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { typing } from "../lib.js";
+import { clock as clockText, noteClock, typing } from "../lib.js";
 import { grabRefusal, liveFallbackText, type LiveFallback } from "../agent.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl, originalFrame, projectId } from "../api.js";
@@ -983,7 +983,7 @@ export function Picture({
   const target = targetAt(snap(t, fps));
   const placeholder = range.in !== null && range.out === null
     ? "Set an Out point"
-    : target.stage === "picture" ? `Note at ${rangeLabel && range.out !== null ? rangeLabel : fmt(t)}` : `Note on ${target.label}`;
+    : target.stage === "picture" ? `Note at ${range.in !== null && range.out !== null ? noteClock(range.in, range.out) : clockText(t)}` : `Note on ${target.label}`;
 
   /** Duration, aspect and the once-only start seek, read off a <video> that's reached
    *  HAVE_METADATA. Shared between the element's own onLoadedMetadata handler and the ref
