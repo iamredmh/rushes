@@ -59,12 +59,16 @@ export function TopBar({ barRef, project, projectId, film, cut, workspaces, view
   return (
     <header class="top" ref={barRef}>
       <div class="tleft" ref={left}>
-        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>
-        <span class="proj" data-tip={projectId ? `${project} · ${projectId}` : project}>
-          <span class="pname">{project}</span>
-          {projectId && <span class="pid vh"> {projectId}</span>}
+        {/* Task T (design package, Red 4 Dec 2026): the logo, the project and the film are one chip in Theatre, the cut
+            another. Elsewhere the wrapper takes no box of its own (display: contents). */}
+        <span class="tproj">
+          <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>
+          <span class="proj" data-tip={projectId ? `${project} · ${projectId}` : project}>
+            <span class="pname">{project}</span>
+            {projectId && <span class="pid vh"> {projectId}</span>}
+          </span>
+          {film}
         </span>
-        {film}
         {cut}
       </div>
       {workspaces}

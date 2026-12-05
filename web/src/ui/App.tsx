@@ -1152,7 +1152,7 @@ export function App() {
             notes={panelHere ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} inViews /> : null}
           />
         ) : null}
-        share={<ShareMenu video={video} toast={(m) => toast(m)} />}
+        share={<ShareMenu video={video} toast={(m) => toast(m)} always={dv === "theatre"} />}
         notesToggle={panelHere && !dv ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} /> : null}
         more={
           <MoreMenu
