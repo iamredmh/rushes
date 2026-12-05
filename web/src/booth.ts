@@ -128,11 +128,12 @@ export function takeSamples(rec: Float32Array, rate: number, startSample: number
 }
 
 /**
- * The recorded sample that was heard as the first frame of the picture showed: the frame's time on the audio clock,
- * less when the recording's first sample was captured, less the time sound takes to reach the page (input latency).
+ * The recorded sample of the sound made as the first frame of the picture showed. Sound made at a moment reaches the
+ * page `latency` later, so the sample is at the frame's time on the audio clock plus the latency, counted from when the
+ * recording's first sample reached the page.
  */
 export function syncStartSample(o: { capturedAtCtx: number; frameCtx: number; latency: number; rate: number }): number {
-  return Math.max(0, Math.round((o.frameCtx - o.capturedAtCtx - o.latency) * o.rate));
+  return Math.max(0, Math.round((o.frameCtx + o.latency - o.capturedAtCtx) * o.rate));
 }
 
 /** Bluetooth microphones add about 200 ms and sound like a phone call; browsers only say so in the name. */

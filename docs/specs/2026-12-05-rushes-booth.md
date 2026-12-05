@@ -78,9 +78,9 @@ Booth, [ and ] move the divider rather than switching films, and P toggles the p
   (48 kHz on a Mac).
 - The microphone runs from before the count-in. The count-in (3 s, 2 s or off) is visual only.
 - The picture is the clock. When the count-in ends, the cut plays from the start point, muted. The first frame shown
-  (`requestVideoFrameCallback`'s `expectedDisplayTime`) is turned into the audio context's time with
-  `getOutputTimestamp()`. The sample recorded at that moment, minus the input latency (`baseLatency` plus the track's
-  reported `latency`), is the take's start, and everything before it is trimmed.
+  (`requestVideoFrameCallback`'s `expectedDisplayTime`) is turned into the audio context's time. Sound made at that moment reaches the page an input latency later (`baseLatency` plus the track's
+  reported `latency`), so the sample at the frame's time plus that latency is the take's start. Everything before it is
+  trimmed.
 - The saved file is padded with silence up to the start point, so it begins at 0:00 of the film and plays in step on
   the Timeline with no offset.
 - With the picture off, the cut still plays, hidden, so the clock is the same.

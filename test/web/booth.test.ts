@@ -75,9 +75,9 @@ describe("recording", () => {
     expect(startFor(lines, 0)).toBe(0);
     expect(startFor(lines, 2)).toBe(8);
   });
-  it("finds the sample that was heard as the first frame showed", () => {
-    expect(syncStartSample({ capturedAtCtx: 10, frameCtx: 13.5, latency: 0.01, rate: 48000 })).toBe(Math.round(3.49 * 48000));
-    expect(syncStartSample({ capturedAtCtx: 10, frameCtx: 9, latency: 0, rate: 48000 })).toBe(0);
+  it("finds the sample of the sound made as the first frame showed, which reached the page a latency later", () => {
+    expect(syncStartSample({ capturedAtCtx: 10, frameCtx: 13.5, latency: 0.01, rate: 48000 })).toBe(Math.round(3.51 * 48000));
+    expect(syncStartSample({ capturedAtCtx: 10, frameCtx: 9, latency: 0.01, rate: 48000 })).toBe(0);
   });
   it("trims before the start and pads with silence up to the film position", () => {
     const rec = Float32Array.from([9, 9, 9, 1, 2, 3]);
