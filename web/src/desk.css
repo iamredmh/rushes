@@ -1566,9 +1566,9 @@ span.knm, span.knm:hover { cursor: default; background: none; }
    bar. It is lifted out of the flow at its own place (top: auto), and the work column starts under it. -- */
 .shell:is(.dv-cutting, .dv-tracks) > .work { position: relative; }
 /* (:has() cannot nest, so the Tracks sound tabs, which keep their own layout, are left out with :not(:has(.soundcols)).) */
-.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) { position: absolute; left: 0; right: 0; z-index: 34; pointer-events: none; }
-.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) > * { pointer-events: auto; }
-.shell:is(.dv-cutting, .dv-tracks):not(.nhidden) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) { right: var(--notes-w, 368px); }
+.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols, .booth)) > .rtabrow:has(+ .body) { position: absolute; left: 0; right: 0; z-index: 34; pointer-events: none; }
+.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols, .booth)) > .rtabrow:has(+ .body) > * { pointer-events: auto; }
+.shell:is(.dv-cutting, .dv-tracks):not(.nhidden) .work:not(:has(.soundcols, .booth)) > .rtabrow:has(+ .body) { right: var(--notes-w, 368px); }
 .shell:is(.dv-cutting, .dv-tracks) { --tl-top: 0px; }
 .shell:is(.dv-cutting, .dv-tracks) .work:has(> .rtabrow + .body):not(:has(.soundcols)) { --tl-top: 34px; }
 /* The work column: the tool strip down its whole left edge, the rest beside it. */

@@ -94,7 +94,8 @@ export class BoothRecorder {
         URL.revokeObjectURL(url);
       }
     }
-    if (this.ctx.state === "suspended") await this.ctx.resume().catch(() => {});
+    // Not awaited: without a click on the page yet, resume() waits for one, and the meter can start once it comes.
+    if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => {});
     this.src = this.ctx.createMediaStreamSource(stream);
     this.node = new AudioWorkletNode(this.ctx, "booth-tap", { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 1, channelCountMode: "explicit" });
     this.node.port.onmessage = (e: MessageEvent<{ peak: number; rms: number; samples?: Float32Array; at?: number }>) => {
@@ -121,6 +122,11 @@ export class BoothRecorder {
 
   level(): Level {
     return this.lvl;
+  }
+
+  /** Called from a click (Record), which lets a suspended audio clock run. */
+  wake(): void {
+    if (this.ctx?.state === "suspended") void this.ctx.resume().catch(() => {});
   }
 
   start(): void {

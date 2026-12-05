@@ -891,8 +891,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   app.post("/api/booth/takes", async (c) => {
     const q = BoothTakeQuery.safeParse({ video: c.req.query("video"), version: c.req.query("version"), from: c.req.query("from"), line: c.req.query("line") });
     if (!q.success) throw new InvalidError(q.error.issues.map((i) => i.message).join("; "));
-    const length = Number(c.req.header("content-length") ?? 0);
-    if (length > MAX_TAKE_BYTES) throw new InvalidError(`A take is over ${MAX_TAKE_BYTES / 1024 / 1024} MB`);
+    const declared = Number(c.req.header("content-length") ?? 0);
+    if (declared > MAX_TAKE_BYTES) throw new InvalidError(`A take is over ${MAX_TAKE_BYTES / 1024 / 1024} MB`);
     const bytes = Buffer.from(await c.req.arrayBuffer());
     if (bytes.length > MAX_TAKE_BYTES) throw new InvalidError(`A take is over ${MAX_TAKE_BYTES / 1024 / 1024} MB`);
     if (bytes.length < 44 || bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WAVE") throw new InvalidError("A take must be a WAV file");
@@ -910,6 +910,9 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     await writeFile(tmp, bytes);
     await renameRetry(tmp, fromManifestPath(store.root, file));
     const { from, line } = q.data;
+    // The take's whole length (from 0:00 of the film, silence included), from the header: data bytes over bytes a second.
+    const byteRate = bytes.readUInt32LE(28);
+    const length = byteRate > 0 ? Math.round(((bytes.length - 44) / byteRate) * 1000) / 1000 : 0;
     const where = line === undefined ? (from > 0 ? `from ${from.toFixed(1)} s` : "from the start") : `from line ${line + 1}`;
     const { result } = await store.update("project", (p) => {
       const added = addVariant(p, {
@@ -919,7 +922,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         file,
         video: film.id,
         description: `Recorded in the Booth ${where}, against ${cut.id}`,
-        meta: { from, ...(line === undefined ? {} : { line: line + 1 }) },
+        meta: { from, length, ...(line === undefined ? {} : { line: line + 1 }) },
       });
       (added.variant.madeFor ??= {})[film.id] = cut.id;
       return added;

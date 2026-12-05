@@ -13,7 +13,7 @@ async function setup() {
     addVersion(p, { video: "Hero", file: "renders/hero_v2.mp4", duration: 8 });
   });
   const app = createApp(store, {});
-  const take = (qs: string, body: Uint8Array, type = "audio/wav") => app.request(`/api/booth/takes?${qs}`, { method: "POST", headers: { "content-type": type }, body });
+  const take = (qs: string, body: Uint8Array, type = "audio/wav") => app.request(`/api/booth/takes?${qs}`, { method: "POST", headers: { "content-type": type }, body: body as BodyInit });
   return { root, store, take };
 }
 
@@ -31,6 +31,7 @@ describe("POST /api/booth/takes", () => {
     expect(variant.videos).toEqual(["hero"]);
     expect(variant.madeFor).toEqual({ hero: "v1" });
     expect(variant.meta.from).toBe(4.5);
+    expect(variant.meta.length).toBe(0.1);
     expect(variant.meta.line).toBe(3);
     expect(String(variant.meta.description)).toContain("line 3");
     const saved = await readFile(join(root, variant.file));

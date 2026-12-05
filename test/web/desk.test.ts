@@ -42,8 +42,12 @@ describe("viewForKey", () => {
     expect(viewForKey("7", "script")).toBe("visuals");
     expect(viewForKey("8", "script")).toBe("assets");
   });
-  it("sends 6, which was Mix, to the timeline", () => {
-    expect(viewForKey("6", "script")).toBe("picture");
+  it("sends 6, which was Mix, to the Booth (§44)", () => {
+    expect(viewForKey("6", "script")).toBe("booth");
+  });
+  it("puts the Booth on its own tab of Review", () => {
+    expect(deskPlace("booth")).toEqual({ workspace: "review", tab: "booth" });
+    expect(viewForTab("booth")).toBe("booth");
   });
   it("ignores every other key", () => {
     for (const k of ["0", "9", "a", "", "12"]) expect(viewForKey(k, "script")).toBeNull();

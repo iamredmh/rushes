@@ -248,8 +248,8 @@ test("the timeline's Effects row shows the card and walks its cues; it has no la
   const pass = await rushes.addVariant("sfx", "Effects for Lumen", { seconds: 4, freq: 880, cues: [{ name: "whoosh", t: 0.5 }, { name: "thud", t: 2, file: THUD }] });
   await rushes.api("PUT", "/api/picks", { video: "hero", lanes: { [pass.lane.id]: pass.variant.id } });
   await page.goto(rushes.testUrl());
-  // §27, 5.6: the mix plays on the timeline; 6, once Mix's key, opens it.
-  await page.keyboard.press("Shift+Digit6");
+  // §27, 5.6: the mix plays on the timeline (6, once Mix's key, is the Booth's now: §44).
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".strack:not(.csound)")).toHaveCount(3);
   const sfx = soundTrack(page, "Effects");

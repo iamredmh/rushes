@@ -32,7 +32,8 @@ the picture.
 
 1. **Who sets the pace:** start on Follow the cut; switch to My pace at any time. − and + only show in My pace.
 2. **Stopping on a line:** a click (or Space) pauses the script, and the picture and the recording carry on. The extra is
-   trimmed later. Redo line (L) jumps the picture back 2 s before the line when following the cut.
+   trimmed later. Redo line (L) jumps the picture back 2 s before the line when rehearsing. During a take it moves only
+   the script back to the line's start: seeking the picture would put the recording out of step with it.
 3. **In the ears:** nothing. A guide read in headphones is left for later.
 4. **Which cut:** the cut showing in the Cut menu, which is the latest by default. Each take records the cut it was made
    for (`madeFor`).
@@ -65,7 +66,7 @@ the picture.
 
 ## Keys
 
-Return records or stops. Space pauses and carries on. P toggles the picture. L redoes the line. − and = set the pace. [
+Shift+6 opens the Booth (the Review tab after Voice). Return records or stops. Space pauses and carries on. P toggles the picture. L redoes the line. − and = set the pace. [
 and ] move the divider. ↑ and ↓ move a line. Esc stops and keeps the take. 1, 2 and 3 switch views as everywhere. In the
 Booth, [ and ] move the divider rather than switching films, and P toggles the picture rather than showing a toast.
 

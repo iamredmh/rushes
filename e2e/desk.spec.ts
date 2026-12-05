@@ -122,7 +122,7 @@ test("Shift and the number keys keep their places (the plain numbers pick the vi
   await selected("Shift+Digit5", reviewTab(page, "Effects"));
   await selected("Shift+Digit2", reviewTab(page, "Timeline"));
   await selected("Shift+Digit5", reviewTab(page, "Effects"));
-  await selected("Shift+Digit6", reviewTab(page, "Timeline"));
+  await selected("Shift+Digit6", reviewTab(page, "Booth"));
   await selected("Shift+Digit8", workspaceTab(page, "Assets"));
   await selected("Shift+Digit1", workspaceTab(page, "Plan"));
   await expect(workspaceTab(page, "Review")).toHaveAttribute("aria-selected", "false");
@@ -813,7 +813,7 @@ test("a project with takes in use and no cut plays them on the Timeline tab, wit
   const bed = await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
   await rushes.api("PUT", "/api/picks", { lanes: { [read.lane.id]: read.variant.id, [bed.lane.id]: bed.variant.id } });
   await page.goto(rushes.testUrl());
-  await page.keyboard.press("Shift+Digit6");
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".noslate")).toContainText("No cut yet");
   await expect(soundBlock(page, "Voice")).toHaveAccessibleName(/ · Gerald$/);
@@ -840,7 +840,7 @@ test("a project with takes in use and no cut plays them on the Timeline tab, wit
 test("with no cut and nothing in use, the Timeline tab stays locked (fix round 1)", async ({ page, rushes }) => {
   await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
   await page.goto(rushes.testUrl());
-  await page.keyboard.press("Shift+Digit6");
+  await page.keyboard.press("Shift+Digit2");
   await expect(page.locator(".locked")).toBeVisible();
   await expect(page.locator(".strack")).toHaveCount(0);
 });
@@ -1007,7 +1007,7 @@ test("with no cut, the Timeline and the sound tabs share the playhead and the Ti
   const bed = await rushes.addVariant("music", "Warm keys", { seconds: 4, freq: 330 });
   await rushes.api("PUT", "/api/picks", { lanes: { [read.lane.id]: read.variant.id, [bed.lane.id]: bed.variant.id } });
   await page.goto(rushes.testUrl());
-  await page.keyboard.press("Shift+Digit6");
+  await page.keyboard.press("Shift+Digit2");
   await expect(page.locator(".noslate")).toBeVisible();
   await expect.poll(async () => (await audio(page))?.media.length ?? 0, { timeout: 10_000 }).toBe(2);
   for (let i = 0; i < 6; i++) await transport(page).getByRole("button", { name: "Forward one frame · →" }).click();
@@ -1019,7 +1019,7 @@ test("with no cut, the Timeline and the sound tabs share the playhead and the Ti
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => timecodeNow(page)).toBe(there);
   await expect.poll(async () => Math.abs((await audio(page))!.time - thereT)).toBeLessThan(0.01);
-  await page.keyboard.press("Shift+Digit6");
+  await page.keyboard.press("Shift+Digit2");
   await expect(page.locator(".noslate")).toBeVisible();
   await expect.poll(() => timecodeNow(page)).toBe(there);
   await expect.poll(async () => Math.abs(((await audio(page))?.time ?? -1) - thereT)).toBeLessThan(0.01);
@@ -1095,7 +1095,7 @@ test("notes on the mix are listed on the Timeline tab, and The whole mix in the 
   const { notes } = await rushes.api("GET", "/api/notes?stage=mix");
   expect(notes.find((n: { text: string }) => n.text === "Voice sits under the bed.")).toMatchObject({ stage: "mix", on: null, video: "hero" });
   // The mix tab is gone: Review has the timeline and a tab per sound.
-  await expect(page.getByRole("tablist", { name: "Review" }).getByRole("tab")).toHaveText([/^Timeline/, /^Voice/, /^Music/, /^Effects/]);
+  await expect(page.getByRole("tablist", { name: "Review" }).getByRole("tab")).toHaveText([/^Timeline/, /^Voice/, /^Booth/, /^Music/, /^Effects/]);
 });
 
 // §27, 5.7: the notes panel. Its note box aims each note from the selection, Send counts what waits, and it hides.
