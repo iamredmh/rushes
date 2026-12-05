@@ -307,10 +307,10 @@ describe("the Send to AI row and the agent menu (task 3)", () => {
 
   it("menuRowCount: every row the arrows reach", () => {
     const agents = menuAgents([info("claude"), info("codex", { signedIn: false })], status());
-    // Two agents, Codex's Sign in, the four permission rows (§33).
-    expect(menuRowCount(status(), agents)).toBe(7);
+    // Two agents, Codex's Sign in, the four permission rows (§33), and the Send to AI switch (design package, task N).
+    expect(menuRowCount(status(), agents)).toBe(8);
     // A conversation to start fresh from, and a rule's Remove.
-    expect(menuRowCount(status({ session: "s1", always: [{ kind: "execute", command: "npx hyperframes" }] }), agents)).toBe(9);
+    expect(menuRowCount(status({ session: "s1", always: [{ kind: "execute", command: "npx hyperframes" }] }), agents)).toBe(10);
   });
 
   it("focusAfterRemove: the next rule's Remove, else the previous one's, else the menu's first row", () => {
@@ -349,6 +349,7 @@ describe("the Send to AI row and the agent menu (task 3)", () => {
       noRules: "No Always rules yet",
       remove: "Remove",
       footer: "Switch off: Send copies a prompt, as now",
+      switchName: "Send to AI",
     });
   });
 });

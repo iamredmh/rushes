@@ -38,6 +38,11 @@ const PATHS: Record<string, string> = {
   undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
   send: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   reply: '<path d="M5 4v7a4 4 0 0 0 4 4h11"/><path d="M16 11l4 4-4 4"/>',
+  // Design package, task N: the notes panel's filter (three lines narrowing), its fold (a panel with its side column) and
+  // the agent (a four-point spark), as the mockup draws them.
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  side: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  spark: '<path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
   alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>',
   new: '<path d="M12 19V5M5 12l7-7 7 7"/>',

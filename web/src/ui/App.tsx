@@ -939,7 +939,7 @@ export function App() {
       },
     },
     // On its own page Send always carries the brief's or storyboard's line (send()), so it shows there whenever that file exists.
-    send: { count: unsent, always: (stage === "brief" && fstate.brief.exists) || (stage === "storyboard" && fstate.storyboard.exists), onSend: () => void send(), again },
+    send: { count: unsent, edits: unsentEdits(unsentFrom) > 0, always: (stage === "brief" && fstate.brief.exists) || (stage === "storyboard" && fstate.storyboard.exists), onSend: () => void send(), again },
     // §41: an offer of a house rule waits at the top of the notes panel (on the House rules page it is on the page).
     rules: { list: stage === "rules" ? [] : rules, toast, onChanged: () => void refresh() },
     // §35.7: the status line of each batch the agent's turn ended without answering, for its notes' cards.

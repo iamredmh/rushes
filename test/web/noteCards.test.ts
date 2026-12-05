@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { groupNotes, markKind, markLabels, NOTE_GROUP_LABEL, noteAuthor, noteGroup } from "../../web/src/noteCards.js";
+import { forgetVisits, groupNotes, isNewNote, lastVisit, lastVisitKey, markKind, markLabels, NOTE_GROUP_LABEL, noteAuthor, noteGroup, takeLastVisit } from "../../web/src/noteCards.js";
 import { clearUndo, nextUndo, recordUndo, removeNote, setUndoHost, setWaitingUndo, shortText, statusUndo, undoLast, writesNotes } from "../../web/src/undo.js";
 import { api } from "../../web/src/api.js";
 import type { Note } from "../../web/src/types.js";
@@ -34,6 +34,53 @@ describe("noteAuthor", () => {
     expect(noteAuthor(note("a"))).toEqual({ kind: "you", name: "You", initial: "Y" });
     expect(noteAuthor(note("b", { guest: { name: "sam", via: "share" } }))).toEqual({ kind: "guest", name: "sam", initial: "S" });
     expect(noteAuthor(note("c", { by: "agent" }))).toEqual({ kind: "agent", name: "Agent", initial: "A" });
+  });
+});
+
+describe("the New chip (design package, task N)", () => {
+  const store = (seed: Record<string, string> = {}) => {
+    const m = new Map(Object.entries(seed));
+    return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+  const at = (iso: string) => Date.parse(iso);
+  afterEach(() => forgetVisits());
+
+  it("reads the last visit to this project and records this one", () => {
+    const s = store({ [lastVisitKey("p1")]: "2026-12-03T09:00:00.000Z" });
+    expect(takeLastVisit(s, "p1", at("2026-12-04T10:00:00.000Z"))).toBe(at("2026-12-03T09:00:00.000Z"));
+    expect(s.m.get("rushes:p1:last-visit")).toBe("2026-12-04T10:00:00.000Z");
+    // Another project keeps its own.
+    expect(takeLastVisit(s, "p2", at("2026-12-04T10:00:00.000Z"))).toBeNull();
+  });
+
+  it("has no last visit on a first open, from a broken value, or from storage that refuses", () => {
+    expect(takeLastVisit(store(), "p", 0)).toBeNull();
+    expect(takeLastVisit(store({ [lastVisitKey("p")]: "yesterday-ish" }), "p", 0)).toBeNull();
+    const refusing = { getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("denied"); } };
+    expect(takeLastVisit(refusing, "p", 0)).toBeNull();
+    expect(takeLastVisit(undefined, "p", 0)).toBeNull();
+  });
+
+  it("reads once per page load, so the chips last the whole visit", () => {
+    const s = store({ [lastVisitKey("p")]: "2026-12-01T00:00:00.000Z" });
+    expect(lastVisit("p", s, at("2026-12-04T10:00:00.000Z"))).toBe(at("2026-12-01T00:00:00.000Z"));
+    // A second panel (another view) later in the same visit gets the same answer, not this visit's own time.
+    expect(lastVisit("p", s, at("2026-12-04T11:00:00.000Z"))).toBe(at("2026-12-01T00:00:00.000Z"));
+    forgetVisits();
+    // The next visit compares with the one before it.
+    expect(lastVisit("p", s, at("2026-12-05T08:00:00.000Z"))).toBe(at("2026-12-04T10:00:00.000Z"));
+  });
+
+  it("is New for a guest's or the agent's note written since the last visit, never your own", () => {
+    const since = at("2026-12-04T09:00:00.000Z");
+    const later = "2026-12-04T09:30:00.000Z";
+    const earlier = "2026-12-04T08:00:00.000Z";
+    expect(isNewNote(note("g", { guest: { name: "Sam", via: "share" }, createdAt: later } as Partial<Note>), since)).toBe(true);
+    expect(isNewNote(note("a", { by: "agent", createdAt: later }), since)).toBe(true);
+    expect(isNewNote(note("y", { createdAt: later }), since)).toBe(false);
+    expect(isNewNote(note("old", { by: "agent", createdAt: earlier }), since)).toBe(false);
+    expect(isNewNote(note("first", { by: "agent", createdAt: later }), null)).toBe(false);
+    expect(isNewNote(note("bad", { by: "agent", createdAt: "not a time" }), since)).toBe(false);
   });
 });
 

@@ -969,8 +969,10 @@ test("the note box's send button stays inside the box, empty and grown with text
   const input = page.getByLabel("New note");
   const send = page.getByRole("button", { name: "Add note" });
 
+  // Design package, task N: the ↵ key sits in the note field's foot, under the words, inside the field's box.
+  const field = page.locator(".comp .cbox", { has: input });
   const expectSendInsideInput = async () => {
-    const inputBox = (await input.boundingBox())!;
+    const inputBox = (await field.boundingBox())!;
     const sendBox = (await send.boundingBox())!;
     expect(sendBox.x + sendBox.width).toBeLessThanOrEqual(inputBox.x + inputBox.width - 4);
     expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(inputBox.y + inputBox.height - 4);

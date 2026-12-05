@@ -198,3 +198,24 @@
 .fshelp-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 4px 8px; border-radius: 6px; background: var(--field); font: var(--t-small)/1.4 var(--mono); color: var(--text-2); }
 .fshelp-cmd .btn { height: 26px; padding: 0 10px; flex: none; }
 .fshelp a { display: inline-block; margin-top: 4px; color: var(--accent); }
+
+/* ---- Design package, task N (Red, 4 Dec 2026, the mockup's "✦ Claude Code ⌄"): the agent in the Send bar, left of Send.
+   The switch moved into the agent menu, as its last row, with what Send does now under it; the bar says Off while it is
+   off, and the same line is the name's tooltip. The menu opens over the whole bar. ---- */
+.npanel > .nfoot { position: relative; }
+.npanel .agentrow { position: static; flex: 0 1 auto; height: auto; min-width: 0; }
+.npanel .agentrow .mwrap { position: static; display: flex; flex: 0 1 auto; min-width: 0; }
+.npanel .aname { max-width: none; flex: 0 1 auto; }
+.npanel .aname { gap: 6px; height: 32px; margin-left: -6px; padding: 0 8px 0 6px; border-radius: var(--r-8); color: var(--n-t75); font: 400 var(--t-ui)/1 var(--sans); }
+.npanel .aname:hover, .npanel .aname[aria-expanded="true"] { background: var(--n-hover); color: var(--text); }
+.npanel .aname svg.ic { width: 16px; height: 16px; }
+.npanel .aname svg.ic:last-child:not(:first-child) { width: 14px; height: 14px; }
+.npanel .aname .aoff { flex: none; color: var(--n-t45); }
+.npanel .agentrow.off .aname > svg.ic:first-child { opacity: 0.5; }
+.npanel .aname[data-tip] { --tip-side: above; --tip-size: small; }
+.amenu .mi.aswrow { justify-content: space-between; }
+.amenu .mi.aswrow .nm { flex: 1; text-align: left; }
+.amenu .aswrow .aswitch { cursor: inherit; }
+.amenu .aswrow[aria-checked="true"] .aswitch { background: var(--accent); }
+.amenu .aswrow[aria-checked="true"] .aswitch::before { transform: translateX(12px); background: var(--on-accent); }
+.amenu .anote.awho { padding-top: 0; color: var(--text-3); font: var(--t-small)/1.35 var(--sans); }
