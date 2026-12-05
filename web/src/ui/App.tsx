@@ -25,7 +25,7 @@ import { Icon, STAGE_ICONS } from "./Icon.js";
 import { AskAgent } from "./AskAgent.js";
 import { Picture } from "./Picture.js";
 import { Storyboard } from "./Storyboard.js";
-import { PLAN_PANEL_ID, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
+import { PLAN_PANEL_ID, PlanEmpty, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
 import { Script } from "./Script.js";
 import { VariantTab } from "./VariantTab.js";
 import { Voice } from "./Voice.js";
@@ -37,10 +37,14 @@ import { NoCutTimeline } from "./desk/NoCut.js";
 import { AllShelved, FilmSelect, ShelvedBanner } from "./desk/FilmSelect.js";
 import { MoreMenu } from "./desk/MoreMenu.js";
 import { ShareMenu } from "./desk/ShareMenu.js";
+import { undoKeys } from "./desk/UndoButton.js";
+import { setUndoHost } from "../undo.js";
 import { NotesPanel, PanelContext, PanelToggle, usePanelPlace, type NotesPanelProps, type PanelShared } from "./desk/NotesPanel.js";
 import { ReviewTabs, type ReviewTabRow } from "./desk/ReviewTabs.js";
 import { StatusBar } from "./desk/StatusBar.js";
 import { TopBar } from "./desk/TopBar.js";
+import { CutViewContext, HiddenPill, notesOpenIn, useCutView, VIEWS, ViewSwitch, type CutView } from "./desk/views.js";
+import { CutsBin, CutsBinToggle, MonitorBar, useCutsBin } from "./desk/CutsBin.js";
 import { AgentChip } from "./agent/AgentChip.js";
 import { RenderChip } from "./agent/RenderChip.js";
 import { useNewCut, useNewLive, usePlaying } from "./agent/useNewCut.js";
@@ -190,7 +194,7 @@ export function App() {
   // §26: a toast may carry one action (Undo after shelving a film).
   const [toastAction, setToastAction] = useState<{ label: string; run(): void } | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
-  // §24: the planning page you were last on, which key 1 returns to (Script, the old key 1, until you open Brief).
+  // §24: the planning page you were last on, which Shift 1 returns to (Script, the old key 1, until you open Brief).
   const [planLast, setPlanLast] = useState<PlanPage>("script");
   // §27, 5.3: the Review tab you were last on, which the Review workspace opens on.
   const [reviewLast, setReviewLast] = useState<View>("picture");
@@ -239,6 +243,8 @@ export function App() {
   };
   // §36.7: the notes panel's Proxies tab is the one on show.
   const [proxiesTab, setProxiesTab] = useState(false);
+  // Desk views, round 3, task N: the notes panel's Picks tab is on show.
+  const [picksTab, setPicksTab] = useState(false);
   // §21.5: each film's chosen format, in memory only; a fresh load shows the primary.
   const [formatChoice, setFormatChoice] = useState<Record<string, string>>({});
   // R2: the primary's shape as the player measured it, for a cut stored with no size.
@@ -260,6 +266,8 @@ export function App() {
       setToastAction(null);
     }, ms);
   };
+  // Red, 4 Dec 2026: Undo of a note removed or added says what it did here, and reads the page again.
+  setUndoHost({ toast, refresh: () => void refresh() });
   // I3: a batch handed over from the dialog's Set up closes the dialog (a toast says what became of it).
   const firstSend = useFirstSend(agent, noteAgent, toast, (f) => setSent((s) => s && (f && !f.dialog ? null : { ...s, why: f?.why ?? null })));
   useAskNotify(agent);
@@ -269,11 +277,26 @@ export function App() {
   // §27, 5.7: the notes panel, in Review and Plan: its width and whether it is shown, and its Activity tab (the Change Log),
   // whose dot says lines arrived since it was last on screen.
   const panel = usePanelPlace();
-  const panelHere = !!stage && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
+  // Red, 3 Dec 2026: the cut's three views (Theatre, Cutting room, Tracks), remembered per project. Cutting room is the
+  // desk as it was, so a project opens there until someone picks another view.
+  // Task V (Red, 4 Dec 2026): a switch names the view for a moment; Tracks on the Timeline says how to get the small picture.
+  const pipHint = useRef(false);
+  const cutView = useCutView(projectId() ?? "", "cutting", (v) => toast(`${VIEWS.find((x) => x.id === v)!.label}${v === "tracks" && pipHint.current ? " · P shows a small picture" : ""}`, 1600));
+  // The notes panel as the view in force has it (task V: each view keeps its own), for what reads it before that is known.
+  const notesNow = useRef({ open: panel.shown, set: (_open: boolean) => undefined as void, toggle: () => undefined as void });
+  /** Whether the film on screen has a cut, and Cutting room's bin toggle, for the keys (set once both are known). */
+  const hasCutNow = useRef(false);
+  const binToggle = useRef(() => undefined as void);
+  // Desk views round 3: Cutting room's Cuts bin, open or closed per project.
+  const cutsBin = useCutsBin(projectId() ?? "");
+  /** The view in force, or null where there is none (no cut on screen, another tab, a narrow window). Read by the keys. */
+  const dvRef = useRef<CutView | null>(null);
+  // House rules has no notes panel (Red, 4 Dec 2026): it is full width.
+  const panelHere = !!stage && stage !== "rules" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
   // §31.5: the "new" dot is the film's: its newest line among those its Activity shows, seen per film.
   const filmOnScreen = state?.project.videos.find((v) => v.id === videoId) ?? state?.project.videos.find(inPlay);
   const filmHead = filmOnScreen && state?.films?.[filmOnScreen.id] ? state.films[filmOnScreen.id].log : state?.log;
-  const changeLog = useChangeLog(projectId() ?? "", filmHead, (open) => open && panelHere && panel.shown, (state?.project.videos.length ?? 0) > 1 ? filmOnScreen?.id ?? null : null);
+  const changeLog = useChangeLog(projectId() ?? "", filmHead, (open) => open && panelHere && notesNow.current.open, (state?.project.videos.length ?? 0) > 1 ? filmOnScreen?.id ?? null : null);
   // Send is to be brought into view and focused once the notes panel it opened is on screen (the status bar's Send).
   const [reveal, setReveal] = useState(false);
   const panelToggle = useRef<HTMLButtonElement>(null);
@@ -307,7 +330,7 @@ export function App() {
     if (stage === null) {
       const first = deskView(firstView(state.tabs, state.brief)) as Stage | "brief";
       setStage(first);
-      // Opened on a planning page, so key 1 comes back to it rather than to Script.
+      // Opened on a planning page, so Shift 1 comes back to it rather than to Script.
       if (isPlanPage(first)) setPlanLast(first);
     }
     // §26: open on a film in play. With every film shelved nothing is open until one is picked from the Shelved list.
@@ -498,6 +521,11 @@ export function App() {
       setVersionId(to.version === defaultVersion(film)?.id ? null : to.version);
       setHeld(false);
     }
+    // Assets › Cuts: a format row's Open in Review shows that format.
+    if (to.format) {
+      const film = to.video ?? video?.id;
+      if (film) setFormatChoice((c) => ({ ...c, [film]: to.format! }));
+    }
     const view = deskView(to.tab);
     setStage(view);
     if (deskPlace(view).workspace === "review") setReviewLast(view);
@@ -523,9 +551,9 @@ export function App() {
     if (isPlanPage(s)) setPlanLast(s);
     if (deskPlace(s).workspace === "review") setReviewLast(s);
   };
-  /** Key 1: the planning page last used if it has something in it, else the first that does. */
+  /** Shift 1: the planning page last used if it has something in it, else the first that does. */
   const planKey = () => {
-    // §41: House rules is never the fallback: key 1 opens it only when it was the last Plan page used.
+    // §41: House rules is never the fallback: Shift 1 opens it only when it was the last Plan page used.
     const open = { brief: !!(filmPlan ?? state)?.brief.exists, script: !!tab("script")?.unlocked, storyboard: !!(filmPlan ?? state)?.storyboard.exists, rules: planLast === "rules" };
     show(planTarget(planLast, open));
   };
@@ -564,11 +592,61 @@ export function App() {
         return;
       }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      // §27, 5.3: the number keys keep their places. 1 Plan (the page last used), 2 and 6 the timeline, 3 to 5 the sounds, 7 Visuals, 8 Assets.
-      const to = viewForKey(e.key, planLast);
-      if (e.key === "1") planKey();
-      else if (to === "assets") showAssets();
-      else if (to) show(to);
+      // Red, 4 Dec 2026 (round 3, the mockup's keys): by key position (e.code), so any layout. 1 to 3 pick a view; Shift with
+      // 1 to 8 the places the number keys had (§27, 5.3): 1 Plan (the page last used), 2 and 6 the timeline, 3 to 5 the
+      // sounds, 7 Visuals, 8 Assets.
+      const dv = dvRef.current;
+      const digit = /^Digit([1-8])$/.exec(e.code)?.[1] ?? null;
+      if (digit && e.shiftKey) {
+        e.preventDefault();
+        const to = viewForKey(digit, planLast);
+        if (digit === "1") planKey();
+        else if (to === "assets") showAssets();
+        else if (to) show(to);
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (!e.shiftKey && !e.repeat && (digit === "1" || digit === "2" || digit === "3")) {
+        const v = VIEWS[Number(digit) - 1].id;
+        // Elsewhere (a Plan page, Assets, Visuals) the key takes you to the review tab you were on, in that view.
+        if (!dv && deskPlace(stage ?? "picture").workspace !== "review" && hasCutNow.current) show(reviewLast as Stage);
+        if (dv || hasCutNow.current) {
+          e.preventDefault();
+          cutView.setView(v);
+        }
+        return;
+      }
+      if (dv && !e.repeat && e.key === "`") {
+        e.preventDefault();
+        cutView.flip();
+        return;
+      }
+      // H hides the panels in every view (Red, 4 Dec 2026), not only Theatre.
+      if (dv && !e.repeat && !e.shiftKey && k === "h") {
+        e.preventDefault();
+        cutView.setHidden(!cutView.hidden);
+        return;
+      }
+      // N folds the notes away and brings them back, as \ does; the note tool is M now.
+      if (!e.shiftKey && !e.repeat && k === "n" && panelHere) {
+        e.preventDefault();
+        notesNow.current.toggle();
+        return;
+      }
+      // B: Cutting room's Cuts bin; anywhere else a cut is, a toast says where it lives.
+      if (!e.shiftKey && !e.repeat && k === "b" && hasCutNow.current) {
+        e.preventDefault();
+        if (dv === "cutting" && stage === "picture") binToggle.current();
+        else toast("The Cuts bin lives in Cutting room · 2");
+        return;
+      }
+      // P: Tracks' small picture on the Timeline; elsewhere a toast. Proxies moved to Shift P.
+      if (!e.shiftKey && !e.repeat && k === "p" && hasCutNow.current) {
+        e.preventDefault();
+        if (dv === "tracks" && stage === "picture") cutView.setPip(!cutView.pip);
+        else toast(dv === "tracks" ? "The small picture is on the Timeline" : "P shows a small picture in Tracks · 3");
+        return;
+      }
       // Not on key repeat: a held key would shelve the next film too, and the next.
       if (e.key === "S" && e.shiftKey && !e.repeat) toggleShelved();
       if ((e.key === "[" || e.key === "]") && state) {
@@ -579,11 +657,12 @@ export function App() {
       // §27, 5.7: \ hides and shows the notes panel (the drawer, under 1100 px), where there is one.
       if (e.key === "\\" && panelHere && !e.repeat) {
         e.preventDefault();
-        panel.toggle();
+        notesNow.current.toggle();
       }
       if (e.key === "Escape") {
         setKeysOpen(false);
         setSent(null);
+        if (cutView.hidden) cutView.setHidden(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -722,13 +801,39 @@ export function App() {
   const planning = fstate.build.started && !hasCut;
   const scriptTodo = tab("script")?.todo ?? 0;
   const rules = state.rules ?? [];
+  // Red, 4 Dec 2026: each step on the Plan row says where it stands, in place of a lock.
+  const lines = fstate.script.sections;
+  const linesOk = lines.filter((x) => x.status === "approved").length;
+  const sbView = fstate.storyboard;
   const planRows: PlanTabRow[] = [
-    { page: "brief", name: "Brief", icon: "brief", unlocked: briefOpen, ask: LOCKED_BRIEF.ask, approved: progress.brief === "ok", open: fstate.brief.changed },
-    { page: "script", name: "Script", icon: STAGE_ICONS.script, unlocked: !!tab("script")?.unlocked, ask: LOCKED_TAB.script.ask, approved: progress.script === "ok", open: scriptTodo },
-    { page: "storyboard", name: "Storyboard", icon: "story", unlocked: fstate.storyboard.exists, ask: LOCKED_STORYBOARD.ask, approved: progress.storyboard === "ok", open: fstate.storyboard.changed },
-    // §41: the project's house rules: always open (a page to add the first one). Its dot is an offer waiting.
-    { page: "rules", name: "House rules", icon: "rules", unlocked: true, ask: "", approved: false, open: rules.filter((r) => r.status === "offered").length },
+    {
+      page: "brief",
+      name: "Brief",
+      note: progress.brief === "ok" ? "Approved" : fstate.brief.exists ? "Draft" : briefOpen ? "Project brief" : "Not started",
+      approved: progress.brief === "ok",
+      open: fstate.brief.changed,
+    },
+    {
+      page: "script",
+      name: "Script",
+      note: progress.script === "ok" ? "Approved" : lines.length > 0 ? `${linesOk} of ${lines.length} approved` : "Not started",
+      approved: progress.script === "ok",
+      open: scriptTodo,
+    },
+    {
+      page: "storyboard",
+      name: "Storyboard",
+      note: progress.storyboard === "ok"
+        ? "Approved"
+        : sbView.exists
+          ? sbView.total > 0 ? `${sbView.approved} of ${sbView.total} approved` : "Draft"
+          : progress.script === "ok" ? "Ready to sketch" : "After the script",
+      approved: progress.storyboard === "ok",
+      open: sbView.changed,
+    },
   ];
+  // §41: the project's house rules: the count is the rules on; the dot is an offer waiting.
+  const rulesButton = { on: rules.filter((r) => r.status === "on").length, offers: rules.filter((r) => r.status === "offered").length };
   const planOpen = fstate.brief.changed + fstate.storyboard.changed + scriptTodo;
 
   // §27: where the view sits on the desk, and each sound's takes on this film.
@@ -753,7 +858,7 @@ export function App() {
   // edits wait, else Review.
   const planOnly = fstate.notes.notes.every((n) => n.stage === "script" || n.status !== "todo" || n.batch !== null || (!!n.video && !inPlayIds.has(n.video)));
   const sendTo: View = planOnly && unsent > 0 && (fstate.brief.changed + fstate.storyboard.changed + (tab("script")?.todo ?? 0)) > 0
-    ? (isPlanPage(stage) ? stage : planLast)
+    ? (isPlanPage(stage) && stage !== "rules" ? stage : planLast !== "rules" ? planLast : "script")
     : reviewLast;
   // Red, round 2: the status bar no longer says what is next. It keeps one thing: on a page with no notes panel, a way to
   // Send what waits, since Send lives in the panel.
@@ -761,8 +866,9 @@ export function App() {
   const goSend = () => {
     if (pending) return toast("Add or clear your note first");
     show(sendTo as Stage);
-    panel.setShown(true);
+    notesOpenAfter(sendTo !== stage);
     setProxiesTab(false);
+    setPicksTab(false);
     changeLog.setOpen(false);
     setReveal(true);
   };
@@ -778,6 +884,31 @@ export function App() {
   }));
   // §27, 5.3: before there is anything to review (no cut, no takes), Review is the page that asks for cut 1, with no tabs.
   const reviewTabsShown = place.workspace === "review" && reviewRows.some((r) => !r.locked);
+  // Theatre and Tracks need a cut and room, on the Timeline tab or (round 2, Red 4 Dec 2026) a sound's tab: elsewhere the
+  // desk is as it always was.
+  const soundTab = stage === "voice" || stage === "music" || stage === "sfx";
+  const dv: CutView | null = !!video && !!version && !panel.narrow && ((stage === "picture" && !soundOnly) || (soundTab && unlocked)) ? cutView.view : null;
+  dvRef.current = dv;
+  hasCutNow.current = !!video && !!version;
+  pipHint.current = stage === "picture" && !cutView.pip;
+  // H in any view (task V): the picture alone, as Theatre shows it with its panels hidden.
+  const dvHidden = dv !== null && cutView.hidden;
+  const dvClass = dv ? (dvHidden ? " dv-theatre dv-hid" : ` dv-${dv}${dv === "tracks" && cutView.pip && stage === "picture" ? " dv-pip" : ""}`) : "";
+  // Task V (Red, 4 Dec 2026): each view keeps its notes open or folded; Tracks starts with them closed. Elsewhere (a Plan
+  // page, a narrow window) the notes panel is as it always was.
+  const notesOpen = dv ? notesOpenIn(cutView.panels, dv, panel.shown) : panel.shown;
+  const setNotesOpen = (open: boolean) => (dv ? cutView.setNotes(dv, open) : panel.setShown(open));
+  notesNow.current = { open: notesOpen, set: setNotesOpen, toggle: () => setNotesOpen(!notesOpen) };
+  /** Opens the notes, on this page or (`moved`) on the Review tab just shown, whose view keeps its own. */
+  const notesOpenAfter = (moved: boolean) => {
+    if (!moved) return setNotesOpen(true);
+    panel.setShown(true);
+    cutView.setNotes(cutView.view, true);
+  };
+  binToggle.current = () => {
+    cutView.glide();
+    cutsBin.toggle();
+  };
   // The format on screen; with one format, that one.
   const formatLabel = (views.find((f) => f.id === format) ?? views.find((f) => f.primary) ?? views[0])?.label ?? null;
   const foundUnseen = chip !== null && foundSignature(state.found) !== foundSeen && foundTotal(state.found?.counts) > 0;
@@ -802,13 +933,13 @@ export function App() {
         // In the drawer the jump's destination is underneath: the drawer closes on it, and focus goes back to its button
         // (a lane row the jump opens takes it a frame later).
         if (panel.narrow) {
-          panel.setShown(false);
+          setNotesOpen(false);
           panelToggle.current?.focus();
         }
       },
     },
     // On its own page Send always carries the brief's or storyboard's line (send()), so it shows there whenever that file exists.
-    send: { count: unsent, always: (stage === "brief" && fstate.brief.exists) || (stage === "storyboard" && fstate.storyboard.exists), onSend: () => void send(), again },
+    send: { count: unsent, edits: unsentEdits(unsentFrom) > 0, always: (stage === "brief" && fstate.brief.exists) || (stage === "storyboard" && fstate.storyboard.exists), onSend: () => void send(), again },
     // §41: an offer of a house rule waits at the top of the notes panel (on the House rules page it is on the page).
     rules: { list: stage === "rules" ? [] : rules, toast, onChanged: () => void refresh() },
     // §35.7: the status line of each batch the agent's turn ended without answering, for its notes' cards.
@@ -828,19 +959,30 @@ export function App() {
         onChanged: () => void refresh(),
       },
     },
-    shown: panel.shown,
+    // Task N: what this film's cut uses, each sound's take in use, from the picks already loaded (sounds, above).
+    picks: video ? {
+      open: picksTab,
+      setOpen: setPicksTab,
+      view: {
+        film: video.id,
+        rows: (["voice", "music", "sfx"] as const).map((sound) => ({ sound, take: sounds[sound].inUse, count: takeCount(sounds[sound]).all })),
+        onOpen: (to) => jump(to),
+      },
+    } : undefined,
+    shown: notesOpen,
     narrow: panel.narrow,
-    setShown: panel.setShown,
+    setShown: setNotesOpen,
     width: panel.width,
     setWidth: panel.setWidth,
     reveal,
     onRevealed: () => setReveal(false),
     revealNotes: (then) => {
       afterReveal.current = then;
-      panel.setShown(true);
+      setNotesOpen(true);
       if (proxiesTab) setProxiesTab(false);
+      if (picksTab) setPicksTab(false);
       if (changeLog.open) changeLog.setOpen(false, false);
-      else if (panel.shown && !proxiesTab) {
+      else if (notesOpen && !proxiesTab && !picksTab) {
         afterReveal.current = null;
         then();
       }
@@ -934,7 +1076,8 @@ export function App() {
 
   return (
     <PanelContext.Provider value={panelShared}>
-    <div class={`shell${panelHere && !panel.narrow && !panel.shown ? " nhidden" : ""}`} style={{ "--notes-w": `${panel.width}px` }}>
+    <CutViewContext.Provider value={{ view: dv, hidden: dvHidden }}>
+    <div class={`shell${panelHere && !panel.narrow && !notesOpen ? " nhidden" : ""}${dvClass}`} style={{ "--notes-w": `${panel.width}px` }}>
       <TopBar
         barRef={headRef}
         project={state.project.name}
@@ -970,10 +1113,12 @@ export function App() {
         workspaces={
           <Workspaces
             current={place.workspace}
-            plan={{ approved, open: planOpen, locked: planRows.every((r) => r.page === "rules" || !r.unlocked) }}
+            plan={{ approved, open: planOpen, locked: !briefOpen && !tab("script")?.unlocked && !fstate.storyboard.exists }}
             hasVisuals={!!tab("visuals")?.unlocked}
             assetsUnlocked={assetsUnlocked}
             found={foundUnseen ? { count: foundTotal(state.found?.counts), text: chip! } : null}
+            // Red, 4 Dec 2026: Theatre hides the tab row; the Review tabs open from Review itself.
+            reviewMenu={dv === "theatre" ? { rows: reviewRows, selected: stage, onPick: (v) => show(v as Stage) } : null}
             onPick={(ws) => (ws === "plan" ? planKey() : ws === "assets" ? showAssets() : ws === "visuals" ? show("visuals") : show(reviewLast as Stage))}
           />
         }
@@ -990,7 +1135,7 @@ export function App() {
             onOpen={() => {
               // §28: the run's lines are in Activity, in the notes panel (Review's when this page has none).
               if (!panelHere) show(reviewLast as Stage);
-              panel.setShown(true);
+              notesOpenAfter(!panelHere);
               setProxiesTab(false);
               changeLog.setOpen(true, false);
             }}
@@ -998,8 +1143,19 @@ export function App() {
           />
           </>
         }
-        share={<ShareMenu video={video} toast={(m) => toast(m)} />}
-        notesToggle={panelHere ? <PanelToggle shown={panel.shown} onToggle={panel.toggle} buttonRef={panelToggle} /> : null}
+        view={dv ? (
+          <ViewSwitch
+            state={cutView}
+            pip={stage === "picture"}
+            bin={stage === "picture" ? <CutsBinToggle shown={cutsBin.shown} onToggle={() => binToggle.current()} /> : null}
+            // Red, 4 Dec 2026 (round 3 fixes): in the desk views Notes sits with the other toggles, left of the views.
+            notes={panelHere ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} inViews /> : null}
+          />
+        ) : null}
+        // Design package, "Share in the top bar" (Red, 4-5 Dec 2026: match the mockup): the chip shows in every view; with no
+        // Rushes Cloud it opens the set-up line.
+        share={<ShareMenu video={video} toast={(m) => toast(m)} always={!!dv} />}
+        notesToggle={panelHere && !dv ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} /> : null}
         more={
           <MoreMenu
             found={chip}
@@ -1008,7 +1164,7 @@ export function App() {
             onToggleShelved={toggleShelved}
             onProxies={() => {
               if (!panelHere) show(reviewLast as Stage);
-              panel.setShown(true);
+              notesOpenAfter(!panelHere);
               setProxiesTab(true);
             }}
             onKeys={() => {
@@ -1038,33 +1194,48 @@ export function App() {
         </div>
       )}
       {keysOpen && (
-        <div class="pop" role="dialog" aria-label="Keyboard shortcuts" style={{ width: "320px" }}>
+        <div class="pop" role="dialog" aria-label="Keyboard shortcuts" style={{ width: "680px" }}>
           <div style={{ display: "flex", alignItems: "center" }}>
             <h3>Shortcuts</h3>
             <span class="sp" />
             <button class="btn ghost ib sm" aria-label="Close" data-tip="Close" onClick={() => setKeysOpen(false)}><Icon name="x" /></button>
           </div>
+          {/* Task V: two columns, the views and the tools, then the places and the rest, so it fits a laptop's height. */}
+          <div class="keycols">
           <div class="keys">
+            <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span><span>Theatre, Cutting room, Tracks</span>
+            <span><kbd>`</kbd></span><span>Theatre, or back to your last view</span>
+            <span><kbd>H</kbd></span><span>Hide the panels</span>
+            <span><kbd>N</kbd></span><span>Fold the notes away or back</span>
+            <span><kbd>B</kbd></span><span>Cuts bin (Cutting room)</span>
+            <span><kbd>P</kbd></span><span>Small picture (Tracks)</span>
             <span><kbd>Space</kbd></span><span>Play or pause</span>
             <span><kbd>←</kbd> <kbd>→</kbd></span><span>Step one frame (Shift: ten)</span>
-            <span><kbd>I</kbd> <kbd>O</kbd></span><span>Set in and out</span>
-            <span><kbd>B</kbd></span><span>Draw a box</span>
-            <span><kbd>G</kbd></span><span>Grab frame</span>
-            <span><kbd>N</kbd></span><span>New note</span>
             <span><kbd>V</kbd></span><span>Select</span>
+            <span><kbd>M</kbd></span><span>Note at the playhead</span>
+            <span><kbd>I</kbd> <kbd>O</kbd></span><span>Set in and out</span>
+            <span><kbd>R</kbd></span><span>Box on the picture</span>
+            <span><kbd>T</kbd></span><span>Point on the picture</span>
+            <span><kbd>D</kbd></span><span>Draw on the picture</span>
+            <span><kbd>G</kbd></span><span>Grab frame</span>
             <span><kbd>F</kbd></span><span>Full screen</span>
-            <span><kbd>P</kbd></span><span>Proxies on or off</span>
+            <span><kbd>=</kbd> <kbd>-</kbd></span><span>Zoom the timeline in or out</span>
+          </div>
+          <div class="keys">
             <span><kbd>A</kbd></span><span>Before or after, on a fixed note</span>
             <span><kbd>K</kbd> <kbd>X</kbd></span><span>Keep or send back a fix</span>
-            <span><kbd>1</kbd></span><span>Plan</span>
-            <span><kbd>2</kbd>–<kbd>6</kbd></span><span>Review: Timeline, Voice, Music, Effects, Timeline</span>
-            <span><kbd>7</kbd> <kbd>8</kbd></span><span>Visuals, Assets</span>
+            <span><kbd>{undoKeys(navigator.platform)}</kbd></span><span>Undo the last stroke or mark, or your last change to notes</span>
+            <span><kbd>Shift</kbd> <kbd>P</kbd></span><span>Proxies on or off</span>
+            <span><kbd>Shift</kbd> <kbd>1</kbd></span><span>Plan</span>
+            <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>5</kbd></span><span>Review: Timeline, Voice, Music, Effects</span>
+            <span><kbd>Shift</kbd> <kbd>7</kbd> <kbd>8</kbd></span><span>Visuals, Assets</span>
             <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous or next film</span>
             <span><kbd>Shift</kbd> <kbd>S</kbd></span><span>Shelve or restore the film</span>
             <span><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Previous or next format</span>
-            <span><kbd>\\</kbd></span><span>Hide or show the notes panel</span>
+            <span><kbd>{"\\"}</kbd></span><span>Hide or show the notes panel</span>
             <span><kbd>?</kbd></span><span>Shortcuts</span>
             <span><kbd>Esc</kbd></span><span>Close</span>
+          </div>
           </div>
         </div>
       )}
@@ -1098,16 +1269,17 @@ export function App() {
 
         {place.workspace === "plan" && (
           <div class="rtabrow planrow">
-            <PlanSwitch rows={planRows} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)} />
-            {planning && fstate.build.ready && (
-              <div class="planready">
-                <span class="rd">
-                  <Icon name="check" />
-                  Ready to build
-                </span>
-                <AskAgent prompt={readyPrompt(state.project.name, video?.name ?? null, paths)} label={`building ${video?.name ?? "the film"}`} video={video?.id ?? null} toast={toast} small />
-              </div>
-            )}
+            <PlanSwitch rows={planRows} rules={rulesButton} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
+              {planning && fstate.build.ready && (
+                <div class="planready">
+                  <span class="rd">
+                    <Icon name="check" />
+                    Ready to build
+                  </span>
+                  <AskAgent prompt={readyPrompt(state.project.name, video?.name ?? null, paths)} label={`building ${video?.name ?? "the film"}`} video={video?.id ?? null} toast={toast} small />
+                </div>
+              )}
+            </PlanSwitch>
           </div>
         )}
         {reviewTabsShown && (
@@ -1120,7 +1292,10 @@ export function App() {
 
         <main class={`body${video?.shelved ? " fshelved" : ""}`} ref={bodyRef}>
           {stage === "rules" ? (
-            withPanel(<HouseRules rules={rules} toast={toast} onChanged={() => void refresh()} />, planPanel)
+            // Red, 4 Dec 2026: House rules applies to every film and has no notes of its own, so it opens full width.
+            <div class="wsmain hrwide">
+              <HouseRules rules={rules} toast={toast} onChanged={() => void refresh()} />
+            </div>
           ) : stage === "assets" ? (
             unlocked ? (
               <Assets
@@ -1131,11 +1306,33 @@ export function App() {
                 foundRequest={foundRequest}
                 onFoundRequestUsed={() => setFoundRequest((r) => (r.pending ? { n: r.n, pending: false } : r))}
                 onFoundSeen={setFoundSeen}
+                notes={state.notes.notes}
+                onOpen={jump}
                 toast={toast}
                 onChanged={() => void refresh()}
               />
             ) : (
               <Locked tab="assets" projectName={state.project.name} filmName={video?.name ?? null} found={state.found?.counts} onReview={openFound} toast={toast} />
+            )
+          ) : !unlocked && (stage === "brief" || stage === "storyboard") ? (
+            withPanel(
+              <PlanEmpty
+                page={stage}
+                what={stage === "brief" ? LOCKED_BRIEF.what : LOCKED_STORYBOARD.what}
+                wait={
+                  stage === "brief"
+                    ? "Best first: the script and the storyboard build on it."
+                    : progress.script === "ok"
+                      ? "The script is approved."
+                      : lines.length > 0
+                        ? `Best after the script: ${linesOk} of ${lines.length} ${lines.length === 1 ? "line" : "lines"} approved.`
+                        : "Best after the script, which isn't written yet."
+                }
+                prompt={stage === "brief" ? briefPrompt(state.project.name, video?.name ?? null, paths) : storyboardPrompt(state.project.name, video?.name ?? null, paths)}
+                label={`${stage}${video?.name ? ` for ${video.name}` : ""}`}
+                video={video?.id ?? null}
+                toast={toast}
+              />,
             )
           ) : !unlocked ? (
             withPanel(<Locked tab={stage} projectName={state.project.name} filmName={video?.name ?? null} video={video?.id ?? null} found={state.found?.counts} onReview={openFound} toast={toast} paths={paths} />)
@@ -1192,6 +1389,9 @@ export function App() {
               state={fstate}
               assets={assets}
               rendering={rendersForFilm(renders, video)}
+              // Red, 4 Dec 2026 (round 3): Cutting room's Cuts bin and the title bar over the picture.
+              bin={dv === "cutting" && !dvHidden && cutsBin.shown ? <CutsBin video={video} shown={version} videos={state.project.videos} notes={state.notes.notes} sounds={sounds} onPick={pickCut} /> : null}
+              titleBar={dv === "cutting" && !dvHidden ? <MonitorBar shown={version} notes={pictureNotes} format={formatLabel} fps={fps} /> : null}
             />
           ) : stage === "brief" ? (
             withPanel(<Brief key={video?.id ?? ""} brief={fstate.brief} projectBrief={fstate.projectBrief ?? null} projectName={state.project.name} filmName={video?.name ?? null} briefPath={paths.brief} video={video?.id ?? null} toast={toast} onChanged={() => void refresh()} settle={planSettle} />, planPanel)
@@ -1266,7 +1466,9 @@ export function App() {
         shapes={stage === "picture" && video && version && chips.length === 1 ? { prompt: formatPrompt(state.project.name, video.name, version.id), toast } : null}
       />
       {state.version && <span class="ver" aria-label={`Rushes version ${state.version}`}>v{state.version}</span>}
+      {dvHidden && <HiddenPill onShow={() => cutView.setHidden(false)} />}
     </div>
+    </CutViewContext.Provider>
     </PanelContext.Provider>
   );
 }

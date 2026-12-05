@@ -91,7 +91,7 @@ export function SoundTracks({ mix, duration, t, onSeek, notes = [], view: shown,
                       // So Space and the arrows go back to the player once the level is set.
                       onPointerUp={(e) => (e.currentTarget as HTMLElement).blur()}
                     />
-                    <span class="db mono">{levelText(mix.levels[row.lane])} dB</span>
+                    <span class="db mono">{levelText(mix.levels[row.lane])}<span class="dbu"> dB</span></span>
                   </label>
                 </>
               )}
@@ -99,14 +99,18 @@ export function SoundTracks({ mix, duration, t, onSeek, notes = [], view: shown,
             <div class="tlane" onClick={seekAt}>
               {row.block === "take" ? (
                 <>
-                  {/* No name on the block (Red, 16 Nov: it was distracting): which take is in use is on the sound's tab. */}
+                  {/* Design package, task L (Red, 4 Dec 2026: "match the mockup"): the block is tinted in the sound's colour and
+                      names its take at the top left, clear of the waveform under it (desk.css). Theatre's slim lines hide it. */}
                   <div
                     class={`sblock${take!.stale ? " stale" : ""}`}
                     role="img"
                     aria-label={take!.stale ? `${take!.round} · ${label} · made for an older cut` : `${take!.round} · ${label}`}
                     style={{ left: `${pct(0)}%`, width: `${pct(end) - pct(0)}%` }}
-                  />
-                  <Wave segments={[{ offset: 0, duration: loaded?.duration ?? 0, peaks: loaded ? loaded.peaks : null }]} length={view.end - view.start} from={view.start} color={COLOR[row.lane]} />
+                  >
+                    <span class="slbl clbl" aria-hidden="true">{label}</span>
+                  </div>
+                  {/* The waveform's colour is the row's --wave (desk.css): the bright tint on Cutting room's tinted clips. */}
+                  <Wave segments={[{ offset: 0, duration: loaded?.duration ?? 0, peaks: loaded ? loaded.peaks : null }]} length={view.end - view.start} from={view.start} color="var(--wave)" />
                 </>
               ) : (
                 <div class={`sblock none${row.block === "missing" || row.block === "broken" ? " gone" : ""}`} style={{ left: "0%", width: "100%" }}>

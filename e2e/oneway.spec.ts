@@ -43,7 +43,7 @@ test("a Voice note shows on the Timeline with its tab label, a take not in use s
 
   // The To do filter covers them all.
   await card(page, notInUse.id).locator(".chk").click();
-  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "To do" });
+  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "To send" });
   await expect(card(page, notInUse.id)).toHaveCount(0);
   await expect(card(page, inUse.id)).toBeVisible();
   await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "Done" });
@@ -51,7 +51,7 @@ test("a Voice note shows on the Timeline with its tab label, a take not in use s
   await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "All" });
 
   // On Voice, the list is the tab's own until All tabs is switched on; then the picture's note shows, labelled.
-  await page.keyboard.press("3");
+  await page.keyboard.press("Shift+Digit3");
   const all = notesPanel(page).getByRole("switch", { name: "All tabs" });
   await expect(all).toHaveAttribute("aria-checked", "false");
   await expect(card(page, pic.id)).toHaveCount(0);

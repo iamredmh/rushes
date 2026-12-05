@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import type { Workspace } from "../../desk.js";
 import { LOCKED_TAB } from "../../lib.js";
 import { Icon } from "../Icon.js";
+import { ReviewMenu, type ReviewMenuProps } from "./ReviewTabs.js";
 
 export interface PlanWorkspace {
   /** Brief, script and storyboard all approved: the tab carries a tick. */
@@ -21,10 +22,12 @@ export interface WorkspacesProps {
   assetsUnlocked: boolean;
   /** Files found and not looked at yet, shown on Assets; null for none. */
   found: { count: number; text: string } | null;
+  /** Theatre (Red, 4 Dec 2026): Review carries the Review tabs in a flyout, the tab row being hidden. */
+  reviewMenu?: ReviewMenuProps | null;
   onPick(workspace: Workspace): void;
 }
 
-export function Workspaces({ current, plan, hasVisuals, assetsUnlocked, found, onPick }: WorkspacesProps) {
+export function Workspaces({ current, plan, hasVisuals, assetsUnlocked, found, reviewMenu, onPick }: WorkspacesProps) {
   const tab = (ws: Workspace, icon: string, name: string, extra?: ComponentChildren, locked = false) => (
     <button
       type="button"
@@ -64,7 +67,7 @@ export function Workspaces({ current, plan, hasVisuals, assetsUnlocked, found, o
         ),
         plan.locked,
       )}
-      {tab("review", "film", "Review")}
+      {reviewMenu && current === "review" ? <ReviewMenu {...reviewMenu} /> : tab("review", "film", "Review")}
       {hasVisuals && tab("visuals", "image", "Visuals")}
       {tab(
         "assets",

@@ -50,6 +50,16 @@ describe("house rules over HTTP", () => {
     expect((await user("POST", `/api/rules/${id}/keep`, {})).json.rule).toMatchObject({ status: "on" });
   });
 
+  it("a removed note drops out of its rule's count, on the rules list and in the desk state", async () => {
+    const { user, agent, note } = await setup();
+    const a = await note("Too loud");
+    const b = await note("Louder than the music again");
+    await agent("POST", "/api/rules/offer", { text: "Quieter effects.", from: [a, b] });
+    expect((await user("DELETE", `/api/notes/${a}`, {})).status).toBe(200);
+    expect((await user("GET", "/api/rules")).json.rules[0].from).toEqual([b]);
+    expect((await user("GET", "/api/state")).json.rules[0].from).toEqual([b]);
+  });
+
   it("an offer names two real notes", async () => {
     const { agent, note } = await setup();
     const a = await note("Too loud");

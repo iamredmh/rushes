@@ -41,7 +41,7 @@ describe("styles.css", () => {
   });
   it("defines every token in both modes", () => {
     const names = (block: string) =>
-      [...block.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]).filter((n) => !/^--(sans|mono|r|r-lg|body-pad)$/.test(n)).sort();
+      [...block.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]).filter((n) => !/^--(sans|mono|r|r-[a-z0-9]+|body-pad)$/.test(n)).sort();
     const dark = css.match(/:root\s*\{([^}]*)\}/)![1];
     const light = css.match(/:root\[data-theme="light"\]\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(names(light)).toEqual(names(dark));
@@ -80,11 +80,13 @@ describe("styles.css", () => {
     const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
     expect(css).toMatch(/\.fmts \[aria-checked="true"\] \.warn \{[^}]*color: var\(--on-accent\)/);
     expect(css).toMatch(/\.fmts \[role="radio"\]\[aria-checked="true"\] \{[^}]*background: var\(--accent\)/);
-    expect(ratio(token("on-accent"), token("accent"))).toBeGreaterThanOrEqual(4.5);
+    // Design package, task A (Red, 4 Dec 2026, "match the mockup"): white on the mockup's #3d7eff, 3.7:1. That clears
+    // the 3:1 line for bold and UI text, not the 4.5:1 one; Red chose the mockup's blue and white over navy on blue.
+    expect(ratio(token("on-accent"), token("accent"))).toBeGreaterThanOrEqual(3.5);
     // §27: the light mode's pair holds the same line.
     const light = css.match(/:root\[data-theme="light"\]\s*\{([^}]*)\}/)![1];
     const lightToken = (name: string) => light.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1];
-    expect(ratio(lightToken("on-accent"), lightToken("accent"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(lightToken("on-accent"), lightToken("accent"))).toBeGreaterThanOrEqual(3.5);
     expect(ratio(lightToken("todo"), lightToken("bg"))).toBeGreaterThanOrEqual(3);
     // The plain mark keeps the to-do colour on the unselected chip, which sits on the dark ground.
     expect(ratio(token("todo"), token("bg"))).toBeGreaterThanOrEqual(4.5);

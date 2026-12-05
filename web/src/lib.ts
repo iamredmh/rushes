@@ -13,6 +13,19 @@ export function fmt(t: number): string {
   return `${m}:${s}`;
 }
 
+/** Design package, details pass (Red, 5 Dec 2026): the mockup's clock, two-digit minutes ("00:12.40"), for the transport's
+ *  timecode and a note card's time. Elsewhere (the note field, the ruler) the shorter fmt stays, as the mockup has it. */
+export function clock(t: number): string {
+  const v = fmt(t);
+  return v.indexOf(":") === 1 ? `0${v}` : v;
+}
+
+/** A note card's time on the mockup's clock: "Whole", one time, or a range. */
+export function noteClock(t: number | null, tOut: number | null): string {
+  if (t === null) return "Whole";
+  return tOut !== null ? `${clock(t)}–${clock(tOut)}` : clock(t);
+}
+
 /** The frame showing at time t. */
 export function frameAt(t: number, fps: number): number {
   return Math.round(t * fps);
@@ -1677,8 +1690,9 @@ export const visibleNotes = (notes: Note[], current: string | null): Note[] => n
 export const otherFormatNotes = (notes: Note[], current: string | null): Note[] => (current === null ? [] : notes.filter((n) => !showsOn(n, current)));
 
 /** R7: a box belongs to the format it was drawn on; an older note's to the primary. */
-export function boxShowsOn(note: Pick<Note, "box" | "format">, current: string | null, primaryId: string | null): boolean {
-  if (!note.box) return false;
+export function boxShowsOn(note: Pick<Note, "box" | "format"> & Partial<Pick<Note, "pin" | "drawing">>, current: string | null, primaryId: string | null): boolean {
+  // Red, 4 Dec 2026: a pin or a drawing shows on the format it was made on, as a box does.
+  if (!note.box && !note.pin && !note.drawing) return false;
   if (current === null) return true;
   return note.format !== null ? note.format === current : current === primaryId;
 }

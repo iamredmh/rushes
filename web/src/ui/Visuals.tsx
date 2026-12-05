@@ -14,6 +14,7 @@ import {
 import { Icon } from "./Icon.js";
 import { FixCheck } from "./Notes.js";
 import { toCheck } from "../desk.js";
+import { removeNote } from "../undo.js";
 
 
 /** Fits a picture of this shape inside whatever room its box has, and says its size. */
@@ -434,6 +435,18 @@ export function Visuals({ state, toast, onChanged, onPendingChange }: { state: S
     }
   };
 
+  // Agreed 4 Dec 2026 ("A small cross on a card removes the note, and Undo brings it back"): the same cross here as on the
+  // notes panel's cards. No asking: the toast's Undo (and the tool strip's) puts it back.
+  const remove = async (n: Note) => {
+    try {
+      await removeNote(n, onChanged);
+    } catch (e) {
+      toast(`Couldn't remove that note: ${(e as Error).message}`);
+    }
+    if (sel === n.id) setSel(null);
+    onChanged();
+  };
+
   const openNote = (n: Note) => {
     const v = visuals.find((x) => x.id === noteVisual(n));
     if (!v) return;
@@ -490,7 +503,8 @@ export function Visuals({ state, toast, onChanged, onPendingChange }: { state: S
       } else if (e.key === "r" || e.key === "R") {
         const ratios = newestRatios(visual, view);
         if (ratios.length > 1) setView(visual, { ratio: ratios[(ratios.indexOf(view.ratio) + 1) % ratios.length] });
-      } else if (e.key === "n" || e.key === "N") {
+      } else if (e.key === "m" || e.key === "M") {
+        // M is the note everywhere (Red, 4 Dec 2026); N folds the notes where there is a notes panel.
         e.preventDefault();
         text.current?.focus();
       } else if (e.key === "Escape") setDraft(null);
@@ -579,6 +593,9 @@ export function Visuals({ state, toast, onChanged, onPendingChange }: { state: S
                           </div>
                           <button class="vztick" aria-label={n.status === "done" ? "Reopen" : "Mark done"} data-tip={n.status === "done" ? "Reopen" : "Mark done"} onClick={(e) => { e.stopPropagation(); void tick(n); }}>
                             <Icon name={n.status === "done" ? "check" : "circle"} />
+                          </button>
+                          <button type="button" class="nrm vzrm" aria-label="Remove note" data-tip="Remove note" onClick={(e) => { e.stopPropagation(); void remove(n); }}>
+                            <Icon name="x" />
                           </button>
                         </div>
                       );

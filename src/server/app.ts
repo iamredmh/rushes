@@ -10,7 +10,7 @@ import { addTake, allSections, editSection, filmScript, filmScriptDraft, setSect
 import { chooseFilm, filmPlace, firstFilm } from "../core/films.js";
 import { balanceOwned } from "../core/shared.js";
 import { moveToFirstFilmOnce } from "./films.js";
-import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes, keepFix, sendBackFix } from "../core/notes.js";
+import { addNote, applyReply, applyUserEdit, byFilm, checkNoteFormat, filterNotes, keepFix, removeNote, restoreNote, sendBackFix, wasRemoved } from "../core/notes.js";
 import { FORMAT_ID_RE, MAX_FORMATS, isPictureSize, labelOfId, versionFormats } from "../core/formats.js";
 import { createBatch, latestBatch } from "../core/batches.js";
 import { activeRules, addRule, declineRule, keepRule, offerRule, removeRule, rulesPreamble, setRule, withRules } from "../core/rules.js";
@@ -27,6 +27,7 @@ import { AUDIO_FORMATS, PROBE_TIMEOUT_MS, VIDEO_EXT, giveUpAfter, probe, probeVi
 import { PROXY_PATH, ProxyJobs, type ProxyEvent, type ProxyJob } from "./proxy.js";
 import { ladderOrder, missingPresets, proxyList } from "../core/proxyPresets.js";
 import { PeakJobs } from "./peaks.js";
+import { ShotThumbs, thumbTime } from "./thumbs.js";
 import { lstat, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -39,7 +40,7 @@ import { osRevealer, osOpener, OPEN_SAFE_EXT, type Revealer, type Opener } from 
 import type { CorruptEvent } from "./watch.js";
 import { inUse, setInUse } from "../core/picks.js";
 import { filmTakes, putAway } from "../core/takes.js";
-import { AGENTS, AgentPermissionsSchema, ProxyPresetSchema, PROXY_PRESETS, LEGACY_PROXY, type ProxyPreset, type ProxySlot, type Version, AlwaysRuleSchema, LaneStageSchema, SectionStatusSchema, StageSchema, BoxSchema, PinSchema, GuestSchema, FileKindSchema, MarkSchema, ProjectIdSchema, ShotSchema, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, lanesForVideo, picksForVideo, variantFilms, type InUse, type Levels, type Batch, type Note, type Picks, type Project, type VisualsFile } from "../core/schema.js";
+import { AGENTS, AgentPermissionsSchema, ProxyPresetSchema, PROXY_PRESETS, LEGACY_PROXY, type ProxyPreset, type ProxySlot, type Version, AlwaysRuleSchema, LaneStageSchema, SectionStatusSchema, StageSchema, BoxSchema, PinSchema, DrawingSchema, GuestSchema, FileKindSchema, MarkSchema, ProjectIdSchema, ShotSchema, LEVEL_MIN, LEVEL_MAX, LEVEL_STEP, lanesForVideo, picksForVideo, variantFilms, type InUse, type Levels, type Batch, type Note, type Picks, type Project, type VisualsFile } from "../core/schema.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import type { RenderRecord } from "../core/renders.js";
 import { RenderBoard } from "./renders.js";
@@ -51,7 +52,7 @@ import type { StoryboardService } from "./storyboard.js";
 import { slugify, uniqueId } from "../core/ids.js";
 import { buildState, planWarning } from "../core/plan.js";
 import {
-  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
+  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, noteRemovedEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
 } from "../core/logEvents.js";
 import { LOG_AREAS, LOG_MAX, changeLogFileName, logText, recentChanges } from "../core/logText.js";
 import { defaultRunner, measureMix, type LoudnessRunner } from "./loudness.js";
@@ -71,6 +72,13 @@ import { adoptAgentDefaultsOnce, rememberDefault } from "./agent/setupOnce.js";
 import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js";
 
 import { VERSION } from "../version.js";
+
+/** Red, 5 Dec 2026: a rule counts only the notes still on the desk; a removed note leaves its rule standing, one fewer. */
+function liveFrom<R extends { from: string[] }>(rules: R[], notes: { id: string }[]): R[] {
+  const live = new Set(notes.map((n) => n.id));
+  return rules.map((r) => ({ ...r, from: r.from.filter((id) => live.has(id)) }));
+}
+
 export { VERSION };
 
 async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
@@ -116,6 +124,8 @@ const NewNoteBody = z.object({
   text: z.string(),
   box: BoxSchema.nullish(),
   pin: PinSchema.nullish(),
+  // Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame.
+  drawing: DrawingSchema.nullish(),
   grab: z.string().nullish(),
   marks: z.array(MarkSchema).max(4).optional(),
   format: formatId.nullish(),
@@ -141,6 +151,7 @@ const UserEditBody = z.object({
   text: z.string().optional(),
   box: BoxSchema.nullable().optional(),
   pin: PinSchema.nullable().optional(),
+  drawing: DrawingSchema.nullable().optional(),
   grab: z.string().nullable().optional(),
   scope: z.enum(["point", "range", "whole"]).optional(),
   t: t.nullable().optional(),
@@ -187,6 +198,14 @@ const VersionBody = z.object({
     .object({
       checks: z.array(z.object({ name: z.string().min(1).max(200), ok: z.boolean(), detail: z.string().max(300).optional() })).min(1).max(20),
       delivery: z.object({ url: z.string().url().max(1000).optional(), file: z.string().max(1000).optional() }).optional(),
+    })
+    .optional(),
+  // Red, 4 Dec 2026 (desk views round 3): what the cut was made from, shown as Made from beside it. No control characters:
+  // it is shown on the desk and printed for the agent.
+  source: z
+    .object({
+      file: z.string().trim().min(1).max(1000).regex(/^[^\p{Cc}]*$/u, "source.file can't contain control characters").optional(),
+      commit: z.string().trim().min(1).max(64).regex(/^[^\p{Cc}]*$/u, "source.commit can't contain control characters").optional(),
     })
     .optional(),
 });
@@ -556,6 +575,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   const jobs = opts.proxyJobs ?? new ProxyJobs(store);
   const renders = opts.renders ?? new RenderBoard(store);
   const peaks = opts.peakJobs ?? new PeakJobs(store, { run: jobs.run, available: () => jobs.available() });
+  // Desk views, round 3: the shots' thumbnails on the Picture row, made with the proxies' ffmpeg.
+  const thumbs = new ShotThumbs(store.root, jobs);
   const found = opts.found ?? new FoundScanner({ store, probe: ffprobeDuration, announce: foundAnnouncer(store) });
   const briefs = opts.briefs ?? briefRecords(store, opts.brief);
   const storyboards = opts.storyboards ?? storyboardRecords(store, opts.storyboard);
@@ -1028,7 +1049,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         versions: await Promise.all(v.versions.map(async (ver) => ({ ...ver, proxyNeed: await jobs.needNow(fromManifestPath(store.root, ver.file)) }))),
       })),
     );
-    return c.json({ version: VERSION, project: { ...project, videos }, script, notes, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: rules.rules });
+    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes) });
   });
 
   // ---- found: the project's other files (§20) ----
@@ -1211,7 +1232,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       let frame = n.frame ?? Math.round(n.t! * fps);
       const length = view?.duration ?? version.duration;
       if (length !== null) frame = Math.min(frame, Math.max(0, Math.ceil(length * fps - 1e-6) - 1));
-      const png = await jobs.markedFrame(fromManifestPath(store.root, source), frame / fps, n.box);
+      // Red, 4 Dec 2026: the note's one mark, a box, a pin or a drawing, is drawn on the frame the same way.
+      const png = await jobs.markedFrame(fromManifestPath(store.root, source), frame / fps, { box: n.box, pin: n.pin, drawing: n.drawing ?? null });
       if (!png) return;
       const rel = `.rushes/frames/${n.id}.png`;
       const dir = join(store.root, ".rushes", "frames");
@@ -1219,10 +1241,13 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       const tmp = join(dir, `.${n.id}.${process.pid}.${randomUUID()}.tmp`);
       await writeFile(tmp, png);
       await renameRetry(tmp, join(store.root, rel));
-      await store.update("notes", (f) => {
+      const { result: kept } = await store.update("notes", (f) => {
         const x = f.notes.find((y) => y.id === n.id);
         if (x && !x.grab) x.markedFrame = rel;
+        return !!x;
       });
+      // Red, 4 Dec 2026: removed while its frame was drawn: the frame goes too (Undo draws it again).
+      if (!kept) await rm(join(store.root, rel), { force: true });
     })().catch((e: unknown) => console.error(`Rushes: couldn't save the frame for note ${n.id}: ${e instanceof Error ? e.message : String(e)}`));
     marking.add(work);
     void work.finally(() => marking.delete(work));
@@ -1247,7 +1272,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     else if (b.stage === "picture" || b.format != null) {
       const project = await store.read("project");
       // §21.3: a format must be one of this cut's, and on a cut with formats a box belongs to one.
-      checkNoteFormat({ next: { stage: b.stage, video: b.video ?? null, version: b.version ?? null, format: b.format ?? null, box: b.box ?? null } }, project);
+      checkNoteFormat({ next: { stage: b.stage, video: b.video ?? null, version: b.version ?? null, format: b.format ?? null, box: b.box ?? null, pin: b.pin ?? null, drawing: b.drawing ?? null } }, project);
       if (b.stage === "picture" && b.video && b.version && b.t != null) {
         const version = project.videos.find((v) => v.id === b.video)?.versions.find((v) => v.id === b.version);
         if (version) shot = shotAt(version.shots, b.t);
@@ -1268,12 +1293,13 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   app.patch("/api/notes/:id", async (c) => {
     const b = await body(c, UserEditBody);
     // §21.3 and R7: a change of format or box is checked against the note's cut as it is now.
-    const project = b.format !== undefined || b.box !== undefined || b.pin !== undefined ? await store.read("project") : null;
+    const remarked = b.box !== undefined || b.pin !== undefined || b.drawing !== undefined;
+    const project = b.format !== undefined || remarked ? await store.read("project") : null;
     const visuals = project ? await store.read("visuals") : null;
-    const check = project && visuals ? (next: Note, prev: Note) => (next.stage === "visuals" ? checkVisualNote(next, visuals) : checkNoteFormat({ next, prev, boxRedrawn: b.box !== undefined }, project)) : undefined;
+    const check = project && visuals ? (next: Note, prev: Note) => (next.stage === "visuals" ? checkVisualNote(next, visuals) : checkNoteFormat({ next, prev, boxRedrawn: remarked }, project)) : undefined;
     const { result } = await store.update("notes", (f) => applyUserEdit(f, { id: c.req.param("id"), ...b }, check));
-    // §42.2: a box redrawn or a note moved gets its frame again.
-    if (b.box !== undefined || b.t !== undefined || b.format !== undefined) markFrame(result);
+    // §42.2: a mark redrawn (a box, a pin or a drawing) or a note moved gets its frame again.
+    if (remarked || b.t !== undefined || b.format !== undefined) markFrame(result);
     // §35.5: ticked done by the user: its Attention items clear.
     if (result.status === "done") await settleAttention(new Set([result.id]));
     return c.json({ note: withState(result) });
@@ -1294,6 +1320,36 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return c.json({ note: withState(result) });
   });
 
+  // Red, 4 Dec 2026 ("In order to remove a note, we just have a little cross on it… Add a little cross that removes it"):
+  // the user removes a note, whatever its state, and Undo puts it back exactly. The user's alone, as house rules are: the
+  // agent has no tool for either. The note is kept whole in notes.json's `removed` (removeNote), never served; a batch
+  // that sent it keeps its id, and every reader of a batch skips a note that isn't there. Its marked frame goes now and is
+  // drawn again when it comes back; its open Attention items clear.
+  const noteUserOnly = (c: Context, what: string) => {
+    if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a note.`, 403, "user_only");
+  };
+  app.delete("/api/notes/:id", async (c) => {
+    noteUserOnly(c, "remove");
+    const { result } = await store.update("notes", (f) => removeNote(f, c.req.param("id")));
+    if (result.markedFrame) await rm(join(store.root, result.markedFrame), { force: true }).catch(() => undefined);
+    await settleAttention(new Set([result.id]));
+    await log.add(() => noteRemovedEvent(result), "user");
+    return c.json({ removed: result.id });
+  });
+  app.post("/api/notes/:id/restore", async (c) => {
+    noteUserOnly(c, "put back");
+    const { result } = await store.update("notes", (f) => {
+      const n = restoreNote(f, c.req.param("id"));
+      // Its frame was removed with it: drawn again below, so the field never names a file that isn't there.
+      const framed = !!n.markedFrame;
+      delete n.markedFrame;
+      return { n, framed };
+    });
+    if (result.framed) markFrame(result.n);
+    await log.add(() => noteRemovedEvent(result.n, true), "user");
+    return c.json({ note: withState(result.n) });
+  });
+
   // ---- §41: house rules ----
   // Standing instructions for the whole project, read before every round. The user makes, keeps, edits, switches and
   // removes them (the desk's requests, which carry x-rushes-project); the agent can only offer one, naming the notes it
@@ -1302,7 +1358,12 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a house rule. Offer one with rushes_suggest_rule instead.`, 403, "user_only");
   };
   const ruleId = (c: Context) => c.req.param("id") ?? "";
-  app.get("/api/rules", async (c) => c.json(await store.read("rules")));
+  // "From N notes" counts the notes still there: a note the user removed (kept only in notes.json's `removed`) is simply
+  // not there to the desk, so a rule made from it no longer counts it (Red, 4 Dec 2026, the remove cross).
+  app.get("/api/rules", async (c) => {
+    const [rules, notes] = await Promise.all([store.read("rules"), store.read("notes")]);
+    return c.json({ ...rules, rules: liveFrom(rules.rules, notes.notes) });
+  });
   app.post("/api/rules", async (c) => {
     userOnly(c, "add");
     const b = await body(c, z.object({ text: z.string().max(4000), from: z.array(z.string().max(64)).max(50).optional() }));
@@ -1412,13 +1473,19 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
 
   app.post("/api/replies", async (c) => {
     const b = await body(c, RepliesBody);
-    const { result } = await store.update("notes", (f) => b.replies.map((r) => applyReply(f, r)));
+    // Red, 4 Dec 2026: a note the user removed while the agent had it is skipped, not refused, so the agent's other replies
+    // still land; the answer names it. A note that never was is still refused.
+    const { result: out } = await store.update("notes", (f) => {
+      const removed = b.replies.filter((r) => wasRemoved(f, r.id)).map((r) => r.id);
+      return { notes: b.replies.filter((r) => !removed.includes(r.id)).map((r) => applyReply(f, r)), removed };
+    });
+    const result = out.notes;
     // §30: one line per film, so each film's Activity counts only its own notes.
     for (const [film, notes] of byFilm(result, (n) => n.video)) await log.add(() => repliesEvent(notes, film), by(c));
     // §35.5: a note marked done, or fixed in a version, clears its Attention items.
     const settled = new Set(b.replies.filter(replySettles).map((r) => r.id));
     if (settled.size > 0) await settleAttention(settled);
-    return c.json({ notes: result.map(withState) });
+    return c.json({ notes: result.map(withState), ...(out.removed.length ? { removed: out.removed, note: "The user removed these notes, so there is nothing to answer on them." } : {}) });
   });
 
   // ---- media ----
@@ -1488,6 +1555,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         video: b.video, file, note: b.note, label: b.label, duration: info.duration ?? read?.duration ?? null, fps: info.fps ?? read?.fps ?? null,
         width: size?.width ?? null, height: size?.height ?? null,
         ...(b.final ? { final: finalOf(b.final, store.root) } : {}),
+        // A source file inside the project is kept as a project path, as the cut's own file is.
+        ...(b.source ? { source: { ...(b.source.file ? { file: toManifestPath(store.root, b.source.file) } : {}), ...(b.source.commit ? { commit: b.source.commit } : {}) } } : {}),
       });
       // Throwing here leaves project.json unwritten: the cut and its formats land together or not at all.
       for (const s of shapes?.slice(1) ?? []) {
@@ -1888,6 +1957,30 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return new Response(new Uint8Array(png), {
       status: 200,
       headers: { "content-type": "image/png", "cache-control": "no-store", "x-rushes-frame": String(frame), "content-length": String(png.length) },
+    });
+  });
+
+  // Desk views, round 3 (Red, 4 Dec 2026): a frame from the middle of shot `n` for the Picture row, a small JPEG kept in
+  // .rushes/thumbs/. 501 without ffmpeg (the row keeps its numbered blocks), 404 for a shot or file that isn't there.
+  app.get("/api/videos/:video/versions/:version/shots/:n/thumb", async (c) => {
+    const n = Number(c.req.param("n"));
+    if (!Number.isInteger(n) || n < 1) throw new InvalidError("The shot must be a whole number from 1");
+    await jobs.requireFfmpeg();
+    const { project, video, version } = await cutOf(c.req.param("video"), c.req.param("version"));
+    const shots = version.duration !== null ? version.shots.filter((s) => s.start < version.duration!) : version.shots;
+    const at = shots.findIndex((s) => s.n === n);
+    if (at < 0) throw new NotFoundError("shot", String(n));
+    const seconds = thumbTime(shots[at].start, shots[at + 1]?.start ?? version.duration, version.fps ?? project.fps, version.duration);
+    const orig = fromManifestPath(store.root, version.file);
+    const tag = await thumbs.tagOf(orig, seconds);
+    if (!tag) throw new RushesError("The original file is missing", 404, "missing_file", { path: version.file });
+    const headers = { "cache-control": "no-cache", etag: `"${tag}"` };
+    if (c.req.header("if-none-match") === `"${tag}"`) return new Response(null, { status: 304, headers });
+    const thumb = await thumbs.get(video.id, version.id, n, orig, seconds);
+    if (!thumb) throw new RushesError(`ffmpeg couldn't read shot ${n}'s frame`, 422, "no_frame", { shot: n });
+    return new Response(new Uint8Array(thumb.jpg), {
+      status: 200,
+      headers: { ...headers, etag: `"${thumb.tag}"`, "content-type": "image/jpeg", "content-length": String(thumb.jpg.length) },
     });
   });
 

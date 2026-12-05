@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clampView, followView, fullView, isFull, panView, viewPct, viewTime, zoomView } from "../../web/src/desk.js";
-import { defaultTake, deskPlace, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
+import { addStroke, DRAWING_MAX_STROKES, dropStroke, isPenColor, penColorsUsed, WAITING_UNDO } from "../../web/src/desk.js";
+import { defaultTake, deskPlace, markHint, markNumbers, simplifyStroke, strokePath, STROKE_MAX_POINTS, NOTE_STATE_LABEL, noteState, pctOf, noteTarget, rulerMarks, takeCount, takeGroups, takeKey, takeSections, timecode, sendAgainOffer, undeliveredBatches, unfinishedBatches, unfinishedLines, unsentCount, unsentEdits, deskView, viewForKey, viewForTab } from "../../web/src/desk.js";
 import type { Batch, Lane, Note, Variant } from "../../web/src/types.js";
 
 describe("deskPlace", () => {
@@ -19,6 +20,14 @@ describe("deskPlace", () => {
   it("keeps Visuals and Assets as workspaces of their own", () => {
     expect(deskPlace("visuals")).toEqual({ workspace: "visuals", tab: null });
     expect(deskPlace("assets")).toEqual({ workspace: "assets", tab: null });
+  });
+});
+
+describe("markHint", () => {
+  it("says what to do with a marking tool, and in Theatre that the panels go see-through", () => {
+    expect(markHint("box", false)).toBe("Box: drag on the picture.");
+    expect(markHint("pin", false)).toBe("Point: click the picture.");
+    expect(markHint("pen", true)).toBe("Draw: drag on the picture. Panels go see-through as you pass over them.");
   });
 });
 
@@ -192,6 +201,40 @@ describe("defaultTake", () => {
     expect(defaultTake(takeGroups(lanes, "music", undefined, hero))?.variant.id).toBe("x");
     expect(defaultTake(takeGroups([lanes[0]], "music", undefined, hero))?.variant.id).toBe("old");
     expect(defaultTake(takeGroups([], "music", undefined, hero))).toBeNull();
+  });
+});
+
+describe("markNumbers", () => {
+  const note = (id: string, t: number | null, mark: "box" | "pin" | null, createdAt = "2026-11-14T10:00:00.000Z"): Note => ({
+    id, stage: "picture", video: "hero", version: "v1", on: null, scope: t === null ? "whole" : "point", t, tOut: null, frame: null, text: "Here.",
+    box: mark === "box" ? { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } : null, pin: mark === "pin" ? { x: 0.5, y: 0.5 } : null, grab: null, shot: null, still: null, guest: null,
+    marks: [], format: null, status: "todo", reply: "", replies: [], fixT: null, fixVersion: null, checked: null, batch: null, createdAt, by: "user",
+  } as Note);
+  it("numbers only the notes with a mark, in time order, the older first at the same time", () => {
+    const n = markNumbers([note("late", 9, "box"), note("plain", 1, null), note("b", 3, "pin", "2026-11-14T11:00:00.000Z"), note("a", 3, "box")]);
+    expect([...n.entries()]).toEqual([["a", 1], ["b", 2], ["late", 3]]);
+  });
+  it("counts a drawing as a mark", () => {
+    expect(markNumbers([{ ...note("d", 2, null), drawing: { strokes: [] } } as Note]).get("d")).toBe(1);
+  });
+});
+
+// Red, 4 Dec 2026 (Draw): a stroke is saved small.
+describe("simplifyStroke and strokePath", () => {
+  it("keeps a straight line's ends only, keeps a corner, clamps to the picture and rounds", () => {
+    const line = Array.from({ length: 50 }, (_, i) => [i / 49, 0.5] as [number, number]);
+    expect(simplifyStroke(line)).toEqual([[0, 0.5], [1, 0.5]]);
+    expect(simplifyStroke([[0.1, 0.1], [0.3, 0.3], [0.5, 0.5], [0.7, 0.3], [0.9, 0.1]])).toEqual([[0.1, 0.1], [0.5, 0.5], [0.9, 0.1]]);
+    expect(simplifyStroke([[-0.2, 1.4], [0.123456, 0.5]])).toEqual([[0, 1], [0.1235, 0.5]]);
+    // A tap is one point.
+    expect(simplifyStroke([[0.4, 0.4], [0.4, 0.4]])).toEqual([[0.4, 0.4]]);
+  });
+  it("never keeps more points than a stroke may have", () => {
+    const scribble = Array.from({ length: 3000 }, (_, i) => [(i % 100) / 100, (i % 2) * 0.9] as [number, number]);
+    expect(simplifyStroke(scribble).length).toBeLessThanOrEqual(STROKE_MAX_POINTS);
+  });
+  it("draws each stroke as its own run in the picture's 0-100 box", () => {
+    expect(strokePath([[[0.1, 0.2], [0.3, 0.4]], [[0.5, 0.5]]])).toBe("M10 20L30 40M50 50h0");
   });
 });
 
@@ -419,5 +462,33 @@ describe("the timeline's zoom (Red, 16 Nov)", () => {
     expect(followView(v, 100, 10.5)).toEqual({ start: 10.5, end: 20.5 });
     expect(followView(v, 100, 96)).toEqual({ start: 90, end: 100 });
     expect(followView({ start: 50, end: 60 }, 100, 20)).toEqual({ start: 19, end: 29 });
+  });
+});
+
+// Red, 4 Dec 2026: pen colours, and Undo taking back the last stroke of a waiting drawing.
+describe("a waiting drawing's strokes, their colours and undo", () => {
+  const a: [number, number][] = [[0.1, 0.1], [0.2, 0.2]];
+  const b: [number, number][] = [[0.5, 0.5], [0.6, 0.6]];
+  it("adds strokes with the colour each was drawn in, and keeps no more than the schema allows", () => {
+    const d = addStroke(addStroke(null, a, "green"), b, "blue");
+    expect(d).toEqual({ strokes: [a, b], colors: ["green", "blue"] });
+    let many = null as ReturnType<typeof addStroke> | null;
+    for (let i = 0; i < DRAWING_MAX_STROKES + 3; i++) many = addStroke(many, a, i % 2 ? "red" : "green");
+    expect(many!.strokes).toHaveLength(DRAWING_MAX_STROKES);
+    expect(many!.colors).toHaveLength(DRAWING_MAX_STROKES);
+  });
+  it("drops the last stroke and its colour, then the drawing itself", () => {
+    const d = addStroke(addStroke(null, a, "green"), b, "blue");
+    const one = dropStroke(d);
+    expect(one).toEqual({ strokes: [a], colors: ["green"] });
+    expect(dropStroke(one)).toBeNull();
+    expect(dropStroke(null)).toBeNull();
+  });
+  it("names the colours used once each, in the pen's order, and knows a pen colour", () => {
+    expect(penColorsUsed(["blue", "green", "blue"])).toEqual(["green", "blue"]);
+    expect(penColorsUsed(undefined)).toEqual([]);
+    expect(isPenColor("red")).toBe(true);
+    expect(isPenColor("purple")).toBe(false);
+    expect(WAITING_UNDO.stroke).toBe("Undo stroke");
   });
 });

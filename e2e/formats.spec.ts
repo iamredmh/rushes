@@ -15,7 +15,7 @@ const FOUR = [WIDE, TALL, SQUARE, PORTRAIT];
 const radio = (page: Page, label: string) => page.getByRole("radiogroup", { name: "Format" }).getByRole("radio", { name: new RegExp(`^${label}(,|$)`) });
 
 async function drawBox(page: Page) {
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   const o = (await page.locator(".overlay").boundingBox())!;
   await page.mouse.move(o.x + o.width * 0.3, o.y + o.height * 0.3);
   await page.mouse.down();
@@ -193,7 +193,7 @@ test("Alt+← and Alt+→ step through the formats; the group takes arrows, Home
   await page.keyboard.press("End");
   await expect(radio(page, "16:9")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByLabel("Timecode")).toContainText("0:00.00");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Crop is tight");
   await page.keyboard.press("Alt+ArrowLeft");
   await expect(radio(page, "16:9")).toHaveAttribute("aria-checked", "true");
@@ -259,7 +259,7 @@ test("a format whose file has gone warns on its chip and says File not found; a 
   // R9: the timeline stays the cut's length on the longer render.
   await radio(page, "1:1").click();
   await videoReady(page);
-  await expect(cutLength(page)).toHaveText("0:04.00");
+  await expect(cutLength(page)).toHaveText("00:04.00");
 });
 
 test("§36.7: the proxy belongs to the primary: another format plays its own file, with no proxy bar", async ({ page, rushes }) => {
@@ -290,7 +290,7 @@ test("at 1440×900 a 9:16 format keeps the timeline and note box on screen; the 
   await expect(page.locator(".proxybar")).toBeHidden();
   await expect(shotBlocks(page)).toHaveText(["01", "02"]);
   for (const [i, name] of (["01 Open", "02 Logo"] as const).entries()) await expect(shotBlocks(page).nth(i)).toHaveAccessibleName(name);
-  await expect(cutLength(page)).toHaveText("0:04.00");
+  await expect(cutLength(page)).toHaveText("00:04.00");
   await expect(page.locator(CUT_SOUND_WAVE)).toBeVisible();
   const vp = page.viewportSize()!;
   for (const sel of ['[aria-label="Picture track"]', ".ruler", CUT_SOUND_LANE, ".comp textarea"]) {
@@ -321,7 +321,7 @@ test("with a box drawn, switching format is refused; a half-typed note and an In
   }
   await page.getByRole("button", { name: "Remove box" }).click();
   await page.keyboard.press("i");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Half a thought");
   await radio(page, "9:16").click();
   await expect(radio(page, "9:16")).toHaveAttribute("aria-checked", "true");
@@ -352,7 +352,7 @@ test("a one-format cut names no format in any request: loading, a note, a grab",
   await expect(shapeButton(page)).toHaveText("16:9");
   await page.keyboard.press("g");
   await expect(page.locator(".toast")).toContainText("Saved to");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Tighter crop on the logo");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note", { hasText: "Tighter crop on the logo" })).toBeVisible();
@@ -374,7 +374,7 @@ test.describe("an older cut with no stored size (no ffprobe on the server)", () 
     await expect(shapeButton(page)).toHaveText("16:9");
     await page.keyboard.press("g");
     await expect(page.locator(".toast")).toContainText("Saved to");
-    await page.keyboard.press("n");
+    await page.keyboard.press("m");
     await page.keyboard.type("Hold the title longer");
     await page.keyboard.press("Enter");
     await expect(page.locator(".note", { hasText: "Hold the title longer" })).toBeVisible();
@@ -591,7 +591,7 @@ test("a format longer than the cut stops at the cut's end, and the playhead neve
 });
 
 // M7.
-test("focus follows the selection under Alt+arrows, and the warning mark on a selected chip reads at 4.5:1 or more", async ({ page, rushes }) => {
+test("focus follows the selection under Alt+arrows, and the warning mark on a selected chip reads at 3.5:1 or more", async ({ page, rushes }) => {
   await rushes.addFormatsCut([WIDE, TALL, { ...SQUARE, seconds: 4.5 }]);
   await page.goto(rushes.url);
   await videoReady(page);
@@ -615,7 +615,9 @@ test("focus follows the selection under Alt+arrows, and the warning mark on a se
     const bg = lum(rgb(getComputedStyle(chip).backgroundColor));
     return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
   });
-  expect(contrast).toBeGreaterThanOrEqual(4.5);
+  // Design package, task A (Red, 4 Dec 2026, "match the mockup"): white on the mockup's #3d7eff is 3.7:1, over the 3:1
+  // line for bold UI text; Red chose it over navy on blue.
+  expect(contrast).toBeGreaterThanOrEqual(3.5);
 });
 
 // M9.
@@ -623,10 +625,10 @@ test("Alt+arrows do nothing off the Picture tab, and the radio group never wraps
   await rushes.addFormatsCut(FOUR);
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(workspaceTab(page, "Assets")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Alt+ArrowLeft");
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await videoReady(page);
   await expect(radio(page, "16:9")).toHaveAttribute("aria-checked", "true");
   // Focus on the last chip: Alt+→ stays there, where the group's own → would wrap to 9:16.
@@ -665,13 +667,13 @@ test("a note written on 9:16 stays on 9:16; an all-format note shows on every fo
   await expect(page.locator(".fhint")).toHaveText("Shows only while you're viewing 16:9.");
   await radio(page, "9:16").click();
   await expect(scope.getByRole("radio", { name: "This format, 9:16" })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Logo sits too close to the top edge.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".list > .note .ftag")).toHaveText(["9:16"]);
   await scope.getByRole("radio", { name: "All formats" }).click();
   await expect(page.locator(".fhint")).toHaveText("Shows on every format.");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Drop the first sound.");
   await page.keyboard.press("Enter");
   // Every new note starts on This format again: nothing is remembered between notes.
@@ -687,10 +689,10 @@ test("a note written on 9:16 stays on 9:16; an all-format note shows on every fo
   await expect(rulerMarkers(page).and(page.locator(".ring"))).toHaveCount(1);
   await expect(rulerMarkers(page).and(page.locator(".ring"))).toHaveAttribute("aria-label", "All · Drop the first sound.");
   await expect(rulerMarkers(page).and(page.locator(":not(.ring)"))).toHaveAttribute("aria-label", "9:16 · Logo sits too close to the top edge.");
-  // Type is 15 px or larger: the switch, the hint and the tags.
+  // Type is on the desk's scale (design package, task A: the mockup's 13px labels, 12px hints and tags), never smaller.
   const sizes = await page.locator(".fscope [role=radio], .fhint, .list .ftag").evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
   expect(sizes.length).toBeGreaterThanOrEqual(5);
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(15);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
   await radio(page, "16:9").click();
   await expect(page.locator(".list > .note .nx")).toHaveText(["Drop the first sound."]);
   await expect(page.locator(".list > .note .ftag.all")).toHaveText("All");
@@ -714,7 +716,7 @@ test("one format: no switch in the composer, notes save for the whole cut, and n
   await expect(page.getByRole("radiogroup", { name: "This note applies to" })).toHaveCount(0);
   await expect(page.locator(".fhint")).toHaveCount(0);
   await drawBox(page);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Hold longer.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
@@ -747,12 +749,12 @@ test("a boxed note stays on its format: the composer locks to This format and th
   await expect(page.locator(".fhint")).toHaveText("A drawn box fixes this note to 16:9.");
   await scope.getByRole("radio", { name: "All formats" }).click({ force: true });
   await expect(scope.getByRole("radio", { name: /^This format/ })).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Title safe.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".list > .note")).toHaveCount(1);
   await scope.getByRole("radio", { name: "All formats" }).click();
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Hold longer.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".list > .note")).toHaveCount(2);
@@ -808,10 +810,11 @@ test("notes of other formats wait in a quiet row, read only, with a button that 
   await expect(ro.locator(".ftag")).toHaveText(["9:16", "9:16", "4:5"]);
   const sizes = await page.locator(".otherrow, .otherfmts .t, .otherfmts .ftag, .otherfmts .nx, .otherfmts .flink").evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
   expect(sizes.length).toBeGreaterThanOrEqual(13);
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(15);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
   // Review I1: a read-only time doesn't look like the list's clickable one.
   const colour = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).color);
-  expect(await colour(".otherfmts .t")).toBe("rgb(156, 156, 156)"); // --text-2
+  // Task A: the list's clickable time is the dim grey (--text-3), so the read-only one is a step dimmer.
+  expect(await colour(".otherfmts .t")).toBe("rgb(107, 109, 115)"); // --text-4
   // Read only: the time doesn't seek, and nothing there selects.
   await ro.filter({ hasText: "Rows land late" }).locator(".t").click();
   await expect(page.getByLabel("Timecode")).toContainText("0:00.00");
@@ -886,7 +889,7 @@ test("a half-typed note, its All formats choice and a drawn box all survive a fo
   const scope = page.getByRole("radiogroup", { name: "This note applies to" });
   const textbox = page.getByRole("textbox", { name: "New note" });
   await scope.getByRole("radio", { name: "All formats" }).click();
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Half a thought");
   await page.getByRole("button", { name: "Other formats (1)" }).click();
   await page.getByRole("button", { name: "Show on 9:16" }).click();
@@ -938,7 +941,7 @@ test("the composer's and the card's switches work from the keyboard, and their k
   // Neither the frame step nor Alt-free arrows on the format toggle saw any of that.
   await expect(page.getByLabel("Timecode")).toContainText("0:00.00");
   await expect(radio(page, "16:9")).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Everywhere.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".list > .note")).toHaveCount(1);
@@ -1133,7 +1136,7 @@ test("the Other formats row follows the To do and Done filter", async ({ page, r
   // Red, round 2: the filter is a menu in the notes panel's tab row.
   const filter = page.getByRole("combobox", { name: "Filter notes" });
   await expect(page.locator(".otherrow")).toContainText("Other formats (2)");
-  await filter.selectOption({ label: "To do" });
+  await filter.selectOption({ label: "To send" });
   await expect(page.locator(".otherrow")).toContainText("Other formats (1)");
   await page.locator(".otherrow").click();
   await expect(page.locator(".otherfmts .note .nx")).toHaveText(["Still to do."]);
@@ -1144,7 +1147,7 @@ test("the Other formats row follows the To do and Done filter", async ({ page, r
   await expect(page.locator(".otherrow")).toHaveCount(0);
 });
 
-test("Assets › Cuts lists a cut's formats under it, each with download, reveal and open", async ({ page, rushes }) => {
+test("Assets › Cuts lists a cut's formats under it, each with download, reveal and open in its ⋯ menu", async ({ page, rushes }) => {
   await rushes.addFormatsCut([WIDE, TALL, SQUARE]);
   await page.goto(rushes.url);
   await openWorkspace(page, "Assets");
@@ -1155,12 +1158,17 @@ test("Assets › Cuts lists a cut's formats under it, each with download, reveal
   await expect(rows.nth(0)).not.toHaveClass(/\bsub\b/);
   const tall = rows.nth(1);
   await expect(tall).toHaveClass(/\bsub\b/);
-  await expect(tall.getByRole("link", { name: "Download" })).toHaveAttribute("href", /renders%2Fhero_v1_180x320\.mp4.*download=1/);
+  // Red, 4 Dec 2026: a cut's file actions are in its ⋯ menu.
+  const more = tall.getByRole("button", { name: /^Actions for / });
+  const menu = page.getByRole("menu", { name: /^Actions for / });
+  await more.click();
+  await expect(menu.getByRole("menuitem", { name: "Download" })).toHaveAttribute("href", /renders%2Fhero_v1_180x320\.mp4.*download=1/);
   const reveal = page.waitForResponse((r) => r.url().endsWith("/api/reveal") && r.status() === 200);
-  await tall.getByRole("button", { name: /Show in|Open folder/ }).click();
+  await menu.getByRole("menuitem", { name: /Show in|Open folder/ }).click();
   await reveal;
   const open = page.waitForResponse((r) => r.url().endsWith("/api/open") && r.status() === 200);
-  await tall.getByRole("button", { name: "Open", exact: true }).click();
+  await more.click();
+  await menu.getByRole("menuitem", { name: "Open", exact: true }).click();
   await open;
   // The sub-row sits indented under its cut.
   const [cutBox, subBox] = await Promise.all([rows.nth(0).boundingBox(), tall.boundingBox()]);

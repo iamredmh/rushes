@@ -113,7 +113,7 @@ describe("starting a film: what the agent docs promise (§24)", () => {
     expect(text).toContain("### House rules");
     expect(text).toContain("### Plan: the brief, the script and the storyboard");
     expect(text).toContain("Rushes writes it into the file");
-    expect(text).toContain("**1–8** switch place (1: Plan, which opens the page you used last; 2 and 6: Timeline; 3, 4, 5: Voice, Music, Effects; 7: Visuals; 8: Assets)");
+    expect(text).toContain("**Shift+1–8** switch place (1: Plan, which opens the page you used last; 2 and 6: Timeline; 3, 4, 5: Voice, Music, Effects; 7: Visuals; 8: Assets)");
   });
 
   it("rushes_status says what it now reports about the brief", () => {

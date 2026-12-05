@@ -66,7 +66,8 @@ export function ownKey(e: { key: string; altKey: boolean; ctrlKey: boolean; meta
   return OWN_KEYS.has(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey;
 }
 
-export type JumpTarget = { tab: Stage | "assets"; video?: string; version?: string; row?: string };
+/** Where a jump lands. `format` (Assets › Cuts, a format row's Open in Review) shows that format of the cut. */
+export type JumpTarget = { tab: Stage | "assets"; video?: string; version?: string; row?: string; format?: string };
 
 const TABS: readonly string[] = ["script", "picture", "voice", "music", "sfx", "mix"];
 

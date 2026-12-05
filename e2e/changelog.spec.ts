@@ -359,7 +359,7 @@ test("Activity isn't modal, and stays open across Plan and Review: tabs and keys
   await openPlanPage(page, "Script");
   await expect(workspaceTab(page, "Plan")).toHaveAttribute("aria-selected", "true");
   await expect(activity(page)).toBeVisible();
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -427,7 +427,7 @@ test("Esc in the note box keeps its own meaning and leaves Activity open (R13, I
   await logButton(page).click();
   await expect(activity(page).getByLabel("Add a line to the log")).toBeFocused(); // mounted, its Esc listener with it
   // The note box waits, hidden, behind the Notes tab: a second view with a note box has one on show (the Voice tab's).
-  await page.keyboard.press("3");
+  await page.keyboard.press("Shift+Digit3");
   await panelTab(page, "Notes").click();
   const note = notesPanel(page).getByRole("textbox", { name: "New note" });
   await note.focus();
@@ -613,15 +613,16 @@ for (const width of [1440, 1280, 1100]) {
     // At 1100 px and wider the panel is the right-hand column, not a drawer.
     await expect(notesPanel(page)).toBeVisible();
     const row = await barRow(page);
-    // Notes, Activity and (§36) Proxies, on one line.
+    // Notes, Activity and Picks (round 3, task N), on one line; Proxies is a view in the filter menu (design package, task N).
     expect(row).toHaveLength(3);
     const mids = row.map((c) => c.mid);
     expect(Math.max(...mids) - Math.min(...mids), JSON.stringify(row)).toBeLessThanOrEqual(2);
     const [s, p] = [(await send.boundingBox())!, (await notesPanel(page).boundingBox())!];
     expect(s.x + s.width).toBeLessThanOrEqual(p.x + p.width); // in the panel's foot
     expect(s.y + s.height).toBeLessThanOrEqual(p.y + p.height);
-    expect((await page.locator(".npanel .ntabs").boundingBox())!.height).toBeLessThan(50);
-    expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(50);
+    // One line: the mockup's tab row is 54 px (task N); the top bar is 56 px (task L).
+    expect((await page.locator(".npanel .ntabs").boundingBox())!.height).toBeLessThan(60);
+    expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(60);
     // Nothing in the top bar spills out of it, and nothing in it spills out of its own box (a cut
     // button wider than its slot, a film's name past its button).
     expect(await page.locator("header.top").evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
@@ -648,7 +649,8 @@ test("Send fills the foot of the notes panel, at the window's right, when there'
   await videoReady(page);
   const send = (await sendButton(page).boundingBox())!;
   const panel = (await notesPanel(page).boundingBox())!;
-  expect(Math.round(send.x + send.width)).toBe(Math.round(panel.x + panel.width) - 10);
+  // Design package, task N: the Send bar's 14 px of padding on the right, as in the mockup.
+  expect(Math.round(send.x + send.width)).toBe(Math.round(panel.x + panel.width) - 14);
   expect(panel.x + panel.width).toBeGreaterThan(1400);
 });
 
@@ -658,12 +660,12 @@ test("the top bar's notes panel button is an icon, named for screen readers and 
   await page.goto(rushes.url);
   await videoReady(page);
   const button = panelToggle(page);
-  await expect(button).toHaveAccessibleName("Show the notes panel · \\"); // a drawer, closed, under 1100 px
+  await expect(button).toHaveAccessibleName("Show the notes panel · N"); // a drawer, closed, under 1100 px
   expect((await button.boundingBox())!.width).toBeLessThan(48);
   await button.hover();
-  expect((await shownTip(page)).text).toBe("Show the notes panel · \\");
+  expect((await shownTip(page)).text).toBe("Show the notes panel · N");
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(button).toHaveAccessibleName("Hide the notes panel · \\");
+  await expect(button).toHaveAccessibleName("Hide the notes panel · N");
   expect((await button.boundingBox())!.width).toBeLessThan(48);
 });
 

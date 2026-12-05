@@ -109,7 +109,8 @@ test("Keep: a fixed note is to check, under its own filter, until it is kept; K 
   // Kept: a quiet mark on the card, no buttons, still done.
   await filter(page).selectOption("all");
   await expect(filter(page).locator("option[value=check]")).toHaveCount(0);
-  await expect(ca.locator(".nkept")).toHaveText("Kept");
+  // Desk views, round 3 (Red, 4 Dec 2026): the card's chip says so, with the cut the fix is in.
+  await expect(ca.locator(".nchip")).toHaveText("Kept · v2");
   await expect(ca.getByRole("group", { name: "Check the fix" })).toHaveCount(0);
   await expect(ca).toHaveClass(/\bdone\b/);
 });

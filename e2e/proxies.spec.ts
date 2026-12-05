@@ -33,12 +33,18 @@ const isAccent = (b: Locator) =>
 test.describe("proxies you can choose and switch on (§36)", () => {
   test.skip(!hasFfmpeg, "needs ffmpeg and ffprobe");
 
-  test("the Proxies tab sits after Activity, with four quality checkboxes, 1080p Low ticked, and the two Make buttons", async ({ page, rushes }) => {
+  test("the Proxies view is in the notes panel's filter menu, with four quality checkboxes, 1080p Low ticked, and the two Make buttons", async ({ page, rushes }) => {
     await rushes.addCut();
     await page.goto(rushes.url);
+    // Design package, task N: the tabs are Notes, Activity and Picks; Proxies moved into the filter menu, as a view.
     const tabs = page.getByRole("tablist", { name: "Notes panel" }).getByRole("tab");
-    await expect(tabs).toHaveText(["Notes", "Activity", "Proxies"]);
+    await expect(tabs).toHaveText(["Notes", "Activity", "Picks"]);
+    const filter = page.getByRole("combobox", { name: "Filter notes" });
+    await expect(filter.locator("optgroup[label='View'] option")).toHaveText(["Proxies"]);
     const panel = await openProxiesTab(page);
+    await expect(page.locator(".nfilter")).toHaveAttribute("data-tip", "Showing Proxies");
+    // No tab is chosen while Proxies shows.
+    for (const t of await tabs.all()) await expect(t).toHaveAttribute("aria-selected", "false");
     const presets = panel.getByRole("group", { name: "Quality" }).getByRole("checkbox");
     await expect(presets).toHaveCount(4);
     await expect(panel.getByRole("radio")).toHaveCount(0);
@@ -48,11 +54,10 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await expect(panel.getByRole("switch", { name: "Always make proxies for this project" })).toHaveAttribute("aria-checked", "false");
     await expect(panel.getByRole("button", { name: /Make proxies for this cut/ })).toContainText("1");
     await expect(panel.getByRole("button", { name: /Make proxies for all films/ })).toContainText("1");
-    // The arrows move across the three tabs.
-    await page.getByRole("tab", { name: "Proxies" }).press("ArrowLeft");
-    await expect(page.getByRole("tab", { name: /^Activity/ })).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("tab", { name: /^Activity/ }).press("ArrowRight");
-    await expect(page.getByRole("tab", { name: "Proxies" })).toHaveAttribute("aria-selected", "true");
+    // Choosing a filter goes back to the notes.
+    await filter.selectOption("all");
+    await expect(page.getByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
+    await expect(panel).toBeHidden();
   });
 
   test("the Proxies tab works in the narrow drawer too", async ({ page, rushes }) => {
@@ -189,12 +194,12 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await page.goto(rushes.url);
     const b = proxiesButton(page);
     await expect(b).toHaveAttribute("aria-pressed", "false");
-    await expect(b).toHaveAttribute("data-tip", "Proxies off · playing originals · P");
+    await expect(b).toHaveAttribute("data-tip", "Proxies off · playing originals · Shift P");
     const off = await b.evaluate((el) => getComputedStyle(el).backgroundColor);
     await b.click();
     await expect(b).toHaveAttribute("aria-pressed", "true");
     // No proxy for this cut yet: the tip says what plays (§37.5).
-    await expect(b).toHaveAttribute("data-tip", "Proxies on · no proxy for this cut, playing the original · P");
+    await expect(b).toHaveAttribute("data-tip", "Proxies on · no proxy for this cut, playing the original · Shift P");
     // Moved away so :hover doesn't colour either reading.
     await page.mouse.move(700, 10);
     const on = await b.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -216,11 +221,11 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await videoReady(page);
     for (let i = 0; i < 45; i++) await page.keyboard.press("ArrowRight");
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
-    await page.keyboard.press("p");
+    await page.keyboard.press("Shift+P");
     await expect(video).toHaveAttribute("src", /proxies%2Fhero_v1_proxy-1080l\.mp4/);
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 && Math.abs(v.currentTime - 1.5) < 0.02)).toBe(true);
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
-    await page.keyboard.press("p");
+    await page.keyboard.press("Shift+P");
     await expect(video).toHaveAttribute("src", /renders%2F/);
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
   });
@@ -322,7 +327,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     const label = page.locator(".qlabel");
     await expect(video).toHaveAttribute("src", /hero_v1_proxy-1080l\.mp4/);
     await expect(label).toHaveText("1080p Low");
-    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 1080p Low · P");
+    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 1080p Low · Shift P");
     await videoReady(page);
     for (let i = 0; i < 45; i++) await page.keyboard.press("ArrowRight");
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
@@ -336,7 +341,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await page.clock.runFor(1300); // past the 1 s stall timer, exactly (audit 2026-11-30)
     await expect(video).toHaveAttribute("src", /hero_v1_proxy-720l\.mp4/);
     await expect(label).toHaveText("720p Low · stepped down");
-    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 720p Low (stepped down) · P");
+    await expect(proxiesButton(page)).toHaveAttribute("data-tip", "Proxies on · playing 720p Low (stepped down) · Shift P");
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 && Math.abs(v.currentTime - 1.5) < 0.02)).toBe(true);
     await expect(page.getByLabel("Timecode")).toContainText("0:01.50");
     await page.screenshot({ path: test.info().outputPath("player-stepped-down.png") });

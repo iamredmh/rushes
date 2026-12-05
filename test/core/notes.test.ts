@@ -83,6 +83,35 @@ describe("NoteSchema", () => {
     expect(parsed.shot).toBeNull();
   });
 
+  // Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame, one mark per note.
+  it("a drawing is a cut note's, in strokes of points inside the picture, and never beside a box or a pin", () => {
+    const base = { id: "n_d", stage: "picture", scope: "point", t: 1, text: "Round this off", createdAt: "2026-12-04T10:00:00.000Z" };
+    const drawing = { strokes: [[[0.1, 0.2], [0.3, 0.4]], [[0.5, 0.5]]] };
+    expect(NoteSchema.parse({ ...base, drawing }).drawing).toEqual(drawing);
+    // Absent on every note from before.
+    expect(NoteSchema.parse(base).drawing).toBeUndefined();
+    expect(NoteSchema.safeParse({ ...base, stage: "voice", drawing }).success).toBe(false);
+    expect(NoteSchema.safeParse({ ...base, drawing, box: { x: 0, y: 0, w: 0.5, h: 0.5 } }).success).toBe(false);
+    expect(NoteSchema.safeParse({ ...base, drawing, pin: { x: 0.5, y: 0.5 } }).success).toBe(false);
+    for (const bad of [{ strokes: [] }, { strokes: [[]] }, { strokes: [[[1.2, 0.5]]] }, { strokes: [[[0.5]]] }]) {
+      expect(NoteSchema.safeParse({ ...base, drawing: bad }).success).toBe(false);
+    }
+    // A pin is a cut note's mark too (Red, 4 Dec 2026: Point).
+    expect(NoteSchema.safeParse({ ...base, pin: { x: 0.5, y: 0.5 } }).success).toBe(true);
+  });
+
+  // Red, 4 Dec 2026 (pen colours): each stroke keeps the colour it was drawn in, green, red or blue.
+  it("a drawing's strokes carry one colour each, from the pen's three, and older drawings have none", () => {
+    const base = { id: "n_c", stage: "picture", scope: "point", t: 1, text: "Green circle: tighter. Blue one: brighter.", createdAt: "2026-12-04T10:00:00.000Z" };
+    const strokes = [[[0.1, 0.2], [0.3, 0.4]], [[0.5, 0.5], [0.6, 0.6]]];
+    const ok = { strokes, colors: ["green", "blue"] };
+    expect(NoteSchema.parse({ ...base, drawing: ok }).drawing).toEqual(ok);
+    expect(NoteSchema.parse({ ...base, drawing: { strokes } }).drawing?.colors).toBeUndefined();
+    for (const colors of [["green"], ["green", "blue", "red"], ["green", "purple"], ["green", "#ff0000"], []]) {
+      expect(NoteSchema.safeParse({ ...base, drawing: { strokes, colors } }).success, JSON.stringify(colors)).toBe(false);
+    }
+  });
+
   it("a note with no marks (Plan 1-2) still loads, with marks: []", () => {
     const oldFixture = {
       id: "n_abc123",
@@ -281,6 +310,17 @@ describe("notes and formats (§21.2, §21.3)", () => {
     expect(code(() => checkNoteFormat({ next: next({ box, format: "9x16" }), prev: { box, format: null } }, project()))).toBe("box_fixes_format");
     // A box drawn again in the same edit belongs to the format it's drawn on now.
     expect(code(() => checkNoteFormat({ next: next({ box, format: "16x9" }), prev: { box, format: "9x16" }, boxRedrawn: true }, project()))).toBeNull();
+  });
+
+  // Red, 4 Dec 2026: a pin or a drawing is on one frame, as a box is.
+  it("a pin or a drawing needs a format on a cut with formats, and keeps the one it was drawn on", () => {
+    const pin = { x: 0.5, y: 0.5 };
+    const drawing = { strokes: [[[0.1, 0.1], [0.2, 0.2]] as [number, number][]] };
+    expect(code(() => checkNoteFormat({ next: { ...next(), pin } }, project()))).toBe("box_needs_format");
+    expect(code(() => checkNoteFormat({ next: { ...next(), drawing } }, project()))).toBe("box_needs_format");
+    expect(code(() => checkNoteFormat({ next: { ...next({ format: "9x16" }), drawing } }, project()))).toBeNull();
+    expect(code(() => checkNoteFormat({ next: { ...next({ format: "16x9" }), drawing }, prev: { box: null, drawing, format: "9x16" } }, project()))).toBe("box_fixes_format");
+    expect(code(() => checkNoteFormat({ next: { ...next({ format: "16x9" }), pin }, prev: { box: null, pin, format: "9x16" }, boxRedrawn: true }, project()))).toBeNull();
   });
 
   // Fix round 1, M7: a hand-edited cut with formats listed but no stored primary size.

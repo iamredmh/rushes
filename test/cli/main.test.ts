@@ -480,6 +480,17 @@ describe("cli", () => {
     await s.close();
   });
 
+  it("add version --source and --commit record what the cut was made from (desk views round 3)", async () => {
+    const { root } = await tmpProject();
+    const s = await startServer(root, { port: 0 });
+    await writeFile(join(root, "a.mp4"), "x");
+    const a = io(root);
+    expect(await main(["add", "version", "a.mp4", "--video", "Hero", "--source", "titles.html", "--commit", "4f2a9c1"], a.x)).toBe(0);
+    const state = (await (await fetch(`${s.url}/api/state`)).json()) as { project: { videos: { versions: { source?: unknown }[] }[] } };
+    expect(state.project.videos[0].versions[0].source).toEqual({ file: "titles.html", commit: "4f2a9c1" });
+    await s.close();
+  });
+
   it("explains missing arguments and server errors", async () => {
     const { root } = await tmpProject();
     const s = await startServer(root, { port: 0 });

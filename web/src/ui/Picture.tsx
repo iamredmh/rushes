@@ -1,19 +1,21 @@
 import type { ComponentChildren } from "preact";
-import { typing } from "../lib.js";
+import { clock as clockText, noteClock, typing } from "../lib.js";
 import { grabRefusal, liveFallbackText, type LiveFallback } from "../agent.js";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { api, mediaUrl, originalFrame } from "../api.js";
-import { noteTarget, rulerMarks, type Selection, toCheck, type Tool, viewPct, viewTime, zoomView } from "../desk.js";
+import { api, mediaUrl, originalFrame, projectId } from "../api.js";
+import { addStroke, dropStroke, markHint, markNumbers, noteTarget, type PenDrawing, penColorsUsed, PEN_NAME, rulerMarks, type Selection, simplifyStroke, strokePath, type StrokePoint, toCheck, type Tool, viewPct, viewTime, WAITING_UNDO, type WaitingMark, zoomView } from "../desk.js";
 import {
   BOX_REASON, boxFrom, boxShowsOn, contentRect, fixPair, fixSideLabel, type FixSide, fmt, frameAt, noteFormatTag, noteTime, otherFormatNotes, placeNote, RESHAPE_MS, reshapeKeyframes, scopeHint, shotAt,
   shotLabel, shotSeek, snap, spacePressesButton, stepFrame, testFlags, versionFormats, visibleNotes, proxiesTip, stallsSayHint, STALL_MIN_MS, choosePlaying, stepDown, playingLabel, LADDER_TOP, type LadderState,
   type FormatView, type ProxyProgress,
 } from "../lib.js";
-import type { Asset, Note, ProxyJob, State, Video, Version } from "../types.js";
+import type { Asset, Note, PenColor, ProxyJob, State, Video, Version } from "../types.js";
+import { setWaitingUndo } from "../undo.js";
 import { FormatScope } from "./FormatScope.js";
 import { Icon } from "./Icon.js";
 import { inFilter, keepFix } from "./Notes.js";
 import { escapeIsFree, NotesPanel, PanelContext, useNoteBox } from "./desk/NotesPanel.js";
+import { CutViewContext, seeThrough } from "./desk/views.js";
 import { takeNotesOf } from "./desk/useTakeSelection.js";
 import { tabLabel, timelineNotes } from "../tabNotes.js";
 import { OtherFormats } from "./OtherFormats.js";
@@ -24,13 +26,15 @@ import { PictureTrack } from "./desk/PictureTrack.js";
 import { Ruler, type RulerMarker } from "./desk/Ruler.js";
 import { LoudnessReadout, SoundTracks } from "./desk/SoundTracks.js";
 import { type MixView, useMix } from "./desk/useMix.js";
-import { ToolStrip } from "./desk/ToolStrip.js";
+import { ToolStrip, usePenColor } from "./desk/ToolStrip.js";
 import { Transport } from "./desk/Transport.js";
 import { useTimeView, useTrackHeights } from "./desk/tracks.js";
-import { RowSizer, timelineWheel, ZoomRow } from "./desk/ZoomBar.js";
-import { DEFAULT_SPLIT, type ReviewClock, SplitDivider, splitPanel, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
+import { RowSizer, timelineWheel, ZoomControls } from "./desk/ZoomBar.js";
+import { CR_SPLIT, CR_SPLIT_CUT_SOUND, DEFAULT_SPLIT, type ReviewClock, SplitDivider, splitPanel, useReviewClock, useSplit, useVolume } from "./desk/frame.js";
 import { shortLabel } from "../versions.js";
 import { LiveFrame } from "./desk/LiveFrame.js";
+import { DockLegend, useOpenTracks } from "./desk/dock.js";
+import { noteJump } from "./desk/noteJump.js";
 
 /**
  * Before / After: the other cut's frame over the player, paused at the note's time there. Both sides stay loaded while
@@ -53,6 +57,20 @@ function CompareFrame({ src, t, shown, version }: { src: string; t: number; show
 }
 
 /** Before | After, on the selected fixed note's card and over the picture while comparing. */
+/**
+ * A drawing's strokes on the picture, each in the colour it was drawn in (Red, 4 Dec 2026: "in the green circle do this, in
+ * the blue one do that"). A drawing from before the pen had colours is in the desk's mark colour.
+ */
+function Strokes({ strokes, colors, class: cls }: { strokes: readonly (readonly StrokePoint[])[]; colors?: readonly PenColor[]; class?: string }) {
+  return (
+    <svg class={`mkdraw${cls ? ` ${cls}` : ""}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      {strokes.map((st, i) => (
+        <path key={i} class={colors?.[i] ? `pen-${colors[i]}` : undefined} d={strokePath([st])} />
+      ))}
+    </svg>
+  );
+}
+
 function CompareSwitch({ side, onSide }: { side: FixSide | null; onSide(to: FixSide): void }) {
   return (
     <div class="seg cmpseg" role="group" aria-label="Before or after the fix">
@@ -134,6 +152,10 @@ export interface PictureProps {
   assets: Asset[];
   /** §43.1: the film's newest running render (rendersForFilm), named in the Live corner label and when Grab is refused. */
   rendering?: RenderRecord | null;
+  /** Desk views round 3: Cutting room's Cuts bin, between the tool strip and the picture; left out elsewhere. */
+  bin?: ComponentChildren;
+  /** Desk views round 3: Cutting room's title bar over the picture; left out elsewhere. */
+  titleBar?: ComponentChildren;
 }
 
 /** §27, 5.7: with nothing selected, the note is on this frame or on the whole mix. */
@@ -148,7 +170,7 @@ export function Picture({
   video, version, fps, notes, toast, onChanged, onPendingChange, onMarksPendingChange, clock, mixView, grab, onGrabChange, playerRef,
   ffmpeg = false, proxyJobs = NO_JOBS, noteProxyJob, proxiesOn = false, onProxiesChange, proxyPresets = DEFAULT_PROXY_PRESETS,
   formats = [], format = null, formatMissing = false, onPrimarySize, onBoxPendingChange, onFormatChange, readOnly = false, formatSwitch,
-  state, assets, rendering = null,
+  state, assets, rendering = null, bin, titleBar,
 }: PictureProps) {
   const ref = useRef<HTMLVideoElement>(null);
   // §42.3, §43.1: the film's Live preview, on the newest cut only, with no button: it shows while the page's edit is newer
@@ -195,11 +217,55 @@ export function Picture({
   // on screen, so leaving it never shows its message on the next file, not even for a frame.
   const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
   const [range, setRange] = useState<{ in: number | null; out: number | null }>({ in: null, out: null });
-  const [boxMode, setBoxMode] = useState(false);
+  // The marking tool that's on, if any: Box drags a box; Red, 4 Dec 2026: Point drops a pin and Draw draws strokes.
+  const [markMode, setMarkMode] = useState<"box" | "pin" | "pen" | null>(null);
+  const toggleMark = (m: "box" | "pin" | "pen") => setMarkMode((cur) => (cur === m ? null : m));
+  // Task V (Red, 4 Dec 2026): picking a marking tool says in a few words what to do with it.
+  const pickMark = (m: "box" | "pin" | "pen") => {
+    if (markMode !== m) toast(markHint(m, cutView.view === "theatre"));
+    toggleMark(m);
+  };
+  // Theatre's covered-corner fix: while a marking tool is on (Box, Point or Draw), a floating panel under the pointer turns
+  // to a ghost and lets the mark through to the picture. A box or a pin turns the tool off (up, below), and the panels
+  // come back; Draw stays on for the next stroke until you write the note or pick another tool.
+  const cutView = useContext(CutViewContext);
+  useEffect(() => (cutView.view === "theatre" && markMode !== null ? seeThrough() : undefined), [cutView.view, markMode]);
+  // Red, 4 Dec 2026: the note box sits in the dock in Theatre, and in Cutting room and Tracks while the notes are closed,
+  // so there is always somewhere to write; else at the foot of the notes. `dockSlot` is the dock's place for it.
+  const [dockSlot, setDockSlot] = useState<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number; w: number; h: number } | null>(null);
   // The overlay's size, kept only so the picture's rect (below) follows a resized window.
   const [overlaySize, setOverlaySize] = useState({ w: 0, h: 0 });
   const [box, setBox] = useState<Box | null>(null);
+  // Red, 4 Dec 2026: a pin, or a drawing's strokes, waiting on the note being written as a box does. A note has one mark.
+  const [pin, setPin] = useState<{ x: number; y: number } | null>(null);
+  // Red, 4 Dec 2026 (pen colours): each stroke keeps the colour it was drawn in.
+  const [drawing, setDrawing] = useState<PenDrawing | null>(null);
+  const [penColor, setPenColor] = usePenColor(projectId() ?? "");
+  // The stroke being drawn now, as fractions of the picture.
+  const [stroke, setStroke] = useState<StrokePoint[] | null>(null);
+  const marked = box !== null || pin !== null || drawing !== null;
+  const clearMarks = () => {
+    setBox(null);
+    setPin(null);
+    setDrawing(null);
+  };
+  // Red, 4 Dec 2026 ("there should be a way to undo if I've just drawn on screen with the pen tool"): while a mark waits on
+  // the note being written, Undo (the strip's button, or Cmd/Ctrl+Z outside a field) takes it back before any change to
+  // notes: a drawing's last stroke, then the drawing; a box or a pin.
+  useEffect(() => {
+    const kind: WaitingMark | null = readOnly ? null : drawing ? "stroke" : box ? "box" : pin ? "pin" : null;
+    if (!kind) return;
+    return setWaitingUndo({
+      project: projectId(),
+      label: WAITING_UNDO[kind],
+      run: async () => {
+        if (kind === "stroke") setDrawing((d) => dropStroke(d));
+        else if (kind === "box") setBox(null);
+        else setPin(null);
+      },
+    });
+  }, [drawing, box, pin, readOnly]);
   // R6: the note last clicked in the list. Its box shows on the frame, and it stays selected
   // across a format switch (the frame shows its box only on the cut it was drawn on).
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -218,6 +284,10 @@ export function Picture({
   const clearSelection = () => setAim("frame");
   const openNoteBox = useNoteBox(input);
   const desk = useContext(PanelContext);
+  const docked = cutView.view === "theatre" || (cutView.view !== null && !!desk && !desk.shown);
+  // Round 3 (Red, 4 Dec 2026): Theatre's dock is slim, thin lines under the shots, until Open tracks brings the full rows.
+  const [tracksOpen, setTracksOpen] = useOpenTracks(projectId() ?? "");
+  const slim = cutView.view === "theatre" && !tracksOpen;
   // §27, 5.5: the level and mute, remembered per browser; §27, 5.4: the timeline's share of the column, once dragged.
   const [sound, setSound] = useVolume();
   const split = useSplit();
@@ -251,22 +321,23 @@ export function Picture({
   // the frame is already saved to screenshots/, so nothing is lost if a newer cut arrives.
   useEffect(() => {
     // A shelved film is view-only: its note box is hidden, so a draft left in it holds nothing (and comes back if the film is restored).
-    const pending = !readOnly && (range.in !== null || box !== null || noteHasText);
+    const pending = !readOnly && (range.in !== null || marked || noteHasText);
     onPendingChange?.(pending);
     return () => onPendingChange?.(false);
-  }, [range.in, box, noteHasText, readOnly]);
+  }, [range.in, marked, noteHasText, readOnly]);
   // m2: the marks alone, for the Cut menu; a layout effect, so a click straight after I finds the hold in place.
   useLayoutEffect(() => {
-    onMarksPendingChange?.(!readOnly && (range.in !== null || box !== null));
+    onMarksPendingChange?.(!readOnly && (range.in !== null || marked));
     return () => onMarksPendingChange?.(false);
-  }, [range.in, box, readOnly]);
+  }, [range.in, marked, readOnly]);
   // R7: tell the caller while a drawn box waits, so a format switch can wait for it.
   useEffect(() => {
     // As in the mockup, drawing a box puts the note back on This format, and it stays there.
-    if (box !== null) setNoteScope("this");
-    onBoxPendingChange?.(box !== null);
+    // Red, 4 Dec 2026: a pin or a drawing is on one frame too.
+    if (marked) setNoteScope("this");
+    onBoxPendingChange?.(marked);
     return () => onBoxPendingChange?.(false);
-  }, [box]);
+  }, [marked]);
 
   // A new cut: start again from the top, with nothing pending. A file the browser
   // can't decode can fail before any handler is attached, so check the element too.
@@ -280,14 +351,15 @@ export function Picture({
     setT(0);
     setAspect(shapeAspect ?? 16 / 9);
     setRange({ in: null, out: null });
-    setBox(null);
+    clearMarks();
+    setStroke(null);
     if (mountedFile.current !== undefined) onGrabChange(video.id, null);
     mountedFile.current = version.file;
     setSelectedId(null);
     setNoteScope("this");
   }, [version.file]);
 
-  const scopeNow: "this" | "all" = box ? "this" : noteScope;
+  const scopeNow: "this" | "all" = marked ? "this" : noteScope;
   // A note's own cut's shapes (it may be from an older version), for the Other formats row (R17).
   const ownViews = (n: Note) => versionFormats(video.versions.find((v) => v.id === n.version) ?? version);
   // §21.5: widen a note to every format, or narrow it to the one on screen. The server checks it
@@ -510,9 +582,9 @@ export function Picture({
   // §27, 5.4: the tool strip. Note, Range and Box show as the tool in use while their own mode is on, and Select
   // otherwise; Grab is an action. Select ends box mode and an In still waiting for its Out.
   const marking = range.in !== null && range.out === null;
-  const tool: Tool = noteFocused ? "note" : boxMode ? "box" : marking ? "range" : "select";
+  const tool: Tool = noteFocused ? "note" : markMode ?? (marking ? "range" : "select");
   const selectTool = () => {
-    setBoxMode(false);
+    setMarkMode(null);
     clearSelection();
     if (marking) clearRange();
     if (input.current && document.activeElement === input.current) input.current.blur();
@@ -520,7 +592,12 @@ export function Picture({
   // As I then O would: the first press sets In, the next sets Out, and one after that starts again.
   const rangeTool = () => (marking ? setOut() : setIn());
   useEffect(() => {
-    const onIn = (e: FocusEvent) => setNoteFocused(!!input.current && e.target === input.current);
+    const onIn = (e: FocusEvent) => {
+      const inNote = !!input.current && e.target === input.current;
+      setNoteFocused(inNote);
+      // Red, 4 Dec 2026: writing the note ends a drawing; Draw goes back to Select.
+      if (inNote) setMarkMode((m) => (m === "pen" ? null : m));
+    };
     const onOut = (e: FocusEvent) => {
       if (e.target === input.current) setNoteFocused(false);
     };
@@ -648,7 +725,7 @@ export function Picture({
       // A box, a grabbed frame and the format scope belong to a picture note: this note used the box up, so none is left
       // waiting to land on the next picture note by surprise.
       setNoteScope("this");
-      setBox(null);
+      clearMarks();
       onGrabChange(video.id, null);
       onChanged();
       return;
@@ -663,6 +740,9 @@ export function Picture({
       frame: frameAt(target.t!, fps),
       text,
       box,
+      // Red, 4 Dec 2026: Point and Draw. Sent only when there is one, so a plain note reads as before.
+      ...(pin ? { pin } : {}),
+      ...(drawing ? { drawing: { strokes: drawing.strokes, colors: drawing.colors } } : {}),
       grab,
       // §42.3: made on the Live page: it moves to the next cut when that lands.
       ...(showLive ? { live: true } : {}),
@@ -672,12 +752,13 @@ export function Picture({
     });
     clearRange();
     setNoteScope("this");
-    setBox(null);
+    clearMarks();
+    setMarkMode(null);
     onGrabChange(video.id, null);
     onChanged();
   };
 
-  // Keyboard: Space, ←/→, I, O, G, B and N, unless you're typing. The handler is refreshed on
+  // Keyboard: Space, ←/→, I, O, G, and the tools (Red, 4 Dec 2026): M note, R box, T point, D draw, unless you're typing. The handler is refreshed on
   // every render (so it never acts on a stale closure), but the listener is bound once: the
   // playhead re-renders this component every frame while playing.
   const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
@@ -693,8 +774,9 @@ export function Picture({
     else if (e.key === "ArrowLeft") { e.preventDefault(); step(e.shiftKey ? -10 : -1); }
     else if (e.key === "ArrowRight") { e.preventDefault(); step(e.shiftKey ? 10 : 1); }
     else if (k === "v") selectTool();
-    // §36.7: P turns proxies on and off, on a shelved film too (it changes nothing in the project).
-    else if (k === "p" && ffmpeg && onProxiesChange && !e.repeat) onProxiesChange(!proxiesOn);
+    // §36.7: Shift P turns proxies on and off, on a shelved film too (it changes nothing in the project). P alone is the
+    // desk's: Tracks' small picture (Red, 4 Dec 2026).
+    else if (k === "p" && e.shiftKey && ffmpeg && onProxiesChange && !e.repeat) onProxiesChange(!proxiesOn);
     else if (escapeIsFree(e)) {
       // One Escape does one thing: Before / After first, then the target's menu.
       if (compare) setCompare(null);
@@ -715,13 +797,16 @@ export function Picture({
     else if (e.key === "=" || e.key === "+") { e.preventDefault(); tv.set(zoomView(tv.view, duration, 0.5, t)); }
     else if (e.key === "-" || e.key === "_") { e.preventDefault(); tv.set(zoomView(tv.view, duration, 2, t)); }
     // §26: a shelved film is view only: the marking keys do nothing.
-    else if (readOnly && /^[iogbn]$/.test(k)) return;
+    else if (readOnly && /^[iogmrtd]$/.test(k)) return;
     else if (k === "i") setIn();
     else if (k === "o") setOut();
     // Holding G repeats the key: each repeat would be another full decode and PNG round-trip.
     else if (k === "g" && !e.repeat) void grabFrame();
-    else if (k === "b") setBoxMode((m) => !m);
-    else if (k === "n") { e.preventDefault(); openNoteBox(); }
+    // Red, 4 Dec 2026: B and N went to the Cuts bin and the notes; the marks have their own letters.
+    else if (k === "r" && !e.shiftKey) pickMark("box");
+    else if (k === "t" && !e.shiftKey) pickMark("pin");
+    else if (k === "d" && !e.shiftKey) pickMark("pen");
+    else if (k === "m" && !e.shiftKey) { e.preventDefault(); openNoteBox(); }
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => onKeyRef.current(e);
@@ -752,25 +837,58 @@ export function Picture({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  /** Where the pointer is, as fractions of the picture (clamped to it). */
+  const fracOf = (p: { x: number; y: number; w: number; h: number }): StrokePoint => [
+    Math.min(1, Math.max(0, p.w > 0 ? p.x / p.w : 0)),
+    Math.min(1, Math.max(0, p.h > 0 ? p.y / p.h : 0)),
+  ];
   const down = (e: PointerEvent) => {
-    if (!boxMode) return;
+    if (markMode === null) return;
     const p = point(e);
+    if (markMode === "pin") {
+      // Red, 4 Dec 2026 (Point): one click drops the pin, in place of any other mark, and the tool goes back to Select.
+      const [x, y] = fracOf(p);
+      clearMarks();
+      setPin({ x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 });
+      setMarkMode(null);
+      justDrew.current = true;
+      return;
+    }
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, w: p.w, h: p.h });
+    if (markMode === "pen") setStroke([fracOf(p)]);
+    else setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y, w: p.w, h: p.h });
   };
   const move = (e: PointerEvent) => {
+    if (stroke) {
+      const next = fracOf(point(e));
+      setStroke((s) => (s ? [...s, next] : s));
+      return;
+    }
     if (!drag) return;
     const p = point(e);
     setDrag({ ...drag, x1: p.x, y1: p.y });
   };
   const up = (e: PointerEvent) => {
+    if (stroke) {
+      // Red, 4 Dec 2026 (Draw): each stroke joins the drawing (it replaces a box or a pin); Draw stays on for the next.
+      const done = simplifyStroke([...stroke, fracOf(point(e))]);
+      setStroke(null);
+      justDrew.current = true;
+      setBox(null);
+      setPin(null);
+      setDrawing((d) => addStroke(d, done, penColor));
+      return;
+    }
     if (!drag) return;
     const p = point(e);
     const b = boxFrom(drag.x0, drag.y0, p.x, p.y, drag.w, drag.h);
     setDrag(null);
-    setBoxMode(false);
+    setMarkMode(null);
     justDrew.current = true;
-    if (b.w > 0.01 && b.h > 0.01) setBox(b);
+    if (b.w > 0.01 && b.h > 0.01) {
+      clearMarks();
+      setBox(b);
+    }
   };
   const live: Box | null = drag ? boxFrom(drag.x0, drag.y0, drag.x1, drag.y1, drag.w, drag.h) : null;
   // Read at render: `aspect` and `overlaySize` change whenever the picture's size or the
@@ -804,6 +922,8 @@ export function Picture({
     seek(to);
     setSelectedId(n.id);
   };
+  // Round 3: Previous and Next note go to the notes the ruler marks, each selected as a click on its marker does.
+  const jump = noteJump(placed.map(({ n, at }) => ({ n, t: at.t! })), t, fps);
   /** A seek from the timeline (the ruler, a shot, a lane): it ends Before / After. */
   const seekHere = (to: number) => {
     setCompare(null);
@@ -843,14 +963,27 @@ export function Picture({
     const f = format ? versionFormats(v).find((x) => x.id === format && !x.primary) : undefined;
     return mediaUrl(f ? f.file : v.file);
   };
-  // While comparing, the note's box shows on both cuts: it marks the same place in the frame.
-  const shownBox = selected?.box && (comparing || !selected.version || selected.version === version.id) && boxShowsOn(selected, format, primaryId) ? selected.box : null;
+  // While comparing, the note's box shows on both cuts: it marks the same place in the frame. Red, 4 Dec 2026: only the
+  // selected note's mark is ever drawn, whichever kind it is (a box, a pin or a drawing), never every note's at once.
+  const markHere = !!selected && (!!comparing || !selected.version || selected.version === version.id) && boxShowsOn(selected, format, primaryId);
+  const shownBox = markHere && selected?.box ? selected.box : null;
+  const shownPin = markHere && selected?.pin ? selected.pin : null;
+  const shownDrawing = markHere && selected?.drawing ? selected.drawing : null;
+  // Its number, as its card's "Box 1" / "Pin 2" / "Drawing 3": the cut's marked notes in time order (markNumbers),
+  // set at the box's corner, on the pin, or where the drawing starts.
+  const shownNo = ((): { n: number; at: StrokePoint } | null => {
+    if (!selected || !markHere) return null;
+    // The same set as the cards (markLabels): every picture note on that cut, whatever its format.
+    const n = markNumbers(notes.filter((x) => x.stage === "picture" && x.version === selected.version)).get(selected.id);
+    const at: StrokePoint | null = shownBox ? [shownBox.x, shownBox.y] : shownPin ? [shownPin.x, shownPin.y] : shownDrawing?.strokes[0]?.[0] ?? null;
+    return n !== undefined && at ? { n, at } : null;
+  })();
   const rangeLabel = range.in === null ? null : range.out === null ? `${fmt(range.in)} →` : noteTime(range.in, range.out);
   // §27, 5.7: the target line, from the selection, read at the snapped playhead as a note taken now would be.
   const target = targetAt(snap(t, fps));
   const placeholder = range.in !== null && range.out === null
     ? "Set an Out point"
-    : target.stage === "picture" ? `Note at ${rangeLabel && range.out !== null ? rangeLabel : fmt(t)}` : `Note on ${target.label}`;
+    : target.stage === "picture" ? `Note at ${range.in !== null && range.out !== null ? noteClock(range.in, range.out) : clockText(t)}` : `Note on ${target.label}`;
 
   /** Duration, aspect and the once-only start seek, read off a <video> that's reached
    *  HAVE_METADATA. Shared between the element's own onLoadedMetadata handler and the ref
@@ -928,6 +1061,24 @@ export function Picture({
     }, STALL_MIN_MS);
   };
 
+  const pictureRow = (
+    <PictureTrack
+      shots={shots}
+      duration={duration}
+      t={t}
+      current={current?.n ?? null}
+      cutLabel={shortLabel(version) || version.id}
+      locked={video.lockedVersion === version.id}
+      onSeek={(start) => {
+        ref.current?.pause();
+        seekHere(shotSeek(start, fps));
+      }}
+      view={tv.view}
+      style={slim ? undefined : tracks.style("picture")}
+      sizer={slim ? undefined : <RowSizer row="picture" name="Picture" tracks={tracks} />}
+      thumbs={ffmpeg ? { video: video.id, version: version.id } : null}
+    />
+  );
   return (
     <div class="split deskcols">
       <div class="tl" ref={columnRef}>
@@ -938,14 +1089,29 @@ export function Picture({
             grabbing={grabbing > 0}
             onSelect={selectTool}
             onNote={openNoteBox}
-            onRange={rangeTool}
-            onBox={() => setBoxMode((m) => !m)}
+            onRange={() => {
+              // Task V: picking Range says how it goes on.
+              if (!marking) toast("Range: this is the in. Move on and press O, or Range again, for the out.");
+              rangeTool();
+            }}
+            onBox={() => pickMark("box")}
+            onPin={() => pickMark("pin")}
+            onPen={() => pickMark("pen")}
+            pen={{
+              color: penColor,
+              onPick: (c) => {
+                setPenColor(c);
+                if (markMode !== "pen") pickMark("pen");
+              },
+            }}
             onGrab={() => void grabFrame()}
             proxies={ffmpeg && onProxiesChange ? { on: proxiesOn, tip: proxiesTip(proxiesOn, onPrimary ? quality : null), onToggle: () => onProxiesChange(!proxiesOn) } : undefined}
           />
+          {bin}
           {/* The picture, centred on black, as large as the monitor allows in the cut's own shape. Its width is worked out
               from the box's size (container units): Safari doesn't narrow a width from a height through aspect-ratio. */}
           <div class="framebox">
+            {titleBar}
             <div class="fitbox">
               <div class="frame" ref={frameRef} style={{ aspectRatio: String(aspect), "--ar": String(aspect) }}>
                 {/* One message, never two: with ffmpeg, the proxy offer over the foot of the monitor speaks
@@ -995,19 +1161,32 @@ export function Picture({
                 })}
                 <div
                   ref={overlay}
-                  class={`overlay${boxMode ? " drawing" : ""}`}
+                  class={`overlay${markMode !== null ? " drawing" : ""}`}
                   onPointerDown={down}
                   onPointerMove={move}
                   onPointerUp={up}
                   onClick={() => {
                     if (justDrew.current) justDrew.current = false;
-                    else if (!boxMode) toggle();
+                    else if (markMode === null) toggle();
                   }}
                 >
                   <div class="pic" style={{ left: `${pic.x}px`, top: `${pic.y}px`, width: `${pic.w}px`, height: `${pic.h}px` }}>
                     {shownBox && <div class="bx saved" style={style(shownBox)} />}
+                    {/* Red, 4 Dec 2026: the selected note's pin or drawing, as its box is, and its number from markNumbers. */}
+                    {shownPin && <div class="mkpin saved" style={{ left: `${shownPin.x * 100}%`, top: `${shownPin.y * 100}%` }} />}
+                    {shownDrawing && <Strokes class="saved" strokes={shownDrawing.strokes} colors={shownDrawing.colors} />}
+                    {shownNo !== null && (
+                      <span class="mkno" style={{ left: `${shownNo.at[0] * 100}%`, top: `${shownNo.at[1] * 100}%` }}>{shownNo.n}</span>
+                    )}
                     {box && <div class="bx" style={style(box)} />}
                     {live && <div class="bx" style={style(live)} />}
+                    {pin && <div class="mkpin" style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }} />}
+                    {(drawing || stroke) && (
+                      <Strokes
+                        strokes={[...(drawing?.strokes ?? []), ...(stroke ? [stroke] : [])]}
+                        colors={[...(drawing?.colors ?? []), ...(stroke ? [penColor] : [])]}
+                      />
+                    )}
                   </div>
                 </div>
                 <div class="tcover">f{frameAt(cmpT ?? t, fps)}{!comparing && current && ` · shot ${shotLabel(current.n)}`}{liveLabel}</div>
@@ -1087,6 +1266,8 @@ export function Picture({
           </div>
         </div>
 
+        {/* Theatre floats these three as one glass dock; elsewhere the wrapper is display: contents and changes nothing. */}
+        <div class={`dock${slim ? " slim" : ""}`}>
         <Transport
           t={t}
           duration={duration}
@@ -1100,12 +1281,17 @@ export function Picture({
           onVolume={(level) => setSound({ level, muted: level === 0 ? sound.muted : false })}
           onMute={() => setSound({ ...sound, muted: !sound.muted })}
           onFullScreen={fullScreen}
-          loudness={mix.inUse ? <LoudnessReadout loudness={mix.loudness} balance={mix.balance} /> : null}
+          // Red, 4 Dec 2026: loudness and Balance are Cutting room's tools; Theatre and Tracks leave them out.
+          loudness={mix.inUse && (cutView.view === null || cutView.view === "cutting") ? <LoudnessReadout loudness={mix.loudness} balance={mix.balance} /> : null}
+          note={docked ? <div class="dnote" ref={setDockSlot} /> : null}
+          notes={{ prev: jump.prev && (() => showNote(jump.prev!.n, jump.prev!.t)), next: jump.next && (() => showNote(jump.next!.n, jump.next!.t)) }}
         />
 
         <SplitDivider column={columnRef} split={split} />
 
-        <div {...withClass(splitPanel(split.split ?? DEFAULT_SPLIT), `deskpanel${tv.zoomed ? " zoomed" : ""}`)} onWheel={onWheel}>
+        {/* Design package, task L (Red, 4 Dec 2026): in Cutting room the panel starts at CR_SPLIT of the column (the mockup's
+            rows, the monitor to about y600; a sound's tab the same, so the picture keeps its size); elsewhere DEFAULT_SPLIT. */}
+        <div {...withClass(splitPanel(split.split ?? (cutView.view === "cutting" ? (mix.cut.shown ? CR_SPLIT_CUT_SOUND : CR_SPLIT) : DEFAULT_SPLIT)), `deskpanel${tv.zoomed ? " zoomed" : ""}`)} onWheel={onWheel}>
           <div class="trow rrow">
             <div class="thead">
               <button
@@ -1118,6 +1304,7 @@ export function Picture({
               >
                 <Icon name="fitrows" />
               </button>
+              <ZoomControls tv={tv} duration={duration} t={t} />
             </div>
             <Ruler duration={duration} t={t} marks={marks} live={liveRange} view={tv.view} onSeek={seekHere} onMark={(id) => {
               const p = placed.find(({ n }) => n.id === id);
@@ -1125,6 +1312,8 @@ export function Picture({
             }} />
           </div>
           <div id="tltracks" class={`tracks${tracks.heights === null ? " fitted" : ""}`} ref={tracks.box}>
+          {/* Task L: Picture first, then the sounds (the mockup's order); Theatre's dock keeps Picture at its foot. */}
+          {cutView.view !== "theatre" && pictureRow}
           <SoundTracks
             mix={mix}
             duration={duration}
@@ -1132,30 +1321,43 @@ export function Picture({
             onSeek={seekHere}
             notes={[...visible, ...takeNotes]}
             view={tv.view}
-            rowStyle={tracks.style}
-            sizer={(row) => <RowSizer row={row} name={row === "vo" ? "Voice" : row === "music" ? "Music" : row === "sfx" ? "Effects" : "Cut sound"} tracks={tracks} />}
+            rowStyle={slim ? undefined : tracks.style}
+            sizer={slim ? undefined : (row) => <RowSizer row={row} name={row === "vo" ? "Voice" : row === "music" ? "Music" : row === "sfx" ? "Effects" : "Cut sound"} tracks={tracks} />}
           />
-          <PictureTrack
-            shots={shots}
-            duration={duration}
-            t={t}
-            current={current?.n ?? null}
-            cutLabel={shortLabel(version) || version.id}
-            locked={video.lockedVersion === version.id}
-            onSeek={(start) => {
-              ref.current?.pause();
-              seekHere(shotSeek(start, fps));
-            }}
-            view={tv.view}
-            style={tracks.style("picture")}
-            sizer={<RowSizer row="picture" name="Picture" tracks={tracks} />}
-          />
+          {cutView.view === "theatre" && pictureRow}
           </div>
-          <ZoomRow tv={tv} duration={duration} t={t} />
+        </div>
+        {cutView.view === "theatre" && (
+          <DockLegend
+            lanes={[
+              ...mix.rows.map((r) => ({ name: r.lane === "vo" ? "Voice" : r.lane === "music" ? "Music" : "Effects", color: `var(--${r.lane})` })),
+              ...(mix.cut.shown ? [{ name: "Cut sound", color: "var(--pic)" }] : []),
+            ]}
+            open={tracksOpen}
+            onToggle={() => setTracksOpen(!tracksOpen)}
+          />
+        )}
         </div>
       </div>
 
       <NotesPanel
+        dockAt={docked ? dockSlot : null}
+        // Red, 4 Dec 2026: the pen beside the field in the dock is Draw (Box keeps its own tool on the strip).
+        dockTools={
+          <button
+            type="button"
+            class="btn ghost ib sm dtool"
+            aria-label="Draw on the picture"
+            data-tip="Draw on the picture · D"
+            aria-pressed={markMode === "pen"}
+            onClick={(e) => {
+              if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
+              pickMark("pen");
+            }}
+          >
+            <Icon name="pen" />
+          </button>
+        }
         readOnly={readOnly}
         notes={listed}
         todoCount={ownTodo}
@@ -1184,13 +1386,13 @@ export function Picture({
             width={view.width}
             height={view.height}
             value={formatOf(n) === null ? "all" : "this"}
-            lockedReason={n.box ? BOX_REASON : null}
+            lockedReason={n.box || n.pin || n.drawing ? BOX_REASON : null}
             onChange={(to) => void setNoteFormat(n, to === "all" ? null : view.id)}
           />
         ) : undefined}
         formatScope={many && view ? {
           label: view.label, width: view.width, height: view.height, value: scopeNow, onChange: setNoteScope,
-          lockedReason: box ? BOX_REASON : null, hint: scopeHint(view.label, scopeNow, box !== null),
+          lockedReason: marked ? BOX_REASON : null, hint: scopeHint(view.label, scopeNow, marked),
         } : undefined}
         listFooter={(filter) => {
           // Review M6: the row counts, and lists, what the filter in use would.
@@ -1203,7 +1405,7 @@ export function Picture({
               ownViews={ownViews}
               onShow={(id, n) => {
                 // A drawn box refuses the switch (R7), and then there's nowhere to take focus.
-                if (!box) focusNote.current = { id: n.id, fallback: false };
+                if (!marked) focusNote.current = { id: n.id, fallback: false };
                 onFormatChange?.(id);
               }}
               onRestore={(n) => {
@@ -1221,10 +1423,23 @@ export function Picture({
           return <div class="ncmp"><CompareSwitch side={side} onSide={(to) => showSide(n, to)} /></div>;
         }}
         sendBack={{ id: backId, set: setBackId }}
-        attachments={(box || grab) && (
+        attachments={(marked || grab) && (
           <>
             {box && (
               <span class="chipx"><Icon name="box" />Box<button aria-label="Remove box" onClick={() => setBox(null)}><Icon name="x" /></button></span>
+            )}
+            {pin && (
+              <span class="chipx"><Icon name="pin" />Point<button aria-label="Remove point" onClick={() => setPin(null)}><Icon name="x" /></button></span>
+            )}
+            {drawing && (
+              <span class="chipx">
+                <Icon name="pen" />Drawing
+                {/* Red, 4 Dec 2026: the colours the drawing uses, so the words can name them. */}
+                <span class="pendots" role="img" aria-label={penColorsUsed(drawing.colors).map((c) => PEN_NAME[c]).join(", ")}>
+                  {penColorsUsed(drawing.colors).map((c) => <i key={c} class={`pendot pen-${c}`} />)}
+                </span>
+                <button aria-label="Remove drawing" onClick={() => setDrawing(null)}><Icon name="x" /></button>
+              </span>
             )}
             {grab && (
               <span class="chipx"><Icon name="image" />Frame {grab.match(/_f(\d+)\.png$/)?.[1]}<button aria-label="Remove frame" onClick={() => onGrabChange(video.id, null)}><Icon name="x" /></button></span>

@@ -66,8 +66,9 @@ Usage
   rushes mcp [folder] [--pinned]                    run the MCP server over stdio (--pinned: that folder only)
   rushes status [dir] [--film NAME]                 tabs and open items; --film for one film's brief and build
   rushes doctor [dir] [--json]                      check Node, ffmpeg, agent harnesses and this project
-  rushes add version <file> --video NAME [--label TEXT] [--note TEXT]
+  rushes add version <file> --video NAME [--label TEXT] [--note TEXT] [--source FILE] [--commit SHA]
                                                     --label: the cut's short label in the version list (48 characters)
+                                                    --source, --commit: what the cut was made from (shown as Made from)
   rushes add format <file> [--video NAME] [--version V] [--label RATIO]
                                                     register another shape (aspect ratio) of a cut;
                                                     --label here is only a ratio hint such as 2.39:1, not the cut's label
@@ -115,6 +116,9 @@ const OPTIONS = {
   label: { type: "string" },
   // `add version --render <id>`: the render this cut ends (§43.3).
   render: { type: "string" },
+  // `add version --source <file> --commit <sha>`: what the cut was made from (desk views round 3).
+  source: { type: "string" },
+  commit: { type: "string" },
   lane: { type: "string" },
   round: { type: "string" },
   description: { type: "string" },
@@ -458,7 +462,10 @@ export async function main(argv: string[], io: Io): Promise<number> {
             io.err(`label is ${LABEL_MAX} characters at most: put the detail in note`);
             return 2;
           }
-          const r = await (await client()).post("/api/versions", { video: o.video, file: resolve(io.cwd, a), note: o.note, label: o.label, render: o.render });
+          const source = o.source !== undefined || o.commit !== undefined
+            ? { source: { ...(o.source !== undefined ? { file: resolve(io.cwd, o.source) } : {}), ...(o.commit !== undefined ? { commit: o.commit } : {}) } }
+            : {};
+          const r = await (await client()).post("/api/versions", { video: o.video, file: resolve(io.cwd, a), note: o.note, label: o.label, render: o.render, ...source });
           io.out(`Added ${r.video.name} ${r.version.id}${r.restored ? " (it was shelved: restored)" : ""}`);
           // A Rushes started by an older version ignores `label` and its reply has none.
           if (o.label?.trim() && r.version.label === undefined) io.err("An older Rushes is running and dropped the label: the cut was added without it. Run `rushes stop`, then open again.");

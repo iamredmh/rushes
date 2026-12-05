@@ -19,8 +19,10 @@ export interface NewNote {
   frame?: number | null;
   text: string;
   box?: Note["box"];
-  /** §25.4: a point on a visual's image, as fractions of it. */
+  /** §25.4: a point on a visual's image, as fractions of it (and, Red 4 Dec 2026, on a cut's frame). */
   pin?: Note["pin"];
+  /** Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame. */
+  drawing?: Note["drawing"];
   /** §39: who left it on a share link, when a guest did. */
   guest?: Note["guest"];
   grab?: string | null;
@@ -96,8 +98,10 @@ export interface UserEdit {
   id: string;
   text?: string;
   box?: Note["box"];
-  /** §25.4: a point on a visual's image. */
+  /** §25.4: a point on a visual's image (and, Red 4 Dec 2026, on a cut's frame). */
   pin?: Note["pin"];
+  /** Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame. */
+  drawing?: Note["drawing"];
   grab?: string | null;
   scope?: Note["scope"];
   t?: number | null;
@@ -112,7 +116,7 @@ export interface UserEdit {
 export function applyUserEdit(file: NotesFile, e: UserEdit, check?: (next: Note, prev: Note) => void): Note {
   const n = find(file, e.id);
   const next = { ...n };
-  for (const k of ["text", "box", "pin", "grab", "scope", "t", "tOut", "marks", "status", "format"] as const) {
+  for (const k of ["text", "box", "pin", "drawing", "grab", "scope", "t", "tOut", "marks", "status", "format"] as const) {
     if (e[k] !== undefined) (next as Record<string, unknown>)[k] = e[k];
   }
   const parsed = NoteSchema.safeParse(next);
@@ -125,6 +129,41 @@ export function applyUserEdit(file: NotesFile, e: UserEdit, check?: (next: Note,
   Object.assign(n, { ...parsed.data, ...life, checked: noteState(life) === "done" ? n.checked : null });
   return n;
 }
+
+/**
+ * Red, 4 Dec 2026 ("Add a little cross that removes it"): how many removed notes the file keeps, newest last, for Undo.
+ * An older one is gone for good once more than this many are removed after it.
+ */
+export const REMOVED_KEEP = 50;
+
+/**
+ * Takes a note out of the list, whatever its state (a note the agent has in an open batch too: the batch's own list of
+ * ids keeps it, and every reader of a batch skips a note that isn't there). Kept whole in `removed`, with its place in the
+ * list, so restoreNote can put it back exactly. Its thread goes with it (the replies are part of the note).
+ */
+export function removeNote(file: NotesFile, id: string, now = new Date()): Note {
+  const i = file.notes.findIndex((x) => x.id === id);
+  if (i === -1) throw new NotFoundError("note", id);
+  const [n] = file.notes.splice(i, 1);
+  file.removed = [...(file.removed ?? []).filter((r) => r.note.id !== id), { note: n, at: now.toISOString(), index: i }].slice(-REMOVED_KEEP);
+  return n;
+}
+
+/** Undo of removeNote: the note as it was removed, same id and fields, back at its place in the list (or the end). */
+export function restoreNote(file: NotesFile, id: string): Note {
+  if (file.notes.some((x) => x.id === id)) throw new RushesError("That note is already there.", 409, "note_exists");
+  const removed = file.removed ?? [];
+  const k = removed.findIndex((r) => r.note.id === id);
+  if (k === -1) throw new NotFoundError("removed note", id);
+  const [r] = removed.splice(k, 1);
+  if (removed.length > 0) file.removed = removed;
+  else delete file.removed;
+  file.notes.splice(Math.min(r.index, file.notes.length), 0, r.note);
+  return r.note;
+}
+
+/** Whether `id` is a note the user removed (and could still put back): a reply to it is skipped, not refused. */
+export const wasRemoved = (file: NotesFile, id: string): boolean => !file.notes.some((n) => n.id === id) && (file.removed ?? []).some((r) => r.note.id === id);
 
 /** The fix check's Keep: the user checked the agent's fix and keeps it. A note with nothing to check is refused. */
 export function keepFix(file: NotesFile, id: string): Note {
@@ -146,9 +185,9 @@ export function sendBackFix(file: NotesFile, id: string, text: string, now = new
 }
 
 export interface NoteFormatCheck {
-  next: Pick<Note, "stage" | "video" | "version" | "format" | "box">;
+  next: Pick<Note, "stage" | "video" | "version" | "format" | "box"> & Partial<Pick<Note, "pin" | "drawing">>;
   /** The note as it was, for an edit. */
-  prev?: Pick<Note, "format" | "box">;
+  prev?: Pick<Note, "format" | "box"> & Partial<Pick<Note, "pin" | "drawing">>;
   /** The edit draws the box again (so it belongs to the format it's drawn on now). */
   boxRedrawn?: boolean;
 }
@@ -166,9 +205,11 @@ export function checkNoteFormat({ next, prev, boxRedrawn = false }: NoteFormatCh
   if (next.format !== null && !shapes.some((f) => f.id === next.format)) {
     throw new RushesError(`${next.version ?? "That cut"} has no ${labelOfId(next.format)} format.`, 400, "unknown_format", { format: next.format });
   }
-  if (!next.box || !version || version.formats.length === 0) return;
+  // Red, 4 Dec 2026: a pin or a drawing is on one frame as a box is, so the same rules hold for each mark.
+  const marked = (n: NoteFormatCheck["prev"]) => !!n && (!!n.box || !!n.pin || !!n.drawing);
+  if (!marked(next) || !version || version.formats.length === 0) return;
   if (next.format === null) throw new RushesError("A drawn box belongs to one frame, so this note stays on one format.", 400, "box_needs_format");
-  if (prev?.box && !boxRedrawn) {
+  if (prev && marked(prev) && !boxRedrawn) {
     // An older note drew its box on the primary. If the primary's size isn't stored, nobody can say
     // which format that is, so the box isn't judged (and no primary is invented).
     const drawnOn = prev.format ?? shapes.find((f) => f.primary)?.id;

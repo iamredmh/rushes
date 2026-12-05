@@ -22,7 +22,7 @@ async function openSfx(page: Page, rushes: Rushes, files: number) {
   await page.goto(rushes.testUrl());
   const tab = reviewTab(page, "Effects");
   await expect(tab).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("5");
+  await page.keyboard.press("Shift+Digit5");
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect.poll(async () => (await hook(page)).media, { timeout: 10_000 }).toBe(files);
 }
@@ -195,15 +195,15 @@ test("layers opened mid-play have playheads that move with the lane's, and nothi
 test("a pass's layers stay open for the session, across tabs, and start shut after a reload", async ({ page, rushes }) => {
   await lumen(page, rushes, { music: true });
   await chevron(page).click();
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("5");
+  await page.keyboard.press("Shift+Digit5");
   await expect(chevron(page)).toHaveAttribute("aria-expanded", "true");
   await expect(layers(page).locator(".clayer")).toHaveCount(3);
   await expect(chevron(page, "Effects, levelled")).toHaveAttribute("aria-expanded", "false");
   await page.reload();
   await expect(reviewTab(page, "Effects")).toBeVisible();
-  await page.keyboard.press("5");
+  await page.keyboard.press("Shift+Digit5");
   await expect(chevron(page)).toHaveAttribute("aria-expanded", "false");
   await expect(layers(page)).toHaveCount(0);
 });
@@ -249,7 +249,7 @@ test("the timeline's Effects row shows the card and walks its cues; it has no la
   await rushes.api("PUT", "/api/picks", { video: "hero", lanes: { [pass.lane.id]: pass.variant.id } });
   await page.goto(rushes.testUrl());
   // §27, 5.6: the mix plays on the timeline; 6, once Mix's key, opens it.
-  await page.keyboard.press("6");
+  await page.keyboard.press("Shift+Digit6");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".strack:not(.csound)")).toHaveCount(3);
   const sfx = soundTrack(page, "Effects");

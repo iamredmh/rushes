@@ -498,13 +498,14 @@ export function workspaceTab(page: Page, name: WorkspaceName): Locator {
 
 export type PlanPageName = "Brief" | "Script" | "Storyboard" | "House rules";
 
-/** The switch at the top of the Plan workspace: Brief, Script, Storyboard, House rules. */
+/** The steps at the top of the Plan workspace: Brief, Script, Storyboard. House rules is its own button beside them. */
 export function planSwitch(page: Page): Locator {
   return page.getByRole("tablist", { name: "Plan" });
 }
 
-/** One page's tab on the Plan switch; it carries "Approved" when that page is approved. */
+/** One page's step on the Plan row (it says "Approved" when that page is approved), or the House rules button. */
 export function planTab(page: Page, name: PlanPageName): Locator {
+  if (name === "House rules") return page.locator(".planrow").getByRole("button", { name: /^House rules/ });
   return planSwitch(page).getByRole("tab", { name: new RegExp(`^${name}`) });
 }
 
@@ -515,7 +516,8 @@ export async function openPlanPage(page: Page, name: PlanPageName): Promise<void
   if ((await plan.getAttribute("aria-selected")) !== "true") await openWorkspace(page, "Plan");
   const tab = planTab(page, name);
   await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  if (name === "House rules") await expect(tab).toHaveAttribute("aria-current", "page");
+  else await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 }
 
@@ -629,9 +631,10 @@ export async function turnProxiesOn(page: Page): Promise<void> {
   await expect(b).toHaveAttribute("aria-pressed", "true");
 }
 
-/** §36.7: opens the notes panel's Proxies tab and returns its panel. */
+/** §36.7: opens the notes panel's Proxies view and returns its panel. Design package, task N: Proxies is a view in the
+ *  panel's filter menu now, not a tab. */
 export async function openProxiesTab(page: Page): Promise<Locator> {
-  await page.getByRole("tab", { name: "Proxies", exact: true }).click();
+  await page.getByRole("combobox", { name: "Filter notes" }).selectOption("proxies");
   const panel = page.getByRole("tabpanel", { name: "Proxies" });
   await expect(panel).toBeVisible();
   return panel;
@@ -647,13 +650,16 @@ export async function pickVersion(page: Page, id: string): Promise<void> {
 
 // ---- the Timeline tab (§27, 5.4 to 5.6): the monitor and its tool strip, the transport, the ruler and the Picture track ----
 
-export type ToolName = "Select" | "Note" | "Range" | "Box" | "Grab";
+export type ToolName = "Select" | "Note" | "Range" | "Box" | "Point" | "Draw" | "Grab";
 /** Each tool's tooltip, which is also its accessible name. */
 export const TOOL_TIPS: Record<ToolName, string> = {
   Select: "Select · V",
-  Note: "Note at the playhead · N",
+  Note: "Note at the playhead · M",
+  // Red, 5 Dec 2026 (details pass): the mockup's order, Box and Point before Range.
+  Box: "Box on the picture · R",
+  Point: "Point on the picture · T",
   Range: "Mark a range · I and O",
-  Box: "Box on the picture · B",
+  Draw: "Draw on the picture · D",
   Grab: "Grab this frame · G",
 };
 
@@ -978,7 +984,7 @@ export function sentDialog(page: Page): Locator {
 
 /** The top bar's button that hides and shows the panel (opens and closes the drawer under 1100 px). */
 export function panelToggle(page: Page): Locator {
-  return page.locator("header.top").getByRole("button", { name: /the notes panel · \\$/ });
+  return page.locator("header.top").getByRole("button", { name: /the notes panel · N$/ });
 }
 
 /**

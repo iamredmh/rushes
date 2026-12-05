@@ -235,6 +235,20 @@ export function sentBackEvent(note: Pick<Note, "id" | "text" | "stage" | "video"
   };
 }
 
+/**
+ * Red, 4 Dec 2026 ("Add a little cross that removes it"): a note the user removed with its cross, "Note removed: Title
+ * lands late", or put back with Undo, "Note put back: …". Merged, "2 notes removed".
+ */
+export function noteRemovedEvent(note: Pick<Note, "id" | "text" | "stage" | "video">, back = false): LogEvent {
+  const what = named(note.text, 80);
+  const head = back ? "Note put back" : "Note removed";
+  return {
+    area: "notes", kind: back ? "note-back" : "note-removed", merge: "count", tab: note.stage, video: note.video ?? null, ref: `note:${note.id}`,
+    text: what ? `${head}: ${what}` : head,
+    many: (n) => `${plural(n, "note", "notes")} ${back ? "put back" : "removed"}`,
+  };
+}
+
 /** §41: a house rule made, offered, kept, switched, edited or removed. "House rule kept: Never end on a chord." */
 export type RuleAction = "added" | "offered" | "kept" | "declined" | "edited" | "on" | "off" | "removed";
 export function ruleEvent(action: RuleAction, rule: { id: string; text: string }): LogEvent {

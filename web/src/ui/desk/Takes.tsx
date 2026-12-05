@@ -66,6 +66,12 @@ export interface LooseItem {
   none: boolean;
 }
 
+/** A round's heading as a tag (Red, 4 Dec 2026): "Round 2 · New", or just "Round 1" for the take in use and earlier ones. */
+export function secTag(sec: TakeListSection): string {
+  const round = sec.heading.split(" · ").slice(1)[0] ?? sec.heading;
+  return sec.kind === "fresh" ? `${round} · New` : round;
+}
+
 export interface TakeListSection {
   kind: "fresh" | "inUse" | "earlier";
   heading: string;
@@ -109,6 +115,13 @@ export interface TakesProps {
   onUnpick(item: TakeItem): void;
   onPutAway(item: TakeItem, away: boolean): void;
   toast(message: string): void;
+  /**
+   * Theatre and Cutting room (Red, 4 Dec 2026): each row also says Use, or In use on the take in use, at its right-hand
+   * end, and the blocks of the takes not in use are dimmed.
+   */
+  useLabels?: boolean;
+  /** Cutting room (Red, 4 Dec 2026): Archive is an icon with its name on hover, so a take's name keeps its room. */
+  compact?: boolean;
 }
 
 /**
@@ -147,7 +160,7 @@ function cutWhenSlotShows(row: HTMLElement, name: HTMLElement): boolean {
 const sameCut = (a: Cut, b: Cut) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]);
 
 export function Takes(props: TakesProps) {
-  const { label, color, sections, away, loose, none, length, view, media, selected, marks, range, layers, onSelect, onPick, onUnpick, onPutAway, toast } = props;
+  const { label, color, sections, away, loose, none, length, view, media, selected, marks, range, layers, onSelect, onPick, onUnpick, onPutAway, toast, useLabels, compact } = props;
   const pct = (s: number) => (view ? viewPct(s, view) : pctOf(s, length));
   // How much wider the cut is than the stretch on screen: the cues' label room grows with the zoom.
   const zoom = view && view.end > view.start && length > 0 ? length / (view.end - view.start) : 1;
@@ -213,7 +226,7 @@ export function Takes(props: TakesProps) {
     <h3 class="khd tip-wrap" data-h={text} data-tip={cut[`h:${text}`] ? text : undefined}>{text}</h3>
   );
 
-  const row = (it: TakeItem, put: "away" | "back" | null) => {
+  const row = (it: TakeItem, put: "away" | "back" | null, sec?: TakeListSection) => {
     const take = it.take;
     const current = it.key === selected;
     const shared = archiveTakesOff(it);
@@ -296,6 +309,31 @@ export function Takes(props: TakesProps) {
               <span data-name>{it.name}</span>
               {it.missing && <Missing />}
             </button>
+            {/* Red, 4 Dec 2026: in Cutting room and Theatre the row says Use, or In use, right after the name. */}
+            {useLabels && put !== "back" && (
+              take.inUse ? (
+                <span class="kinuse">In use</span>
+              ) : (
+                <button
+                  type="button"
+                  class="btn ghost sm kuse"
+                  aria-label={`Use ${it.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPick(it);
+                  }}
+                >
+                  Use
+                </button>
+              )
+            )}
+            {/* Red, 4 Dec 2026: in Cutting room the round's heading folds into a tag on each of its takes, so the takes fit under
+                the picture; its full words and the take's details are the tag's tooltip. Hidden in the other views (CSS). */}
+            {sec && put !== "back" && (
+              <span class={`ksec tip-start${sec.kind === "fresh" ? " new" : ""}`} data-tip={[sec.heading, details || null].filter(Boolean).join(". ")}>
+                {secTag(sec)}
+              </span>
+            )}
             {/* Red, 17 Nov 2026: no Films count on these rows (he knows where they're used), and the details and version at
                 the right-hand end, so the name has the rest of the width. */}
             <span class="sp" />
@@ -308,13 +346,13 @@ export function Takes(props: TakesProps) {
               ) : (
                 <button
                   type="button"
-                  class="btn ghost sm kput tip-end"
+                  class={`btn ghost sm kput tip-end${compact && put === "away" ? " ib" : ""}`}
                   aria-label={put === "away" ? "Archive" : "Restore"}
                   // Red, 16 Nov 2026: "Archive", not "Put away". On a take several films share, it takes it off this film only.
-                  data-tip={put === "away" && shared ? "Takes it off this film; it stays on its other films" : undefined}
+                  data-tip={put === "away" && shared ? `${compact ? "Archive: t" : "T"}akes it off this film; it stays on its other films` : compact && put === "away" ? "Archive" : undefined}
                   onClick={() => onPutAway(it, put === "away")}
                 >
-                  {put === "away" ? "Archive" : "Restore"}
+                  {compact && put === "away" ? <Icon name="shelve" /> : put === "away" ? "Archive" : "Restore"}
                 </button>
               )}
             </span>
@@ -338,12 +376,13 @@ export function Takes(props: TakesProps) {
               </span>
             )}
           </div>
-          <div class="tlane" onClick={(e) => onSelect(it, timeAt(e))}>
+          <div class={`tlane${useLabels && !take.inUse ? " dim" : ""}`} onClick={(e) => onSelect(it, timeAt(e))}>
             {/* The block holds no words but a state in place of a waveform (a file not found, or one that won't play). */}
             <div class={`sblock${take.stale ? " stale" : ""}${label ? " none gone" : ""}`} style={label ? { left: "0%", width: "100%" } : { left: `${pct(0)}%`, width: `${pct(end) - pct(0)}%` }}>
               {label && <span class="slbl">{label}</span>}
             </div>
-            {it.clip && <Wave segments={[{ offset: 0, duration: loaded?.duration ?? 0, peaks: loaded ? loaded.peaks : null }]} length={view ? view.end - view.start : length} from={view?.start} color={color} />}
+            {/* Task L: the waveform's colour is --wave (desk.css), the bright tint on the tinted take. */}
+            {it.clip && <Wave segments={[{ offset: 0, duration: loaded?.duration ?? 0, peaks: loaded ? loaded.peaks : null }]} length={view ? view.end - view.start : length} from={view?.start} color="var(--wave)" />}
             {timed.map((c, i) => (
               <i
                 class={`cue-tick${card.shown === `m:${it.key}:${ckeys[i]}` ? " hot" : ""}`}
@@ -414,7 +453,7 @@ export function Takes(props: TakesProps) {
         // Two rounds can share a name: keyed by place, not by heading.
         <Fragment key={`${s.kind}:${i}`}>
           {heading(s.heading)}
-          {s.items.map((it) => row(it, it.take.inUse ? null : "away"))}
+          {s.items.map((it) => row(it, it.take.inUse ? null : "away", s))}
         </Fragment>
       ))}
       {away.items.length > 0 && (

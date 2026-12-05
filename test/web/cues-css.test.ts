@@ -10,10 +10,11 @@ describe("cues.css (§23)", () => {
     expect(main.indexOf('import "./styles.css";')).toBeGreaterThan(-1);
   });
 
-  it("sets no type under 15 px", () => {
-    const sizes = [...css.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
-    expect(sizes.length).toBeGreaterThan(0);
-    for (const s of sizes) expect(s).toBeGreaterThanOrEqual(15);
+  // Design package, task A (Red, 4 Dec 2026, "match the mockup"): the desk's type comes from the scale in styles.css
+  // (13px labels), so cues.css sets no size of its own.
+  it("takes its type from the desk's scale, never a size of its own", () => {
+    expect([...css.matchAll(/font(?:-size)?:[^;]*?(\d+(?:\.\d+)?)px/g)]).toEqual([]);
+    expect(css).toMatch(/font(?:-size)?:[^;]*var\(--t-ui\)/);
   });
 
   it("uses explicit grid tracks: every fraction is minmax(0, 1fr) (Safari)", () => {

@@ -1,0 +1,1091 @@
+[
+ {
+  "component": "global.type",
+  "view": "all",
+  "property": "base font-size",
+  "mockup": "13px / 1.4",
+  "build": "14px (--t-ui) labels, 15px (--t-body) note text and buttons",
+  "severity": "big",
+  "note": "Everything on the build reads 1-1.5px larger; the mockup desk is set at 13px. styles.css :root --t-ui/--t-body and body font."
+ },
+ {
+  "component": "global.text",
+  "view": "all",
+  "property": "primary text colour",
+  "mockup": "#fff",
+  "build": "#e8e8e8 (--text, --k-text)",
+  "severity": "small",
+  "note": "Slightly greyer whites everywhere."
+ },
+ {
+  "component": "global.text",
+  "view": "th",
+  "property": "secondary text on glass",
+  "mockup": "translucent whites rgba(255,255,255,.5-.8)",
+  "build": "opaque greys #a8a8a8 / #8a8a8a (--k-text-2/-3)",
+  "severity": "big",
+  "note": "Translucent text picks up the picture's tint; opaque grey looks dead over a colourful frame. desk.css .shell.dv-theatre glass block sets --text-2/-3."
+ },
+ {
+  "component": "global.surfaces",
+  "view": "cr",
+  "property": "grey hue",
+  "mockup": "cool graphite (#121315, #17181a, #1b1c1f, #2a2b2f)",
+  "build": "neutral grey (#1b1b1b, #232323, #2e2e2e, #3a3a3a)",
+  "severity": "big",
+  "note": "The build's greys have no blue cast and are 2-3 steps lighter. styles.css --bg/--app/--raised/--line."
+ },
+ {
+  "component": "global.accent",
+  "view": "all",
+  "property": "accent",
+  "mockup": "#3d7eff",
+  "build": "#4c8dff (--accent)",
+  "severity": "small",
+  "note": "Build blue is lighter and less saturated."
+ },
+ {
+  "component": "global.accent",
+  "view": "all",
+  "property": "text on accent",
+  "mockup": "#fff",
+  "build": "#06122b (--on-accent)",
+  "severity": "big",
+  "note": "Navy text on blue: Send, view-on button, avatar letters, note-field send. Mockup is white on blue."
+ },
+ {
+  "component": "global.lines",
+  "view": "cr",
+  "property": "divider colour",
+  "mockup": "#2a2b2f (panels), #26272b (rows)",
+  "build": "#3a3a3a (--line)",
+  "severity": "big",
+  "note": "Build lines are much brighter, so the desk looks gridded."
+ },
+ {
+  "component": "global.icons",
+  "view": "all",
+  "property": "icon size / stroke",
+  "mockup": "18px / 1.7",
+  "build": "tools 20px, top bar 15px, transport 16px / 1.75",
+  "severity": "small",
+  "note": "desk.css .tool .ic, .vswitch .ic."
+ },
+ {
+  "component": "shell",
+  "view": "th",
+  "property": "background",
+  "mockup": "#0a0a0a",
+  "build": "#0d0d0d (--black)",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "shell",
+  "view": "cr",
+  "property": "desk ground",
+  "mockup": "#121315",
+  "build": "#1b1b1b (body --bg)",
+  "severity": "big",
+  "note": ""
+ },
+ {
+  "component": "topbar",
+  "view": "th",
+  "property": "position / inset",
+  "mockup": "left 20, top 18",
+  "build": "left 12, top 12",
+  "severity": "small",
+  "note": "desk.css .shell.dv-theatre > .top"
+ },
+ {
+  "component": "topbar",
+  "view": "th",
+  "property": "grouping",
+  "mockup": "6 separate glass chips: crumbs, cut, workspace, toggles, views, Share",
+  "build": "3 glass groups: tleft (logo+project+film+cut), ws, tright (toggles+views+more)",
+  "severity": "big",
+  "note": "Mockup floats small independent chips; build joins them into long bars."
+ },
+ {
+  "component": "topbar",
+  "view": "th",
+  "property": "chip height / radius",
+  "mockup": "40px / 12px",
+  "build": "44px / 14px",
+  "severity": "small",
+  "note": ".shell.dv-theatre > .top > .tleft,.ws,.tright"
+ },
+ {
+  "component": "topbar",
+  "view": "th",
+  "property": "chip shadow",
+  "mockup": "0 12px 30px -14px rgba(0,0,0,.6)",
+  "build": "0 18px 40px -16px rgba(0,0,0,.6) (panel shadow)",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "topbar",
+  "view": "th",
+  "property": "glass fill",
+  "mockup": "rgba(22,22,26,.52)",
+  "build": "rgba(22,22,26,.56) (--g-bg)",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "top.crumbs",
+  "view": "all",
+  "property": "project name",
+  "mockup": "13px 600 #fff, one chip 'Hilltop / Opening titles'",
+  "build": "14px 600 #e8e8e8; logo + project + 'Film' + film + 'Cut v2 …' + Preview tag in one bar",
+  "severity": "small",
+  "note": "Extra 'Film' label and Preview tag (build features)."
+ },
+ {
+  "component": "top.cut-chip",
+  "view": "th",
+  "property": "cut chip",
+  "mockup": "own glass chip, 13px 600, suffix 10.8px rgba(255,255,255,.6)",
+  "build": "inline text button 30px tall radius 6, version in blue #7aa9ff, suffix 13px #8a8a8a, Preview tag box",
+  "severity": "small",
+  "note": ".top .vbtn"
+ },
+ {
+  "component": "top.logo",
+  "view": "all",
+  "property": "logo tile",
+  "mockup": "22px #3d7eff, icon 14px stroke 1.7, white",
+  "build": "22px #4c8dff, icon 11px stroke 1, navy",
+  "severity": "small",
+  "note": ".top .logo"
+ },
+ {
+  "component": "top.workspace",
+  "view": "th",
+  "property": "Review (on)",
+  "mockup": "rgba(255,255,255,.92) pill, #111 text, 500, radius 9, 30px",
+  "build": "rgba(255,255,255,.07) faint fill, #e8e8e8 600, radius 6, 28px",
+  "severity": "big",
+  "note": "The white chosen pill is the Theatre signature; build's on state barely shows. desk.css .ws .tab[aria-selected]."
+ },
+ {
+  "component": "top.workspace",
+  "view": "all",
+  "property": "icons in Plan/Review/Assets",
+  "mockup": "text only",
+  "build": "an icon before each label",
+  "severity": "small",
+  "note": "Makes the segment wider (264 vs 219-266)."
+ },
+ {
+  "component": "top.workspace",
+  "view": "th",
+  "property": "off label",
+  "mockup": "rgba(255,255,255,.65) 500 13px",
+  "build": "#a8a8a8 500 14px",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "top.workspace",
+  "view": "th",
+  "property": "hover (off)",
+  "mockup": "no hover fill",
+  "build": "rgba(255,255,255,.12) fill, #e8e8e8",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "top.workspace",
+  "view": "cr",
+  "property": "group",
+  "mockup": "#202124, border #2a2b2f, radius 12, height 36",
+  "build": "#1b1b1b, border #3a3a3a, radius 8, height 34",
+  "severity": "small",
+  "note": "desk.css .ws"
+ },
+ {
+  "component": "top.workspace",
+  "view": "cr",
+  "property": "Review (on)",
+  "mockup": "#33353b #fff 500 radius 9",
+  "build": "#2e2e2e #e8e8e8 600 radius 6",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "top.toggles",
+  "view": "th",
+  "property": "toggles",
+  "mockup": "own glass chip, 34x32 buttons radius 9, off rgba(255,255,255,.55), on rgba(255,255,255,.14) #fff",
+  "build": "inside tright bar, 29x26 radius 6, off #8a8a8a, on blue tint rgba(76,141,255,.16) #6ea4ff",
+  "severity": "big",
+  "note": "Mockup toggles turn white, not blue. desk.css .vsx[aria-pressed]."
+ },
+ {
+  "component": "top.toggles",
+  "view": "cr",
+  "property": "toggle on",
+  "mockup": "rgba(255,255,255,.14) #fff",
+  "build": "rgba(76,141,255,.16) #7aa9ff",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "top.views",
+  "view": "th",
+  "property": "view on",
+  "mockup": "rgba(255,255,255,.92) pill, #111, radius 9, 32px",
+  "build": "#4c8dff, navy text, radius 6, 26px",
+  "severity": "big",
+  "note": "Theatre should use the white chosen pill; blue is the Cutting room/Tracks state. desk.css .vseg button.on."
+ },
+ {
+  "component": "top.views",
+  "view": "cr",
+  "property": "view on",
+  "mockup": "#3d7eff #fff 600 32px radius 9",
+  "build": "#4c8dff #06122b 400 (name 600) 26px radius 6",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "top.views",
+  "view": "all",
+  "property": "group",
+  "mockup": "glass chip 40px radius 12 (CR #202124 36px)",
+  "build": "26px buttons in a 32px seg, radius 8, CR #2e2e2e",
+  "severity": "small",
+  "note": ".vseg"
+ },
+ {
+  "component": "top.views",
+  "view": "all",
+  "property": "off button",
+  "mockup": "36x32, rgba(255,255,255,.7)",
+  "build": "29x26, #8a8a8a",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "top.share",
+  "view": "all",
+  "property": "right end",
+  "mockup": "'Share' chip (icon + label, 600)",
+  "build": "'…' more button 30px",
+  "severity": "small",
+  "note": "Structural: Share chip missing; More menu extra."
+ },
+ {
+  "component": "tools.strip",
+  "view": "th",
+  "property": "size / position",
+  "mockup": "56 wide at x20, 330 tall, padding 6, gap 4",
+  "build": "52 wide at x16, 366 tall, padding 6 0, gap 2",
+  "severity": "small",
+  "note": "desk.css .shell.dv-theatre .monitor .tools"
+ },
+ {
+  "component": "tools.button",
+  "view": "all",
+  "property": "button size / radius",
+  "mockup": "42x42, radius 11",
+  "build": "36x36, radius 6",
+  "severity": "big",
+  "note": "Smaller, squarer tool buttons. desk.css .tool."
+ },
+ {
+  "component": "tools.button",
+  "view": "th",
+  "property": "picked tool",
+  "mockup": "rgba(255,255,255,.92) #111",
+  "build": "rgba(76,141,255,.16) + #6ea4ff icon",
+  "severity": "big",
+  "note": "Theatre picked tool should be the white pill. desk.css .tool[aria-pressed] inside .dv-theatre."
+ },
+ {
+  "component": "tools.button",
+  "view": "cr",
+  "property": "picked tool",
+  "mockup": "rgba(61,126,255,.18) #8fb3ff",
+  "build": "rgba(76,141,255,.16) #7aa9ff",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "tools.button",
+  "view": "all",
+  "property": "idle icon colour",
+  "mockup": "rgba(255,255,255,.8)",
+  "build": "#a8a8a8 / #9c9c9c",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "tools.button",
+  "view": "all",
+  "property": "hover",
+  "mockup": "rgba(255,255,255,.08)",
+  "build": "rgba(255,255,255,.12) Theatre / #363636 CR",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "tools.strip",
+  "view": "cr",
+  "property": "strip",
+  "mockup": "52 wide, full height to the bottom (810), #1b1c1f",
+  "build": "48 wide, stops above the transport (425 tall), #232323",
+  "severity": "small",
+  "note": "Build strip lives inside .monitor."
+ },
+ {
+  "component": "tools.strip",
+  "view": "tm",
+  "property": "presence",
+  "mockup": "tool strip stays (52 wide)",
+  "build": "tool strip gone (12px stub)",
+  "severity": "big",
+  "note": "Structural: Tracks has no tool strip in the build."
+ },
+ {
+  "component": "notes.panel",
+  "view": "th",
+  "property": "geometry",
+  "mockup": "x1048 y72, 372x808, 20px from right/bottom",
+  "build": "x1064 y68, 360x816, 16px margins",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notes.panel",
+  "view": "th",
+  "property": "radius / glass",
+  "mockup": "20px, rgba(22,22,26,.52)",
+  "build": "18px, .56",
+  "severity": "small",
+  "note": "desk.css .shell.dv-theatre .body .deskcols > .npanel"
+ },
+ {
+  "component": "notes.panel",
+  "view": "cr",
+  "property": "ground",
+  "mockup": "#1b1c1f, left line #2a2b2f, 368 wide, full height from y56",
+  "build": "#2e2e2e (lighter than the rest of the desk), 360 wide, starts under the tab row (y86)",
+  "severity": "big",
+  "note": "Build notes column is the lightest surface on the desk."
+ },
+ {
+  "component": "notes.tabs",
+  "view": "all",
+  "property": "tabs row",
+  "mockup": "no divider, padding 12 12 10 14, 54px",
+  "build": "1px bottom line, padding 0 6, 38px",
+  "severity": "small",
+  "note": "desk.css .ntabs"
+ },
+ {
+  "component": "notes.tabs",
+  "view": "all",
+  "property": "tab on",
+  "mockup": "pill rgba(255,255,255,.12), #fff 500, radius 8, padding 5 10",
+  "build": "Theatre: no fill; CR: #232323; 600; radius 6",
+  "severity": "small",
+  "note": ".ntab[aria-selected]"
+ },
+ {
+  "component": "notes.tabs",
+  "view": "all",
+  "property": "count",
+  "mockup": "plain bold '5' in the label",
+  "build": "amber pill (#f2b84b on .14) in Geist Mono",
+  "severity": "small",
+  "note": ".ntab .n"
+ },
+ {
+  "component": "notes.tabs",
+  "view": "all",
+  "property": "right end",
+  "mockup": "Filter + fold icons (32px)",
+  "build": "'All ⌄' select; no fold icon",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notes.group-heading",
+  "view": "all",
+  "property": "section heading",
+  "mockup": "12px 400 rgba(255,255,255,.55)",
+  "build": "13px 500 #8a8a8a",
+  "severity": "small",
+  "note": ".ngrp"
+ },
+ {
+  "component": "notes.card",
+  "view": "all",
+  "property": "fill",
+  "mockup": "rgba(255,255,255,.065), border .1",
+  "build": "rgba(255,255,255,.03) (--tint), border rgba(255,255,255,.12) / #3a3a3a",
+  "severity": "big",
+  "note": "Cards nearly vanish on the build's glass. desk.css .npanel .note."
+ },
+ {
+  "component": "notes.card",
+  "view": "all",
+  "property": "radius / padding",
+  "mockup": "14px / 11px 12px",
+  "build": "12px / 10px 10px 10px 8px",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notes.card",
+  "view": "all",
+  "property": "layout",
+  "mockup": "avatar · name · time · chip on one line, body under it (72px tall)",
+  "build": "done-circle column + avatar line + extra sub-line (scope) + body at 15px (111px tall)",
+  "severity": "big",
+  "note": "Build cards are 50% taller; the done circle and sub-line are build features but push the card out of shape."
+ },
+ {
+  "component": "notes.card",
+  "view": "cr",
+  "property": "hover",
+  "mockup": "no hover",
+  "build": "#363636 fill",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notes.card-avatar",
+  "view": "all",
+  "property": "avatar",
+  "mockup": "24px, #3d7eff, white 11px 700",
+  "build": "22px, #4c8dff, navy 11px 700",
+  "severity": "small",
+  "note": ".nav"
+ },
+ {
+  "component": "notes.card-name",
+  "view": "all",
+  "property": "name",
+  "mockup": "13px 600 #fff",
+  "build": "14px 600 #e8e8e8",
+  "severity": "small",
+  "note": ".nby"
+ },
+ {
+  "component": "notes.card-time",
+  "view": "all",
+  "property": "timecode",
+  "mockup": "Geist Mono 12px 400 rgba(255,255,255,.55), '00:17.20'",
+  "build": "Geist Mono 13px 500 blue #7aa9ff/#6ea4ff",
+  "severity": "big",
+  "note": "Blue timecodes are look C's; round 2 uses grey. styles.css .nt .t."
+ },
+ {
+  "component": "notes.card-mark",
+  "view": "all",
+  "property": "mark label",
+  "mockup": "part of the grey timecode run ('00:12.40 · Box 1'), 12px",
+  "build": "separate .nmk, mono 13px #8a8a8a",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notes.card-chip",
+  "view": "all",
+  "property": "Fixed / Kept chip",
+  "mockup": "11.5px 600, rgba(127,224,168,.16) / #9ff0c0",
+  "build": "12px 600, rgba(85,192,130,.14) / #55c082 (.nbadge.nchip)",
+  "severity": "small",
+  "note": "From CSS; demo has no fixed notes."
+ },
+ {
+  "component": "notes.card-chip",
+  "view": "all",
+  "property": "New chip",
+  "mockup": "grey pill rgba(255,255,255,.13), 11.5px 600",
+  "build": "none",
+  "severity": "small",
+  "note": "Structural: no 'New' chip."
+ },
+ {
+  "component": "notes.card-body",
+  "view": "all",
+  "property": "note text",
+  "mockup": "13.5px #fff, line 1.4",
+  "build": "15px #e8e8e8, line 1.45",
+  "severity": "big",
+  "note": "styles.css .nx; biggest single type jump."
+ },
+ {
+  "component": "notes.to-check",
+  "view": "all",
+  "property": "to-check card",
+  "mockup": "rgba(255,210,87,.09), border rgba(255,210,87,.32)",
+  "build": "--todo-soft rgba(242,184,75,.14), --todo-line .55",
+  "severity": "small",
+  "note": ".npanel .note.tocheck (from CSS)"
+ },
+ {
+  "component": "notes.done-dot",
+  "view": "all",
+  "property": "done control",
+  "mockup": "none",
+  "build": "22px amber ring (.chk)",
+  "severity": "small",
+  "note": "Build feature; amber ring on every card adds a column of colour."
+ },
+ {
+  "component": "notes.sendbar",
+  "view": "all",
+  "property": "send bar",
+  "mockup": "one row: agent left, 'Send 2 notes' right; 58-63px; no line in CR",
+  "build": "agent+toggle row, full-width Send with count badge, 'Auto:' line; 93px; top line",
+  "severity": "big",
+  "note": "desk.css .nfoot."
+ },
+ {
+  "component": "notes.send",
+  "view": "th",
+  "property": "Send button",
+  "mockup": "#3d7eff, white 600, radius 12, padding 10 16, auto width",
+  "build": "#4c8dff, navy, radius 6, 32px, full width",
+  "severity": "big",
+  "note": ".nfoot .sendbtn"
+ },
+ {
+  "component": "notes.send",
+  "view": "cr",
+  "property": "Send button",
+  "mockup": "radius 8, padding 8 14",
+  "build": "radius 6, 32px full width",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notes.agent",
+  "view": "all",
+  "property": "agent picker",
+  "mockup": "sparkle + 'Claude Code ⌄', 13px rgba(255,255,255,.75)",
+  "build": "'Send to AI · Claude Code ⌄' 13px 500 #a8a8a8 + switch",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notefield",
+  "view": "th",
+  "property": "dock field",
+  "mockup": "38px, radius 12, rgba(255,255,255,.1), placeholder rgba(255,255,255,.6), mic + pen buttons 28px rgba(255,255,255,.13) radius 8",
+  "build": "38px, radius 12, .1 (match); 'This frame' select inside; pen 26px no fill; blue send arrow 24px",
+  "severity": "small",
+  "note": "Close. Field buttons lost their fill. desk.css .dcomp."
+ },
+ {
+  "component": "notefield",
+  "view": "th",
+  "property": "width",
+  "mockup": "574px (ends before the volume icon)",
+  "build": "511px (volume slider + fullscreen take the room)",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "notefield",
+  "view": "cr",
+  "property": "panel-foot field",
+  "mockup": "one 64px box #232428, border #34363c, radius 11: placeholder on top, mic + pen + ↵ along the foot",
+  "build": "target row ('This frame ⌄ 00:00:00:00 · 01 Shot 1') above a 64px textarea #232323 radius 6 with a blue send button",
+  "severity": "big",
+  "note": "desk.css .npanel .comp / .cbox."
+ },
+ {
+  "component": "transport",
+  "view": "th",
+  "property": "play",
+  "mockup": "34px white circle, #111 icon",
+  "build": "34x30 rounded square rgba(255,255,255,.07), white icon",
+  "severity": "big",
+  "note": "desk.css .transport .btn.tplay."
+ },
+ {
+  "component": "transport",
+  "view": "th",
+  "property": "prev / next",
+  "mockup": "34px circles",
+  "build": "30px rounded squares",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "transport",
+  "view": "th",
+  "property": "timecode",
+  "mockup": "Geist Mono 14px 400 #fff, '00:12.40 / 00:31.00', dur .5",
+  "build": "Geist Mono 14px 500, letter-spacing -.14px, dur 13px #8a8a8a",
+  "severity": "small",
+  "note": ".transport .tc"
+ },
+ {
+  "component": "transport",
+  "view": "cr",
+  "property": "order",
+  "mockup": "prev/play/next, timecode, meter, Balance, volume, left-aligned",
+  "build": "timecode far left, controls centred, meter + Balance + volume slider + fullscreen right",
+  "severity": "big",
+  "note": "Structural layout of the transport row."
+ },
+ {
+  "component": "transport",
+  "view": "cr",
+  "property": "timecode colour",
+  "mockup": "#7fa8ff",
+  "build": "#e8e8e8",
+  "severity": "big",
+  "note": ".shell.dv-cutting .transport .tc"
+ },
+ {
+  "component": "transport",
+  "view": "cr",
+  "property": "row",
+  "mockup": "38px, line #26272b",
+  "build": "42px, lines top+bottom #3a3a3a",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "transport",
+  "view": "cr",
+  "property": "play",
+  "mockup": "30x28 transparent",
+  "build": "34x30 #2e2e2e",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "transport.meter",
+  "view": "cr",
+  "property": "meter",
+  "mockup": "Geist Mono 12px, values 500 #e6e6e8, units #8b8d93",
+  "build": "Geist 13px, values 600, plus '-6 dB under VO'",
+  "severity": "small",
+  "note": ".tloud"
+ },
+ {
+  "component": "transport.balance",
+  "view": "cr",
+  "property": "Balance",
+  "mockup": "#2a2c31, 12px 600, radius 8, padding 4 10",
+  "build": "transparent, 1px border, 13px 400, radius 4",
+  "severity": "small",
+  "note": ".tloud .tbal"
+ },
+ {
+  "component": "ruler",
+  "view": "th",
+  "property": "height",
+  "mockup": "18px",
+  "build": "34px",
+  "severity": "small",
+  "note": "desk.css .shell.dv-theatre .deskpanel .ruler"
+ },
+ {
+  "component": "ruler",
+  "view": "all",
+  "property": "ticks",
+  "mockup": "full-height 1px line before each label, rgba(255,255,255,.15) / #2b2c30",
+  "build": "short 5/9px ticks at the foot plus minor ticks",
+  "severity": "small",
+  "note": ".rtick"
+ },
+ {
+  "component": "ruler",
+  "view": "all",
+  "property": "tick label",
+  "mockup": "10.5px (CR 11px) rgba(255,255,255,.5) / #6b6d73",
+  "build": "12px #8a8a8a",
+  "severity": "small",
+  "note": ".rlbl"
+ },
+ {
+  "component": "ruler.markers",
+  "view": "th",
+  "property": "marker",
+  "mockup": "14px circle #ffd257 on the ruler line",
+  "build": "10px circle #f2b84b with ring",
+  "severity": "small",
+  "note": ".ruler .mk"
+ },
+ {
+  "component": "ruler.markers",
+  "view": "cr",
+  "property": "marker",
+  "mockup": "12x16 drop (radius 2 2 6 6) #ffd257 in the ruler",
+  "build": "10px circle in a separate 26px marker band with a box",
+  "severity": "big",
+  "note": "CR ruler grows to 52px with its own marker lane."
+ },
+ {
+  "component": "ruler.range",
+  "view": "all",
+  "property": "range mark",
+  "mockup": "green bar rgba #7fe0a8 6px",
+  "build": "boxed span in the marker band",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "playhead",
+  "view": "th",
+  "property": "playhead",
+  "mockup": "#fff 2px, triangle head",
+  "build": "#e8e8e8, radius 2, round head",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "tracks.order",
+  "view": "cr",
+  "property": "row order",
+  "mockup": "Picture, Voice, Music, Effects",
+  "build": "Voice, Music, Effects, Picture (+ zoom row)",
+  "severity": "big",
+  "note": "Structural."
+ },
+ {
+  "component": "tracks.head",
+  "view": "cr",
+  "property": "head",
+  "mockup": "168 wide, #1d1e21, right line #2b2c30",
+  "build": "272 wide, transparent, line #3a3a3a",
+  "severity": "big",
+  "note": ".thead/.shead"
+ },
+ {
+  "component": "tracks.head",
+  "view": "cr",
+  "property": "swatch",
+  "mockup": "4x18 bar radius 2 (#2fa596 voice)",
+  "build": "8x8 square radius 2 (#3fb7a6)",
+  "severity": "small",
+  "note": ".strack .shead .sw"
+ },
+ {
+  "component": "tracks.head",
+  "view": "cr",
+  "property": "name",
+  "mockup": "13px 600 #c9cbd0",
+  "build": "14px 600 #9c9c9c",
+  "severity": "small",
+  "note": ".shead .snm"
+ },
+ {
+  "component": "tracks.head",
+  "view": "cr",
+  "property": "level",
+  "mockup": "Geist Mono 11px #6b6d73 next to the name ('−9.5')",
+  "build": "slider + '0.0 dB' 13px 500 #8a8a8a",
+  "severity": "small",
+  "note": "Slider is a build feature."
+ },
+ {
+  "component": "tracks.head",
+  "view": "cr",
+  "property": "M / S",
+  "mockup": "20x18, radius 4, #2b2c30, 10px #a9abb1",
+  "build": "22x22, radius 6, #2e2e2e, 13px #8a8a8a",
+  "severity": "small",
+  "note": ".shead .ms"
+ },
+ {
+  "component": "tracks.rows",
+  "view": "cr",
+  "property": "heights",
+  "mockup": "ruler 26, Picture 64, Voice 46, Music 46, Effects 34",
+  "build": "ruler 52, Voice 77, Music 77, Effects 31, Picture 47",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "tracks.clip",
+  "view": "cr",
+  "property": "clip fill",
+  "mockup": "tinted: voice #1b5f57, music #3f3470, fx #6a4614 + 2px inset top line in the track colour",
+  "build": "grey #2e2e2e, 1px #4a4a4a border + 2px left border in the track colour",
+  "severity": "big",
+  "note": "Biggest timeline difference: mockup clips are coloured blocks. desk.css .sblock."
+ },
+ {
+  "component": "tracks.clip",
+  "view": "cr",
+  "property": "label",
+  "mockup": "11px 600 #e5fffa top-left",
+  "build": "14px 400 #8a8a8a",
+  "severity": "small",
+  "note": ".sblock .slbl"
+ },
+ {
+  "component": "tracks.clip",
+  "view": "cr",
+  "property": "waveform",
+  "mockup": "#5fe0cc / #a995ff / #ffbd5c, 62% height at the clip foot",
+  "build": "track colour #3fb7a6 / #a184e6 bars, full height, centred",
+  "severity": "small",
+  "note": ".strack .wave"
+ },
+ {
+  "component": "tracks.slim",
+  "view": "th",
+  "property": "slim lanes",
+  "mockup": "#47d6c1 / #9f86ff / #f2a53a, 10px, radius 3",
+  "build": "--vo #3fb7a6 / --music #a184e6 / --sfx #e0993c",
+  "severity": "small",
+  "note": "Build colours are duller. desk.css .dock.slim .strack .sblock."
+ },
+ {
+  "component": "tracks.picture",
+  "view": "th",
+  "property": "shots",
+  "mockup": "radius 6, 1.5px rgba(0,0,0,.6) border, 2px gaps",
+  "build": "radius 4, 1px light grey border, no gap",
+  "severity": "small",
+  "note": ".pblock.pthumb"
+ },
+ {
+  "component": "tracks.picture",
+  "view": "cr",
+  "property": "shot label",
+  "mockup": "Geist Mono 11px 600 on rgba(0,0,0,.55)",
+  "build": "Geist Mono 13px 500 on rgba(0,0,0,.6)",
+  "severity": "small",
+  "note": ".pblock.pthumb .plbl"
+ },
+ {
+  "component": "tracks.picture",
+  "view": "cr",
+  "property": "picture row",
+  "mockup": "64px, head 'Picture' + '9 shots'",
+  "build": "47px, at the bottom",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "legend",
+  "view": "th",
+  "property": "legend",
+  "mockup": "12px rgba(255,255,255,.62), 18px tall",
+  "build": "13px #a8a8a8, 32px tall",
+  "severity": "small",
+  "note": ".dlegend"
+ },
+ {
+  "component": "dock",
+  "view": "th",
+  "property": "geometry",
+  "mockup": "x96, 932x200, 20 from the bottom, radius 20, padding 12 16",
+  "build": "x84, 964x206, 16 from the bottom, radius 18, padding 0",
+  "severity": "small",
+  "note": ".shell.dv-theatre .tl > .dock"
+ },
+ {
+  "component": "monitor",
+  "view": "cr",
+  "property": "box",
+  "mockup": "#0f1012 with 1px #2a2b2f; picture inset 16px",
+  "build": "#0d0d0d, no border; picture radius 4",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "monitor.titlebar",
+  "view": "cr",
+  "property": "title bar",
+  "mockup": "34px, 12px, line #222326",
+  "build": "28px, 13px, line #3a3a3a",
+  "severity": "small",
+  "note": ".monbar"
+ },
+ {
+  "component": "monitor",
+  "view": "cr",
+  "property": "height",
+  "mockup": "510px (dock starts at y600)",
+  "build": "425px (dock starts at y511)",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "review-tabs",
+  "view": "cr",
+  "property": "row",
+  "mockup": "34px, #17181a, under the notes panel only (1072 wide)",
+  "build": "42px, body #1b1b1b, full width",
+  "severity": "small",
+  "note": ".rtabrow"
+ },
+ {
+  "component": "review-tabs",
+  "view": "cr",
+  "property": "tab on",
+  "mockup": "#2a2b30 #fff 500 radius 9",
+  "build": "#2e2e2e #e8e8e8 600 radius 6",
+  "severity": "small",
+  "note": ".rtabs .tab[aria-selected]"
+ },
+ {
+  "component": "review-tabs",
+  "view": "cr",
+  "property": "new marker",
+  "mockup": "6px #e7b23a dot after the label",
+  "build": "'2 new' mono text + superscript #f2b84b dot",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "bin",
+  "view": "cr",
+  "property": "panel",
+  "mockup": "#1b1c1f, 232 wide",
+  "build": "#232323, 232 wide",
+  "severity": "small",
+  "note": ".cbin"
+ },
+ {
+  "component": "bin",
+  "view": "cr",
+  "property": "row on",
+  "mockup": "#2a2f3c",
+  "build": "rgba(76,141,255,.16)",
+  "severity": "small",
+  "note": ".cbrow.on"
+ },
+ {
+  "component": "bin",
+  "view": "cr",
+  "property": "heading",
+  "mockup": "11.5px 600 #8b8d93",
+  "build": "13px 600 #8a8a8a",
+  "severity": "small",
+  "note": ".cbin .cbh"
+ },
+ {
+  "component": "bin",
+  "view": "cr",
+  "property": "row meta",
+  "mockup": "11.5px #8b8d93",
+  "build": "13px #8a8a8a",
+  "severity": "small",
+  "note": ""
+ },
+ {
+  "component": "bin",
+  "view": "cr",
+  "property": "Made from",
+  "mockup": "card #242529 border #303136 radius 8 under the cuts",
+  "build": "missing",
+  "severity": "big",
+  "note": "Structural."
+ },
+ {
+  "component": "toast",
+  "view": "all",
+  "property": "toast",
+  "mockup": "top-centre (y66-80), glass rgba(14,14,16,.82) blur 14, border .14, radius 12, 13px 500 #fff",
+  "build": "bottom-centre (y818), solid #2e2e2e, no border, shadow, radius 6, 15px 400",
+  "severity": "big",
+  "note": "styles.css .toast."
+ },
+ {
+  "component": "tooltip",
+  "view": "all",
+  "property": "tooltip",
+  "mockup": "native title only",
+  "build": "#000 pill, 13px 500 white, radius 5",
+  "severity": "small",
+  "note": "Build extra; fine."
+ },
+ {
+  "component": "status",
+  "view": "cr",
+  "property": "status bar",
+  "mockup": "none",
+  "build": "26px bar '16:9 25 fps v2 … v0.24.3'",
+  "severity": "small",
+  "note": "Structural extra."
+ },
+ {
+  "component": "takes.row",
+  "view": "cr",
+  "property": "take row",
+  "mockup": "40px, head 210 #1d1e21, grouped under 20px headings",
+  "build": "33px, head 420 transparent, headings hidden",
+  "severity": "small",
+  "note": ".take"
+ },
+ {
+  "component": "takes.clip",
+  "view": "cr",
+  "property": "take clip",
+  "mockup": "tinted (#1b5f57 + inset top)",
+  "build": "grey #2e2e2e; dimmed .5",
+  "severity": "big",
+  "note": "Same clip fill issue as the tracks."
+ },
+ {
+  "component": "takes.clip",
+  "view": "th",
+  "property": "take clip",
+  "mockup": "rgba(71,214,193,.2) + #5fe0cc wave",
+  "build": "rgba(255,255,255,.07) grey",
+  "severity": "big",
+  "note": ""
+ },
+ {
+  "component": "takes.radio",
+  "view": "cr",
+  "property": "radio",
+  "mockup": "15px, 2px #6b6d73; on #3d7eff with a 7px dot",
+  "build": "18px, 2px #4a4a4a; on #4c8dff",
+  "severity": "small",
+  "note": ".kpick"
+ },
+ {
+  "component": "takes.use",
+  "view": "all",
+  "property": "Use",
+  "mockup": "11.5px 600, radius 7, border rgba(255,255,255,.2)",
+  "build": "13px 600, 22px, radius 6, border #4a4a4a",
+  "severity": "small",
+  "note": ".takes .kuse"
+ },
+ {
+  "component": "takes.in-use",
+  "view": "all",
+  "property": "In use",
+  "mockup": "11.5px 600 #8fb3ff",
+  "build": "13px 600 #7aa9ff",
+  "severity": "small",
+  "note": ".takes .kinuse"
+ },
+ {
+  "component": "review-flyout",
+  "view": "th",
+  "property": "flyout",
+  "mockup": "rgba(20,20,24,.86) blur 22, radius 14, shadow .7",
+  "build": "rgba(14,14,16,.6) blur 22 saturate 1.4, radius 12, shadow .6",
+  "severity": "small",
+  "note": ".rvfly"
+ },
+ {
+  "component": "inspector",
+  "view": "tm",
+  "property": "inspector",
+  "mockup": "210px panel on top: Level / Fade in / Fade out / Picked keyframe cards, Add keyframe, Ease/Linear/Hold",
+  "build": "none",
+  "severity": "big",
+  "note": "Structural; left out on purpose in the build (no automation data)."
+ }
+]

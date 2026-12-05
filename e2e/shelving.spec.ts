@@ -231,7 +231,7 @@ test("the Film menu lists every film in play by number, however many, and the to
   // The last opens from the list, and the bar stays one line.
   await inPlayRows(page).last().click();
   await expect(currentFilm(page)).toHaveText("Hotel");
-  expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(50);
+  expect((await page.locator("header.top").boundingBox())!.height).toBeLessThan(60); // one line: 56 px since task L (4 Dec 2026)
   // Typing a film's number in the open menu goes to it.
   await openFilms(page);
   await page.keyboard.press("3");
@@ -312,7 +312,8 @@ test("Undo goes back to the film only when the restore worked", async ({ page, r
   });
   await shelveCurrent(page);
   await expect(currentFilm(page)).toHaveText("Cutdown");
-  await page.getByRole("button", { name: "Undo" }).click();
+  // The toast's Undo, not the tool strip's (round 3, task N).
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
   // The restore failed: Hero is still shelved, and you are still on the film you were moved to, not on a view-only Hero.
   await expect(page.getByText("Could not restore")).toBeVisible();
   await expect(page.locator(".shbanner")).toHaveCount(0);
@@ -330,9 +331,9 @@ test("the shelved banner is only on the tabs that are view-only", async ({ page,
   await videoReady(page);
   await expect(page.locator(".shbanner")).toBeVisible();
   // Assets has nothing read-only about it.
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".shbanner")).toHaveCount(0);
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(page.locator(".shbanner")).toBeVisible();
 });
 

@@ -103,6 +103,11 @@ export const FinalSchema = fileObject({
 });
 export type Final = z.infer<typeof FinalSchema>;
 
+// What a cut was made from (`source` below). Its limits are checked where it comes in (the route), as a label's are, so a
+// hand-edited file with a longer one still loads.
+export const VersionSourceSchema = fileObject({ file: z.string().optional(), commit: z.string().optional() });
+export type VersionSource = z.infer<typeof VersionSourceSchema>;
+
 export const VersionSchema = z.preprocess(migrateVersion, fileObject({
     id,
     file: z.string().min(1),
@@ -127,6 +132,10 @@ export const VersionSchema = z.preprocess(migrateVersion, fileObject({
     // §42.4: set when this cut is a final render: the checks the agent ran on it and where it was delivered. It is Final
     // when every check passed; otherwise it stays a preview, and the failed checks say why. Absent on a preview.
     final: FinalSchema.nullable().optional(),
+    // Red, 4 Dec 2026 (desk views round 3): what the cut was made from, when the agent says: `file`, the source it
+    // rendered (an HTML page, a project or edit file; a project path when it is inside the project), and `commit`, the
+    // commit it was rendered from. The Cuts bin and Assets show it as Made from. Absent on every older cut.
+    source: VersionSourceSchema.optional(),
   })
   .superRefine((v, ctx) => {
     // One shape per ratio: no two formats share an id, and none repeats the primary's.
@@ -324,11 +333,32 @@ export const BoxSchema = fileObject({
   h: z.number().min(0).max(1),
 });
 
-// §25.4: a point on an image, as fractions of it. Only a note on a visual has one.
+// §25.4: a point on an image, as fractions of it. A note on a visual or a storyboard shot has one, and (Red, 4 Dec 2026:
+// Point) a note on a cut, as a box is.
 export const PinSchema = fileObject({
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
 });
+
+/** Red, 4 Dec 2026 (Draw): the most strokes in one drawing, and the most points in one stroke (the desk simplifies them). */
+export const DRAWING_MAX_STROKES = 24;
+export const STROKE_MAX_POINTS = 400;
+/** Red, 4 Dec 2026 (pen colours): the pen's three colours, so a note can say "in the green circle do this, in the blue one that". */
+export const PEN_COLORS = ["green", "red", "blue"] as const;
+export const PenColorSchema = z.enum(PEN_COLORS);
+export type PenColor = z.infer<typeof PenColorSchema>;
+// Red, 4 Dec 2026: freehand strokes on a cut's frame, as fractions of the picture: [x, y] points, several strokes one drawing.
+// Each stroke keeps the colour it was drawn in (`colors`, one per stroke); a drawing from before has none and is drawn in
+// the desk's mark colour.
+export const DrawingSchema = fileObject({
+  strokes: z.array(z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(1).max(STROKE_MAX_POINTS)).min(1).max(DRAWING_MAX_STROKES),
+  colors: z.array(PenColorSchema).max(DRAWING_MAX_STROKES).optional(),
+}).superRefine((d, ctx) => {
+  if (d.colors !== undefined && d.colors.length !== d.strokes.length) {
+    ctx.addIssue({ code: "custom", path: ["colors"], message: "one colour for each stroke" });
+  }
+});
+export type Drawing = z.infer<typeof DrawingSchema>;
 
 // §14.5/§17.1: a range note on an audio tab can carry up to four quick marks. Louder/quieter
 // need a dB amount (chosen from 1, 2, 3, 6 or 9 in the UI, 3 the default); rise/fall never carry
@@ -392,8 +422,10 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
     text: z.string().trim().min(1).max(4000),
     box: BoxSchema.nullable().default(null),
     pin: PinSchema.nullable().default(null),
+    // Red, 4 Dec 2026 (Draw): freehand strokes on a cut's frame. Absent on notes from before, and on every other kind of note.
+    drawing: DrawingSchema.nullable().optional(),
     grab: z.string().nullable().default(null),
-    // §42.2: the frame a Picture note was made on, with its box outlined, saved by Rushes for the agent (never shown on
+    // §42.2: the frame a Picture note was made on, with its box (pin or drawing) marked, saved by Rushes for the agent (never shown on
     // the card or in Assets): ".rushes/frames/<note>.png". Absent until it is saved, and on notes from before.
     markedFrame: z.string().nullable().optional(),
     // §42.3: made while the Live preview was on screen, ahead of the note's version (the newest cut then). Moves to the
@@ -430,8 +462,12 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
       ctx.addIssue({ code: "custom", path: ["scope"], message: "a whole-track note has no t or tOut" });
 
     // §25.4: an image has no time, and a note on one is a region, a point or the whole image.
-    if (n.pin !== null && n.stage !== "visuals" && n.stage !== "storyboard") ctx.addIssue({ code: "custom", path: ["pin"], message: "a point on an image belongs to a note on a visual or a storyboard shot" });
+    // Red, 4 Dec 2026 (Point): a pin goes on a cut's frame too.
+    if (n.pin !== null && n.stage !== "visuals" && n.stage !== "storyboard" && n.stage !== "picture") ctx.addIssue({ code: "custom", path: ["pin"], message: "a point belongs to a note on a cut, a visual or a storyboard shot" });
     if (n.pin !== null && n.box !== null) ctx.addIssue({ code: "custom", path: ["pin"], message: "a note is a region or a point, not both" });
+    // Red, 4 Dec 2026 (Draw): a drawing is on a cut's frame, and a note has one mark at most: a box, a pin or a drawing.
+    if (n.drawing != null && n.stage !== "picture") ctx.addIssue({ code: "custom", path: ["drawing"], message: "a drawing belongs to a note on a cut" });
+    if (n.drawing != null && (n.box !== null || n.pin !== null)) ctx.addIssue({ code: "custom", path: ["drawing"], message: "a note has one mark: a box, a pin or a drawing" });
     if (n.stage === "visuals" && n.scope !== "whole") ctx.addIssue({ code: "custom", path: ["scope"], message: "a note on a visual has no time" });
     if (n.stage === "storyboard" && n.scope !== "whole") ctx.addIssue({ code: "custom", path: ["scope"], message: "a note on a storyboard shot has no time" });
     if (n.marks.length > 0 && !MARK_STAGES.includes(n.stage)) {
@@ -455,10 +491,22 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
 export type Note = z.infer<typeof NoteSchema>;
 export type Guest = z.infer<typeof GuestSchema>;
 
+// Red, 4 Dec 2026 ("Add a little cross that removes it"): a note the user removed, kept whole with where it stood in the
+// list, so Undo puts back exactly that note (same id, same fields) at the same place. Only the newest few are kept
+// (REMOVED_KEEP, notes.ts). Never served to the desk or the agent: to them a removed note is simply not there.
+export const RemovedNoteSchema = fileObject({
+  note: NoteSchema,
+  at: z.string(),
+  index: z.number().int().nonnegative(),
+});
+export type RemovedNote = z.infer<typeof RemovedNoteSchema>;
+
 export const NotesFileSchema = fileObject({
   schema: z.literal(1),
   rev: z.number().int().nonnegative(),
   notes: z.array(NoteSchema).default([]),
+  // Absent until the first note is removed, and on every older file.
+  removed: z.array(RemovedNoteSchema).optional(),
 });
 export type NotesFile = z.infer<typeof NotesFileSchema>;
 
@@ -664,6 +712,13 @@ export const LogFileReadSchema = z.preprocess(tolerantLog, LogFileSchema);
 // §24 step 2: what Rushes remembers about brief.md, which is itself the file of record. `baseline` is the
 // text the last time someone other than the dashboard wrote it (the agent's version: the "Current" column),
 // and `seen` is the hash of the text Rushes last looked at, so a change made behind its back is noticed.
+// Red, 4 Dec 2026 (desk views round 3): when the brief was last approved on the desk, and how many times it has been, so an
+// approved brief shows its version ("v2", its second approval) and the day. Absent until the desk first approves it, and
+// on the storyboard's file, which keeps the same shape. Cleared when the brief reopens.
+const APPROVAL = {
+  approvedAt: z.string().max(40).nullable().optional(),
+  approvals: z.number().int().nonnegative().optional(),
+};
 export const BriefStateSchema = fileObject({
   schema: z.literal(1),
   rev: z.number().int().nonnegative(),
@@ -671,7 +726,8 @@ export const BriefStateSchema = fileObject({
   seen: z.string().max(64).default(""),
   // §31.3: every other film's own baseline and hash, keyed by video id. The first film's are the top-level two, so a
   // project with one film keeps the same file.
-  films: z.record(id, fileObject({ baseline: z.string().max(1_000_000).default(""), seen: z.string().max(64).default("") })).optional(),
+  films: z.record(id, fileObject({ baseline: z.string().max(1_000_000).default(""), seen: z.string().max(64).default(""), ...APPROVAL })).optional(),
+  ...APPROVAL,
 });
 export type BriefState = z.infer<typeof BriefStateSchema>;
 

@@ -1,5 +1,6 @@
 // §27, 5.2: the top bar, one line of 44 px. Left to right: the logo and the project's name, the Film menu, the Cut menu;
-// the workspaces centred; at the right, the agent's chip while it has a run (§28), the notes panel's toggle and More.
+// the workspaces centred; at the right, the agent's chip while it has a run (§28), the notes panel's toggle and More. In
+// the desk views the notes toggle sits in the view switch's group of toggles instead (Red, 4 Dec 2026, the mockup's).
 // §40: Share sits before the agent's chip when the desk has Rushes Cloud.
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
@@ -41,6 +42,8 @@ export interface TopBarProps {
   film: ComponentChildren;
   cut: ComponentChildren;
   workspaces: ComponentChildren;
+  /** The cut's view switch (Theatre, Cutting room, Timeline), first on the right, where a cut is on screen. */
+  view?: ComponentChildren;
   /** §40: Share (ShareMenu), first on the right; renders nothing without Rushes Cloud. */
   share?: ComponentChildren;
   /** §28: the agent's chip (AgentChip), before the notes toggle. */
@@ -50,22 +53,26 @@ export interface TopBarProps {
   more: ComponentChildren;
 }
 
-export function TopBar({ barRef, project, projectId, film, cut, workspaces, share, agent, notesToggle, more }: TopBarProps) {
+export function TopBar({ barRef, project, projectId, film, cut, workspaces, view, share, agent, notesToggle, more }: TopBarProps) {
   const left = useRef<HTMLDivElement>(null);
   useTight(left, barRef);
   return (
     <header class="top" ref={barRef}>
       <div class="tleft" ref={left}>
-        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>
-        <span class="proj" data-tip={projectId ? `${project} · ${projectId}` : project}>
-          <span class="pname">{project}</span>
-          {projectId && <span class="pid vh"> {projectId}</span>}
+        {/* Task T (design package, Red 4 Dec 2026): the logo, the project and the film are one chip in Theatre, the cut
+            another. Elsewhere the wrapper takes no box of its own (display: contents). */}
+        <span class="tproj">
+          <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>
+          <span class="proj" data-tip={projectId ? `${project} · ${projectId}` : project}>
+            <span class="pname">{project}</span>
+            {projectId && <span class="pid vh"> {projectId}</span>}
+          </span>
+          {film}
         </span>
-        {film}
         {cut}
       </div>
       {workspaces}
-      <div class="tright">{share}{agent}{notesToggle}{more}</div>
+      <div class="tright">{view}{share}{agent}{notesToggle}{more}</div>
     </header>
   );
 }

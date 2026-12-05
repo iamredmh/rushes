@@ -8,8 +8,10 @@
 import { createContext, type RefObject } from "preact";
 import { localStore, recall, remember } from "../../changelog.js";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
-import { footLine, revealText } from "../../agent.js";
+import { revealText } from "../../agent.js";
 import { toCheck } from "../../desk.js";
+import { lastVisit } from "../../noteCards.js";
+import { projectId } from "../../api.js";
 import { AgentRow, type AgentPanel } from "../agent/AgentRow.js";
 import { AskCards } from "../agent/AskCard.js";
 import { LiveStrip } from "../agent/LiveStrip.js";
@@ -19,10 +21,11 @@ import { Icon } from "../Icon.js";
 import type { Rule } from "../../types.js";
 import { type Filter, NoteFilterMenu, Notes, type NotesProps } from "../Notes.js";
 import { ActivityList, type ActivityListProps } from "./ActivityList.js";
+import { PicksTab, type PicksTabProps } from "./PicksTab.js";
 import { ProxiesTab, type ProxiesTabProps } from "./ProxiesTab.js";
 
-/** The panel's width: 360 px until dragged (Red, 16 Nov: room for the notes), kept between these. */
-export const PANEL_WIDTH = 360;
+/** The panel's width: 368 px until dragged (the mockup's, design package task L; Red, 16 Nov: room for the notes), kept between these. */
+export const PANEL_WIDTH = 368;
 export const PANEL_MIN = 240;
 export const PANEL_MAX = 560;
 /** Below this the panel is a drawer over the work area. */
@@ -35,6 +38,8 @@ export interface PanelShared {
    *  Storyboard page, Send always carries that page's line). */
   send: {
     count: number;
+    /** Design package, task N: anything waiting is an edit rather than a note, so the button says "changes". */
+    edits?: boolean;
     always?: boolean;
     onSend(): void;
     /** I3: notes Send filed that never reached the agent (refused while Send to AI was on), and §35.7 notes the agent's
@@ -47,8 +52,11 @@ export interface PanelShared {
   unfinished?: Readonly<Record<string, string>>;
   /** §28: the Send to AI row, from the agent's status; null before the first answer and from a server without Send to AI. */
   agent: AgentPanel | null;
-  /** §36.7: the Proxies tab, after Activity: whether it is the tab on show (over Notes and Activity), and what it shows. */
+  /** §36.7: the Proxies view: whether it is on show (over Notes and Activity), and what it shows. Design package, task N:
+   *  no longer a tab; it is opened from the filter menu, as a view of the panel. */
   proxies?: { open: boolean; setOpen(open: boolean): void; view: ProxiesTabProps };
+  /** Desk views, round 3, task N: the Picks tab, after Activity, where there is a film: whether it is on show, and its rows. */
+  picks?: { open: boolean; setOpen(open: boolean): void; view: PicksTabProps };
   /** On screen: not hidden (wide), or the drawer open (narrow). */
   shown: boolean;
   /** Under 1100 px: the panel is a drawer. */
@@ -69,12 +77,14 @@ export const PanelContext = createContext<PanelShared | null>(null);
 
 /**
  * Focuses a view's note box (N, the Note tool): the panel is shown on its Notes tab first when it is hidden, the drawer
- * is closed or Activity is on show, since a box inside a hidden panel cannot take focus.
+ * is closed or Activity is on show, since a box inside a hidden panel cannot take focus. A box in the dock (desk views,
+ * Red 4 Dec 2026: Theatre, or the notes closed) is always on screen, so it just takes focus.
  */
 export function useNoteBox(box: RefObject<HTMLTextAreaElement>): () => void {
   const desk = useContext(PanelContext);
   return () => {
-    if (desk && (!desk.shown || desk.log.open || desk.proxies?.open)) desk.revealNotes(() => box.current?.focus());
+    if (box.current?.closest(".dnote")) box.current.focus();
+    else if (desk && (!desk.shown || desk.log.open || desk.proxies?.open || desk.picks?.open)) desk.revealNotes(() => box.current?.focus());
     else box.current?.focus();
   };
 }
@@ -146,24 +156,39 @@ export function useAllTabs(): [boolean, (on: boolean) => void] {
 }
 
 /** The top bar's button that hides and shows the panel (opens and closes the drawer under 1100 px). */
-const HIDE = "Hide the notes panel · \\";
+// Red, 4 Dec 2026 (round 3): N folds the notes (\\ still does).
+const HIDE = "Hide the notes panel · N";
+/** Design package, task N: the panel's own fold, at the right of its tab row (the mockup's "Fold notes away"). */
+const FOLD = "Fold notes away · N";
+const SHOW = "Show the notes panel · N";
 
-export function PanelToggle({ shown, onToggle, buttonRef }: { shown: boolean; onToggle(): void; buttonRef?: RefObject<HTMLButtonElement> }) {
-  const name = shown ? "Hide the notes panel · \\" : "Show the notes panel · \\";
+export function PanelToggle({ shown, onToggle, buttonRef, inViews = false }: {
+  shown: boolean;
+  onToggle(): void;
+  buttonRef?: RefObject<HTMLButtonElement>;
+  /** In the desk views' group of toggles, left of the view switch (Red, 4 Dec 2026), drawn as its neighbours. */
+  inViews?: boolean;
+}) {
+  const name = shown ? HIDE : SHOW;
+  // A speech bubble (Red, 4 Dec 2026, the mockup's): the Note tool keeps the note icon.
   return (
-    <button ref={buttonRef} type="button" class="ibtn ntoggle" aria-label={name} data-tip={name} aria-pressed={shown} onClick={onToggle}>
-      <Icon name="note" />
+    <button ref={buttonRef} type="button" class={inViews ? "vsx ntoggle" : "ibtn ntoggle"} aria-label={name} data-tip={name} aria-pressed={shown} onClick={onToggle}>
+      <Icon name="chat" />
     </button>
   );
 }
 
 export type NotesPanelProps = NotesProps;
 
+/** The Send button's words, as the mockup's "Send 2 notes" ("changes" when anything waiting is an edit). */
+export const sendWords = (count: number, edits: boolean): string =>
+  count > 0 ? `Send ${count} ${edits ? (count === 1 ? "change" : "changes") : count === 1 ? "note" : "notes"}` : "Send";
+
 export function NotesPanel(props: NotesPanelProps) {
   const desk = useContext(PanelContext);
   const notesTab = useRef<HTMLButtonElement>(null);
   const activityTab = useRef<HTMLButtonElement>(null);
-  const proxiesTab = useRef<HTMLButtonElement>(null);
+  const picksTab = useRef<HTMLButtonElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLElement>(null);
   const drag = useRef<{ right: number } | null>(null);
@@ -179,6 +204,9 @@ export function NotesPanel(props: NotesPanelProps) {
     el.focus();
   }, [desk?.reveal, desk?.shown]);
   if (!desk) return <Notes {...props} />;
+  // Task N: the New chip's one piece of data, this project's last visit on this device (noteCards.ts lastVisit).
+  const project = projectId();
+  const newSince = project ? lastVisit(project) : null;
   const { log, activity, send, shown, narrow, agent } = desk;
   // Send shows while something waits. The Send to AI row and its who-line stay whenever the desk knows the agent's
   // status, so the switch never vanishes under the pointer and Set up is there before the first note.
@@ -186,22 +214,24 @@ export function NotesPanel(props: NotesPanelProps) {
   // I3: notes that read "With your agent" but never reached it get their own way out, so they are never stranded.
   const again = send.again && send.again.count > 0 ? send.again : null;
   const proxies = desk.proxies;
-  type Tab = "notes" | "activity" | "proxies";
-  const tab: Tab = proxies?.open ? "proxies" : log.open ? "activity" : "notes";
+  const picks = desk.picks;
+  type Tab = "notes" | "activity" | "picks" | "proxies";
+  const tab: Tab = proxies?.open ? "proxies" : log.open ? "activity" : picks?.open ? "picks" : "notes";
   const todo = props.todoCount ?? props.notes.filter((n) => n.status === "todo").length;
   const choose = (to: Tab, focusList = true) => {
+    if (picks && picks.open !== (to === "picks")) picks.setOpen(to === "picks");
     if (to === "proxies") return proxies?.setOpen(true);
     if (proxies?.open) proxies.setOpen(false);
     if ((to === "activity") !== log.open) log.setOpen(to === "activity", focusList);
   };
-  // A radio-like tablist: the arrows move between the tabs.
-  const order: Tab[] = proxies ? ["notes", "activity", "proxies"] : ["notes", "activity"];
-  const refs: Record<Tab, typeof notesTab> = { notes: notesTab, activity: activityTab, proxies: proxiesTab };
+  // A radio-like tablist: the arrows move between the tabs. Proxies is a view the filter menu opens, not a tab (task N).
+  const order: Tab[] = ["notes", "activity", ...(picks ? ["picks" as const] : [])];
+  const refs: Record<Tab, typeof notesTab> = { notes: notesTab, activity: activityTab, picks: picksTab, proxies: notesTab };
   const onTabKey = (e: KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     e.stopPropagation();
-    const i = order.indexOf(tab);
+    const i = Math.max(0, order.indexOf(tab));
     const to = order[(i + (e.key === "ArrowRight" ? 1 : order.length - 1)) % order.length];
     choose(to, false);
     refs[to].current?.focus();
@@ -226,7 +256,18 @@ export function NotesPanel(props: NotesPanelProps) {
     return w;
   };
 
+  // Desk views, round 3, task N (Red, 4 Dec 2026): folded (\\), the panel leaves a slim tab on the window's right edge with
+  // the notes count; clicking it opens the panel again. Not under 1100 px, where the panel is a drawer the top bar opens.
+  const edge = !shown && !narrow ? (
+    <button type="button" class="nedge" aria-label={`Open notes${todo > 0 ? `, ${todo} to do` : ""}`} data-tip={SHOW} onClick={() => desk.setShown(true)}>
+      <span class="nedge-l">Notes</span>
+      {todo > 0 && <b class="nedge-n">{todo}</b>}
+    </button>
+  ) : null;
+
   return (
+    <>
+    {edge}
     <aside class={`npanel${narrow ? " drawer" : ""}`} ref={root} aria-label="Notes panel" hidden={!shown}>
       {!narrow && (
         <div
@@ -289,20 +330,21 @@ export function NotesPanel(props: NotesPanelProps) {
           >
             Activity{(log.dot || log.alert) && <span class={`cdot${log.alert ? " alert" : ""}`} aria-hidden="true" />}
           </button>
-          {proxies && (
+          {picks && (
             <button
-              ref={proxiesTab}
+              ref={picksTab}
               type="button"
               role="tab"
-              id="ntab-proxies"
+              id="ntab-picks"
               class="ntab"
-              aria-selected={tab === "proxies"}
-              aria-controls="npanel-proxies"
-              tabIndex={tab === "proxies" ? 0 : -1}
-              onClick={() => choose("proxies")}
+              aria-selected={tab === "picks"}
+              aria-controls="npanel-picks"
+              data-tip="The takes this cut uses"
+              tabIndex={tab === "picks" ? 0 : -1}
+              onClick={() => choose("picks")}
               onKeyDown={onTabKey}
             >
-              Proxies
+              Picks
             </button>
           )}
         </div>
@@ -319,21 +361,34 @@ export function NotesPanel(props: NotesPanelProps) {
             All tabs
           </button>
         )}
-        {tab === "notes" && <NoteFilterMenu filter={noteFilter} onChange={setNoteFilter} check={props.notes.filter(toCheck).length} />}
-        {narrow && (
-          <button type="button" class="ibtn" aria-label={HIDE} data-tip={HIDE} onClick={() => desk.setShown(false)}>
-            <Icon name="x" />
-          </button>
-        )}
+        {/* Design package, task N: the filter as an icon (its choice shows as a dot and in its tooltip), with Proxies in its
+            menu as a view; then the fold, as N and \\ do. */}
+        <NoteFilterMenu
+          filter={noteFilter}
+          onChange={(f) => {
+            setNoteFilter(f);
+            if (tab !== "notes") choose("notes", false);
+          }}
+          check={props.notes.filter(toCheck).length}
+          proxies={proxies ? { open: tab === "proxies", onOpen: () => choose("proxies") } : undefined}
+        />
+        <button type="button" class="ibtn nfold" aria-label={FOLD} data-tip={FOLD} onClick={() => desk.setShown(false)}>
+          <Icon name="side" />
+        </button>
       </div>
       {agent && <AskCards {...agent} />}
       {/* Hidden, never unmounted, while Activity shows: a half-typed note stays where it was. */}
       <div class="ntabpanel" role="tabpanel" id="npanel-notes" aria-labelledby="ntab-notes" hidden={tab !== "notes"}>
         {desk.rules && <RuleOffers rules={desk.rules.list} toast={desk.rules.toast} onChanged={desk.rules.onChanged} />}
-        <Notes {...props} filter={noteFilter} agent={{ status: agent?.status ?? null, onJump: activity.onJump, unfinished: desk.unfinished }} />
+        <Notes {...props} filter={noteFilter} newSince={newSince} agent={{ status: agent?.status ?? null, onJump: activity.onJump, unfinished: desk.unfinished }} />
       </div>
+      {tab === "picks" && picks && (
+        <div class="ntabpanel" role="tabpanel" id="npanel-picks" aria-labelledby="ntab-picks">
+          <PicksTab {...picks.view} />
+        </div>
+      )}
       {tab === "proxies" && proxies && (
-        <div class="ntabpanel" role="tabpanel" id="npanel-proxies" aria-labelledby="ntab-proxies">
+        <div class="ntabpanel" role="tabpanel" id="npanel-proxies" aria-label="Proxies">
           <ProxiesTab {...proxies.view} />
         </div>
       )}
@@ -346,9 +401,10 @@ export function NotesPanel(props: NotesPanelProps) {
           }} />} onEscape={() => activityTab.current?.focus()} />
         </div>
       )}
+      {/* Design package, task N: the Send bar, one row: the agent (its menu holds the Send to AI switch and what Send does
+          now) on the left, Send on the right. Send again, when there is something to send again, takes the line above. */}
       {(sendShown || agent || again) && (
         <div class={`nfoot${agent ? " agentfoot" : ""}`}>
-          {agent && <AgentRow {...agent} />}
           {again && (
             <div class={`sendagain ${again.tone}`} role="status">
               <p class="sendagain-why" dir="auto">{revealText(again.text)}</p>
@@ -357,14 +413,15 @@ export function NotesPanel(props: NotesPanelProps) {
               </button>
             </div>
           )}
+          {agent && <AgentRow {...agent} />}
           {sendShown && (
             <button ref={sendRef} type="button" class="btn primary sendbtn" aria-label={send.count > 0 ? `Send ${send.count}` : "Send"} data-tip="Notes and edits on this film not sent yet, from every tab" onClick={send.onSend}>
-              Send{send.count > 0 && <span class="count">{send.count}</span>}
+              {sendWords(send.count, !!send.edits)}
             </button>
           )}
-          {agent && <p class="awho">{footLine(agent.status)}</p>}
         </div>
       )}
     </aside>
+    </>
   );
 }

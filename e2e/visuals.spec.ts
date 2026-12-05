@@ -76,7 +76,7 @@ test("Visuals is a page with a prompt (key 7) until a visual is registered, then
   const tab = workspaceTab(page, "Visuals");
   await expect(workspaceTab(page, "Assets")).toBeVisible();
   await expect(tab).toHaveCount(0);
-  await page.keyboard.press("7");
+  await page.keyboard.press("Shift+Digit7");
   await expect(page.getByLabel("Prompt for your agent")).toHaveValue(/rushes_add_visual/);
   await withVisuals(rushes);
   await expect(tab).toBeVisible();
@@ -89,9 +89,9 @@ test("Visuals is a page with a prompt (key 7) until a visual is registered, then
 test("key 7 opens Visuals and key 8 opens Assets", async ({ page, rushes }) => {
   await withVisuals(rushes);
   await page.goto(rushes.url);
-  await page.keyboard.press("7");
+  await page.keyboard.press("Shift+Digit7");
   await expect(workspaceTab(page, "Visuals")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(workspaceTab(page, "Assets")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -544,10 +544,10 @@ test("the empty notes column says only that there are none, and the controls fol
   await withVisuals(rushes);
   await openVisuals(page, rushes);
   await expect(page.locator(".vzempty")).toHaveText("No notes yet.");
-  // Page buttons keep their shape: a vz class, and the same size they have always had.
+  // Page buttons keep their shape: a vz class, and the desk's button size (13px since the design package, task A).
   const next = page.getByRole("button", { name: "Next page" });
   await expect(next).toHaveClass(/vzpill/);
-  expect(await next.evaluate((el) => { const s = getComputedStyle(el); return [s.height, s.borderTopLeftRadius, s.fontSize]; })).toEqual(["36px", "999px", "15px"]);
+  expect(await next.evaluate((el) => { const s = getComputedStyle(el); return [s.height, s.borderTopLeftRadius, s.fontSize]; })).toEqual(["36px", "999px", "13px"]);
   // The plain page buttons are quiet (secondary text colour, medium weight), as they were when a shared class styled them.
   const quiet = page.getByRole("button", { name: "Full screen" }).first();
   expect(

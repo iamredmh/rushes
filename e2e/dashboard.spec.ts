@@ -61,7 +61,7 @@ test("a locked tab opens, explains itself and offers a prompt for your agent (lo
   // 4. Press 4, the Music key, from elsewhere: the Music locked page opens.
   await openReviewTab(page, "Timeline");
   await videoReady(page);
-  await page.keyboard.press("4");
+  await page.keyboard.press("Shift+Digit4");
   await expect(musicTab).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Compare music beds against the picture and pick one.")).toBeVisible();
 });
@@ -72,11 +72,11 @@ test("a note at the playhead is saved and survives a reload", async ({ page, rus
   await videoReady(page);
   for (let i = 0; i < 15; i++) await page.keyboard.press("ArrowRight");
   await expect(page.getByLabel("Timecode")).toContainText("0:00.50");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Logo lands a beat early.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
-  await expect(page.locator(".note .t")).toHaveText("0:00.50");
+  await expect(page.locator(".note .t")).toHaveText("00:00.50");
   await page.reload();
   await expect(page.locator(".note .nx")).toHaveText("Logo lands a beat early.");
   const { notes } = await rushes.api("GET", "/api/notes?stage=picture");
@@ -94,7 +94,7 @@ test("In and Out make a range note, with a frame grab and a box attached", async
   await expect(rangeChip(page)).toContainText("0:01.00–0:02.00");
   await page.keyboard.press("g");
   await expect(page.locator(".comp .chipx", { hasText: "Frame 60" })).toBeVisible();
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   const frame = (await page.locator(".overlay").boundingBox())!;
   await page.mouse.move(frame.x + frame.width * 0.25, frame.y + frame.height * 0.25);
   await page.mouse.down();
@@ -103,10 +103,10 @@ test("In and Out make a range note, with a frame grab and a box attached", async
   await expect(page.locator(".comp .chipx", { hasText: "Box" })).toBeVisible();
   // Finishing the box must not start playback.
   expect(await page.locator("video").evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("This scene is too fast.");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".note .t")).toHaveText("0:01.00–0:02.00");
+  await expect(page.locator(".note .t")).toHaveText("00:01.00–00:02.00");
   await expect(page.locator(".note img.thumb")).toBeVisible();
   const { notes } = await rushes.api("GET", "/api/notes?stage=picture");
   // The test clip is 30fps, so frame 60 is 00m02.00s.
@@ -124,14 +124,14 @@ test("a box on a vertical cut is measured against the picture, not the 16:9 fram
   const frame = (await page.locator(".frame").boundingBox())!;
   expect(frame.width / frame.height).toBeLessThan(1);
   expect(frame.width / frame.height).toBeCloseTo(360 / 640, 1);
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   const overlay = (await page.locator(".overlay").boundingBox())!;
   // A few pixels in from the exact corner, clear of the frame's own rounded corner.
   await page.mouse.move(overlay.x + 6, overlay.y + 6);
   await page.mouse.down();
   await page.mouse.move(overlay.x + overlay.width * 0.5, overlay.y + overlay.height * 0.5, { steps: 4 });
   await page.mouse.up();
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Box on a vertical cut.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
@@ -168,7 +168,7 @@ test("a box on a vertical cut in a frame that doesn't fit it is still measured a
   expect(pic.x).toBeGreaterThan(overlay.x + 100);
 
   // The same drag as above, on the picture: from just inside its top-left corner to its centre.
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   await page.mouse.move(pic.x + 1, pic.y + 1);
   await page.mouse.down();
   await page.mouse.move(pic.x + pic.width * 0.5, pic.y + pic.height * 0.5, { steps: 4 });
@@ -181,7 +181,7 @@ test("a box on a vertical cut in a frame that doesn't fit it is still measured a
   expect(bx.y + bx.height).toBeLessThanOrEqual(pic.y + pic.height + 1);
   expect(bx.width).toBeCloseTo(pic.width * 0.5, -1);
 
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Box on a pillarboxed vertical cut.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
@@ -201,7 +201,7 @@ test("a new cut mid-review waits for a click instead of dropping pending marks",
   await page.keyboard.press("i");
   for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowRight");
   await page.keyboard.press("o");
-  await page.keyboard.press("b");
+  await page.keyboard.press("r");
   const frame = (await page.locator(".overlay").boundingBox())!;
   await page.mouse.move(frame.x + frame.width * 0.25, frame.y + frame.height * 0.25);
   await page.mouse.down();
@@ -256,7 +256,7 @@ test("a note fixed in the newer cut shows where it landed and where it came from
   await rushes.api("POST", "/api/replies", { replies: [{ id: note.id, reply: "Held 0.6 s longer.", status: "done", fixT: 2.1, fixVersion: "v2" }] });
   await page.goto(rushes.url);
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
-  await expect(page.locator(".note .t")).toHaveText("0:02.10");
+  await expect(page.locator(".note .t")).toHaveText("00:02.10");
   await expect(page.locator(".note .from")).toHaveText("from v1 at 0:01.50");
 });
 
@@ -596,7 +596,7 @@ test("the Picture track names each shot, follows the playhead, and notes record 
   await expect(shotBlocks(page).nth(2)).toBeFocused();
   await shotBlocks(page).nth(1).click();
   await expect(shotBlocks(page).nth(1)).toHaveAttribute("aria-current", "true");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Nice reveal here.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note .shotref")).toHaveText("Shot 02 · Window rises in");
@@ -612,13 +612,13 @@ test("appearance switches to light and is remembered", async ({ page, rushes }) 
   const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const dark = await ground();
   // The box directly behind the picture is the same near-black in both modes.
-  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(13, 13, 13)");
+  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await openMore(page);
   await page.getByRole("menuitem", { name: "Appearance: Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.getByRole("menuitem", { name: "Appearance: Light" })).toBeVisible(); // the menu stays open
   expect(await ground()).not.toBe(dark);
-  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(13, 13, 13)");
+  await expect(page.locator(".frame").first()).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await page.reload();
   await videoReady(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -667,7 +667,7 @@ test("clicking a shot that starts between frames lands a note in that shot, not 
   // to the frame before its start, which the track would still (wrongly) call A's.
   await expect(page.getByLabel("Timecode")).toContainText("0:01.73");
   await expect(shotBlocks(page).nth(1)).toHaveAttribute("aria-current", "true");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Landed in B.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note .shotref")).toHaveText("Shot 02 · B");
@@ -691,7 +691,7 @@ test("a cut whose first shot starts after a lead-in gets a block at every shot, 
   for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowRight");
   await expect(page.getByLabel("Timecode")).toContainText("0:01.00");
   await expect(shotBlocks(page).nth(0)).toHaveAttribute("aria-current", "true");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await expect(page.getByLabel("New note")).toBeFocused();
 });
 
@@ -699,7 +699,7 @@ test("a tab left open after its project stops never writes into the project that
   await rushes.addCut();
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.getByLabel("New note").fill("Still here when it reconnects.");
 
   await rushes.swapProject();
@@ -728,7 +728,7 @@ test("a grabbed frame is saved as a screenshot and shows up in Assets with its a
   await expect(page.getByRole("status")).toHaveText("Saved to screenshots/hero_v1_00m01.00s_f30.png");
 
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   const tile = page.locator(".shot-tile");
   await expect(tile).toHaveCount(1);
   await expect(tile.locator("img")).toBeVisible();
@@ -759,7 +759,7 @@ test("the lightbox moves focus to Close, traps Tab inside itself, and returns fo
   await videoReady(page);
   await page.keyboard.press("g");
   await expect(page.getByRole("status")).toContainText("Saved to screenshots/");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   const thumb = page.getByRole("button", { name: /full size/ });
   await thumb.click();
 
@@ -794,7 +794,7 @@ test("a grab alone doesn't stop you switching films", async ({ page, rushes }) =
   await page.keyboard.press("[");
   await expect(currentFilm(page)).toHaveText("Hero");
   await videoReady(page);
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Kept the grab after switching films.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
@@ -817,7 +817,9 @@ test("a deleted file is marked missing in Assets", async ({ page, rushes }) => {
   // class for its own styling. The controls inside it are what AT and :hover see as disabled.
   const row = page.locator(".arow", { hasText: "hero_v1.mp4" });
   await expect(row).toHaveClass(/missing/);
-  await expect(row.getByRole("link", { name: "Download" })).toHaveAttribute("aria-disabled", "true");
+  // A cut's actions are in its ⋯ menu (Red, 4 Dec 2026): there, a missing file's are disabled.
+  await row.getByRole("button", { name: /^Actions for / }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Download" })).toBeDisabled();
 });
 
 test("Send works from Assets too, by the status bar's line, and shows its tooltip", async ({ page, rushes }) => {
@@ -825,7 +827,7 @@ test("Send works from Assets too, by the status bar's line, and shows its toolti
   await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", t: 1, text: "Too dark." });
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await statusSend(page).click();
   const button = sendButton(page);
   await expect(button).toBeEnabled();
@@ -922,7 +924,7 @@ test("a grab belongs to one film, never the next one you switch to", async ({ pa
 
   // Submitting the note on Hero clears its grab; it doesn't come back on a later return.
   await goTo("[", "Hero");
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Attached the grab before switching away.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
@@ -942,20 +944,20 @@ test("a grab survives leaving the Picture tab and coming back", async ({ page, r
   await page.keyboard.press("g");
   await expect(page.getByRole("status")).toContainText("Saved to screenshots/");
 
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(workspaceTab(page, "Assets")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await videoReady(page);
   await expect(chip).toHaveCount(1);
 
-  await page.keyboard.press("n");
+  await page.keyboard.press("m");
   await page.keyboard.type("Still has the grab after a tab round trip.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
   await page.keyboard.press("Escape");
 
-  await page.keyboard.press("8");
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit8");
+  await page.keyboard.press("Shift+Digit2");
   await videoReady(page);
   await expect(chip).toHaveCount(0);
 });
@@ -967,8 +969,10 @@ test("the note box's send button stays inside the box, empty and grown with text
   const input = page.getByLabel("New note");
   const send = page.getByRole("button", { name: "Add note" });
 
+  // Design package, task N: the ↵ key sits in the note field's foot, under the words, inside the field's box.
+  const field = page.locator(".comp .cbox", { has: input });
   const expectSendInsideInput = async () => {
-    const inputBox = (await input.boundingBox())!;
+    const inputBox = (await field.boundingBox())!;
     const sendBox = (await send.boundingBox())!;
     expect(sendBox.x + sendBox.width).toBeLessThanOrEqual(inputBox.x + inputBox.width - 4);
     expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(inputBox.y + inputBox.height - 4);
@@ -992,7 +996,7 @@ test("the library has a folder sidebar with counts, and ↑/↓ moves between fo
 
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
 
   const sidebar = page.getByRole("navigation", { name: "Folders" });
   const screenshots = sidebar.getByRole("button", { name: /Screenshots/ });
@@ -1079,7 +1083,7 @@ test("search and the film filter narrow the screenshots", async ({ page, rushes 
   await expect(page.getByRole("status")).toContainText("Saved to screenshots/");
 
   // §31.5: Assets opens on the film in the top bar (Cutdown, after ]): its screenshot alone. All films shows both.
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".shot-tile")).toHaveCount(1);
   const film = page.getByRole("combobox", { name: "Film" });
   await film.selectOption({ label: "All films" });
@@ -1101,7 +1105,7 @@ test("a script previews as Markdown, safely", async ({ page, rushes }) => {
   await writeFile(join(rushes.root, "script.md"), "# Title\n\nSome text with <script>alert(1)</script> in it.\n");
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
 
   // The title itself is the select control (I3), not the whole row.
   await page.locator(".arow.previewable", { hasText: "script.md" }).getByRole("button", { name: "script.md" }).click();
@@ -1120,7 +1124,7 @@ test("keyboard users can trigger a preview row's actions and select it (I3)", as
 
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".aheader h2")).toContainText("Scripts & docs");
 
   // "brief.md" sorts first and previews by default; its Copy-path button must fire on a keyboard
@@ -1147,7 +1151,7 @@ test("audio plays inline, one at a time, and stops when you leave the folder", a
 
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".aheader h2")).toContainText("Music");
   // A list-only folder never offers the grid/list toggle (I5) -- Music's tiles would be
   // non-images under an <img>, and the Play button would vanish into the broken grid.
@@ -1185,7 +1189,7 @@ test("audio stops when you switch tabs (Assets → Picture and back)", async ({ 
 
   await page.goto(rushes.url);
   await videoReady(page);
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   // A cut also exists (to unlock Picture), so Cuts -- not Music -- is the default folder.
   await page.getByRole("navigation", { name: "Folders" }).getByRole("button", { name: /^Music/ }).click();
   await expect(page.locator(".aheader h2")).toContainText("Music");
@@ -1194,13 +1198,13 @@ test("audio stops when you switch tabs (Assets → Picture and back)", async ({ 
 
   // Assets unmounts entirely on a tab switch, taking the shared <audio> element with it --
   // there's nothing left in the DOM that could keep playing.
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await videoReady(page);
   await expect(page.locator("audio")).toHaveCount(0);
 
   // Back on Assets, Music gets a fresh player that never auto-resumes. (Cuts is the default
   // folder again -- the selection isn't remembered across a tab round trip -- so select Music.)
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await page.getByRole("navigation", { name: "Folders" }).getByRole("button", { name: /^Music/ }).click();
   await expect(page.locator(".aheader h2")).toContainText("Music");
   await expect(page.locator("audio")).toHaveCount(1);
@@ -1220,7 +1224,7 @@ test("a rejected play() resets the row and shows a toast, instead of claiming to
 
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".aheader h2")).toContainText("Music");
 
   const playBed = page.getByRole("button", { name: "Play Bed" });
@@ -1236,7 +1240,7 @@ test("Open is offered for a doc and not for an unsafe file, and Export notes add
 
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
 
   // Scripts & docs sorts before Edit files, so it's already selected.
   await expect(page.locator(".aheader h2")).toContainText("Scripts & docs");
@@ -1264,7 +1268,7 @@ test("a file dropped into the project root appears once something refreshes Asse
   await writeFile(join(rushes.root, "existing.md"), "# Existing\n");
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".aheader h2")).toContainText("Scripts & docs");
   await expect(page.locator(".arow")).toHaveCount(1);
 
@@ -1293,7 +1297,7 @@ test("a screenshot card holds its thumbnail and its actions, at any window width
     await expect(page.getByRole("status")).toContainText("Saved to screenshots/");
     for (let k = 0; k < 10; k++) await page.keyboard.press("ArrowRight");
   }
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".shot-tile")).toHaveCount(3);
   for (const width of [1440, 1180, 1000, 760]) {
     await page.setViewportSize({ width, height: 900 });
@@ -1317,7 +1321,7 @@ test("200 screenshots stay usable", async ({ page, rushes }) => {
   );
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".shot-tile")).toHaveCount(200);
 
   const search = page.getByRole("searchbox", { name: "Search" });
@@ -1334,7 +1338,7 @@ test("Cuts posters are lazy: not every tile loads a video before you scroll (I6)
   }
   await page.goto(rushes.url);
   await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(page.locator(".aheader h2")).toContainText("Cuts");
 
   const tiles = page.locator(".shot-tile");
@@ -1405,7 +1409,7 @@ test.describe("proxies (§19.5)", () => {
     // §36.7: Proxies is off to begin with in a new browser.
     const toggle = proxiesButton(page);
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(toggle).toHaveAttribute("data-tip", "Proxies off · playing originals · P");
+    await expect(toggle).toHaveAttribute("data-tip", "Proxies off · playing originals · Shift P");
 
     await watchForProgress(page);
     await create.click();
@@ -1416,7 +1420,7 @@ test.describe("proxies (§19.5)", () => {
 
     // A proxy asked for from the player turns Proxies on, so it plays once ready.
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await expect(toggle).toHaveAttribute("data-tip", "Proxies on · playing 1080p Low · P");
+    await expect(toggle).toHaveAttribute("data-tip", "Proxies on · playing 1080p Low · Shift P");
     const video = page.locator("video");
     await expect(video).toHaveAttribute("src", /proxies%2Fhero_v1_proxy-1080l\.mp4/);
 
@@ -1430,7 +1434,7 @@ test.describe("proxies (§19.5)", () => {
     // The playhead stays where it was, even on a file this browser may not be able to play.
     await expect(page.getByLabel("Timecode")).toContainText("0:02.00");
 
-    await page.keyboard.press("p");
+    await page.keyboard.press("Shift+P");
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(video).toHaveAttribute("src", /proxies%2Fhero_v1_proxy-1080l\.mp4/);
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState >= 1 && Math.abs(v.currentTime - 2) < 0.02)).toBe(true);
@@ -1510,7 +1514,7 @@ test.describe("proxies (§19.5)", () => {
     await page.goto(rushes.url);
     // Wait for the dashboard to be up before its key: a 7 pressed before then is lost.
     await expect(workspaceTab(page, "Assets")).not.toHaveAttribute("data-locked");
-    await page.keyboard.press("8");
+    await page.keyboard.press("Shift+Digit8");
     const sidebar = page.getByRole("navigation", { name: "Folders" });
     await expect(sidebar.getByRole("button", { name: /Cuts/ })).toBeVisible();
     await expect(sidebar.getByRole("button", { name: /Proxies/ })).toHaveCount(0);
@@ -2016,7 +2020,7 @@ test.describe("a tall cut (fix round 1)", () => {
     await expectColumnFilled(page);
   });
 
-  test("with a shot list, the note box still fits, and the Picture track sits at the timeline's foot, over the zoom bar", async ({ page, rushes }) => {
+  test("with a shot list, the note box still fits, and the Picture track is the first row, straight under the ruler", async ({ page, rushes }) => {
     await rushes.addVerticalCut();
     await rushes.api("PUT", "/api/videos/hero/shots", { shots: [{ name: "Open", start: 0 }, { name: "Turn", start: 1 }] });
     await page.goto(rushes.url);
@@ -2024,12 +2028,14 @@ test.describe("a tall cut (fix round 1)", () => {
     await expect(shotBlocks(page)).toHaveCount(2);
     await expectAllOnScreen(page);
     await expectColumnFilled(page);
-    // Red, 16 Nov: the shots sit at the foot of the tracks, straight above the zoom bar.
+    // Red, 4 Dec 2026 ("match the mockup"): Picture is the first row, straight under the ruler; the zoom sits in the
+    // ruler's head, with no row of its own.
     const track = (await page.locator(".ptrack").boundingBox())!;
     const r = (await ruler(page).boundingBox())!;
-    const zoom = (await page.locator(".zrow").boundingBox())!;
-    expect(track.y).toBeGreaterThan(r.y + r.height);
-    expect(Math.abs(zoom.y - (track.y + track.height))).toBeLessThan(2);
+    expect(track.y).toBeGreaterThanOrEqual(r.y + r.height - 1);
+    expect(track.y - (r.y + r.height)).toBeLessThan(3);
+    await expect(page.locator(".zrow")).toHaveCount(0);
+    await expect(page.locator(".rrow .zctl .zbar")).toBeVisible();
   });
 
   test("a 16:9 cut fills the monitor at 1440×900: its full width or its full height, whichever it meets first", async ({ page, rushes }) => {

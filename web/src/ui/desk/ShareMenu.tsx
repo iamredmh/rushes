@@ -22,6 +22,8 @@ export interface Share {
 export interface ShareMenuProps {
   video: Video | undefined;
   toast(message: string): void;
+  /** Task T (design package): show Share even before sharing is set up (Theatre's chip); it then says how. */
+  always?: boolean;
 }
 
 async function copy(text: string): Promise<boolean> {
@@ -36,7 +38,7 @@ async function copy(text: string): Promise<boolean> {
 /** Live links shown before "Show N more": the newest first. */
 const SHOWN = 3;
 
-export function ShareMenu({ video, toast }: ShareMenuProps) {
+export function ShareMenu({ video, toast, always = false }: ShareMenuProps) {
   const [available, setAvailable] = useState(false);
   const [shares, setShares] = useState<Share[]>([]);
   const [plan, setPlan] = useState<SharePlan | null>(null);
@@ -70,7 +72,9 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
     void load();
   }, [video?.id]);
 
-  if (!available || !video) return null;
+  // Task T (design package): Theatre keeps its Share chip, as the mockup does, even before sharing is set up; it then
+  // says how to set it up instead of making a link.
+  if (!video || (!available && !always)) return null;
   const newest = video.versions.at(-1);
   const live = shares.filter((s) => !s.closed);
 
@@ -108,8 +112,10 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
 
   return (
     <span class="mwrap sharemenu" ref={wrap}>
-      <button ref={button} type="button" class="sharebtn" aria-haspopup="dialog" aria-expanded={open} onClick={() => (open ? close(false) : (setOpen(true), void load()))}>
-        Share
+      <button ref={button} type="button" class="sharebtn" aria-haspopup="dialog" aria-expanded={open} aria-label="Share" data-tip="Share" onClick={() => (open ? close(false) : (setOpen(true), void load()))}>
+        <Icon name="share" />
+        {/* Red, 5 Dec 2026: under 1200 px the word goes and the icon stays, with its hover name, so the bar stays one line. */}
+        <span class="sharelbl">Share</span>
       </button>
       {open && (
         <div class="dmenu sharepop" role="dialog" aria-label={`Share ${video.name}`} onKeyDown={(e) => e.key === "Escape" && close(true)}>
@@ -118,7 +124,9 @@ export function ShareMenu({ video, toast }: ShareMenuProps) {
             <p>Anyone with the link can watch the cut and leave notes. Their notes come here.</p>
           </div>
           {plan && <p class="sp-plan">{planLine(plan)}</p>}
-          {newest ? (
+          {!available ? (
+            <p class="sp-none">Sharing isn't set up on this desk yet. It needs Rushes Cloud: start Rushes with RUSHES_CLOUD set to its address.</p>
+          ) : newest ? (
             <button type="button" class="btn primary sp-make" disabled={busy} onClick={() => void create()}>
               <Icon name="copy" />
               {busy ? "Making the link…" : `Copy a link to Cut ${newest.id}`}

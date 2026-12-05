@@ -3,7 +3,7 @@ import { BRIEF_FILE, hashText, parseBrief, setSectionBody, setStatus, type Brief
 import { InvalidError, RushesError } from "../core/errors.js";
 import { filmPlace, type FilmPlace } from "../core/films.js";
 import type { Store } from "../core/store.js";
-import { RecordFile } from "./record.js";
+import { RecordFile, type RecordState } from "./record.js";
 
 // §24 step 2: brief.md is the file of record. See RecordFile for how it is kept.
 
@@ -33,9 +33,16 @@ export interface BriefView {
   sections: BriefSectionView[];
   /** How many sections differ from the agent's version. */
   changed: number;
+  /**
+   * Red, 4 Dec 2026 (desk views round 3): an approved brief's version and day. `approvedAt` is when the desk approved it,
+   * `version` which approval that was (2: approved, reopened, approved again). Null while it is a draft, and on a brief
+   * approved some other way (its file edited by hand or by the agent), which the desk never saw approved.
+   */
+  approvedAt: string | null;
+  version: number | null;
 }
 
-export const NO_BRIEF: BriefView = { exists: false, title: "", status: null, hash: "", sections: [], changed: 0 };
+export const NO_BRIEF: BriefView = { exists: false, title: "", status: null, hash: "", sections: [], changed: 0, approvedAt: null, version: null };
 
 export class BriefService extends RecordFile {
   /** §31.3: `place` is the film's (filmPlace); left out, the root brief.md, the first film's. */
@@ -43,7 +50,7 @@ export class BriefService extends RecordFile {
     super(store, place.brief, "brief", () => new BriefChangedError(place.brief), place.slot);
   }
 
-  private build(text: string | null, state: { baseline: string; seen: string }): BriefView {
+  private build(text: string | null, state: RecordState): BriefView {
     if (text === null) return NO_BRIEF;
     const hash = hashText(text);
     const yours = parseBrief(text);
@@ -57,7 +64,11 @@ export class BriefService extends RecordFile {
       const current = match ? match.body : s.body;
       return { index, heading: s.heading, current, yours: s.body, changed: current !== s.body };
     });
-    return { exists: true, title: yours.title, status: yours.status, hash, sections, changed: sections.filter((s) => s.changed).length };
+    const approvedAt = yours.status === "approved" ? (state.approvedAt ?? null) : null;
+    return {
+      exists: true, title: yours.title, status: yours.status, hash, sections, changed: sections.filter((s) => s.changed).length,
+      approvedAt, version: approvedAt ? (state.approvals ?? null) : null,
+    };
   }
 
   view(): Promise<BriefView> {
@@ -76,8 +87,10 @@ export class BriefService extends RecordFile {
       }
       // approval.ts: an approved brief reopens when a section's words change, not on a save of the same words.
       const was = parseBrief(next).status;
-      if (was === "approved" && statusAfterEdit(was, { wordsChanged: next !== prev }) === "draft") next = setStatus(next, "draft");
+      const reopened = was === "approved" && statusAfterEdit(was, { wordsChanged: next !== prev }) === "draft";
+      if (reopened) next = setStatus(next, "draft");
       if (next !== prev) await this.write(prev, next);
+      if (reopened) await this.stamp(false);
       return this.build(next, await this.state());
     });
   }
@@ -88,7 +101,33 @@ export class BriefService extends RecordFile {
       const prev = await this.current(expectHash);
       const next = setStatus(prev, status);
       if (next !== prev) await this.write(prev, next);
+      // An approval is dated and counted when the desk makes it; an approved file with no date (approved by hand) gets one.
+      if (status === "approved" && (parseBrief(prev).status !== "approved" || !(await this.state()).approvedAt)) await this.stamp(true);
+      else if (status === "draft") await this.stamp(false);
       return this.build(next, await this.state());
+    });
+  }
+
+  /** Notices outside changes, as every record does; a brief that is no longer approved there loses its approval's day. */
+  override sync(): Promise<void> {
+    return super.sync().then(() =>
+      this.run(async () => {
+        if (!(await this.state()).approvedAt) return;
+        const text = await this.readText();
+        if (text === null || parseBrief(text).status !== "approved") await this.stamp(false);
+      }),
+    );
+  }
+
+  /** Records an approval (its day, and one more in the count), or clears the day when the brief reopens. */
+  private async stamp(approved: boolean, now = new Date()): Promise<void> {
+    if (!approved && !(await this.state()).approvedAt) return;
+    await this.store.update(this.key, (d) => {
+      const o = this.own(d);
+      if (approved) {
+        o.approvals = (o.approvals ?? 0) + 1;
+        o.approvedAt = now.toISOString();
+      } else o.approvedAt = null;
     });
   }
 }

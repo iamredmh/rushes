@@ -201,6 +201,8 @@ export const MENU_WORDS = {
   noRules: "No Always rules yet",
   remove: "Remove",
   footer: "Switch off: Send copies a prompt, as now",
+  /** Design package, task N: the switch's row, last in the menu. */
+  switchName: "Send to AI",
 } as const;
 
 /**
@@ -243,15 +245,16 @@ export const ruleRows = (s: AgentStatus): { rule: AlwaysRule; label: string }[] 
 
 /** How many rows the menu's arrows move through: each agent and its Sign in, Start fresh, the two permissions, each Remove. */
 export function menuRowCount(s: AgentStatus, agents: readonly MenuAgent[]): number {
-  return agents.reduce((n, a) => n + (a.signedIn ? 1 : 2), 0) + (s.session ? 1 : 0) + PERMISSION_CHOICES.length + s.always.length;
+  // Task N: and the Send to AI switch, the last row.
+  return agents.reduce((n, a) => n + (a.signedIn ? 1 : 2), 0) + (s.session ? 1 : 0) + PERMISSION_CHOICES.length + s.always.length + 1;
 }
 
 /**
  * The row focus goes to once rule `index` of `s` (the status before) is removed, counted in the menu after it: the next
- * rule's Remove, else the previous one's, else the menu's first row. The Removes are the menu's last rows.
+ * rule's Remove, else the previous one's, else the menu's first row. The Removes come last but for the switch (task N).
  */
 export function focusAfterRemove(s: AgentStatus, agents: readonly MenuAgent[], index: number): number {
-  const first = menuRowCount(s, agents) - s.always.length;
+  const first = menuRowCount(s, agents) - s.always.length - 1;
   const left = s.always.length - 1;
   if (index < left) return first + index;
   if (left > 0) return first + left - 1;

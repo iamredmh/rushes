@@ -77,7 +77,7 @@ Four workspaces in the top bar, in the order the work happens; the first, Plan, 
 
 <img src="docs/assets/screens/picture-review.jpg" alt="The Review workspace's Timeline tab on cut v1 of the demo film, paused at 0:03.00 on a test pattern of colour bars. A dashed box is drawn round a checker block in the lower right of the frame. The notes panel on the right lists the open notes, with the boxed note selected; under the monitor, the ruler marks each note above the Picture track and a row each for Voice, Music and Effects." width="880">
 
-Pin a note to a moment, to a range, or to a box drawn on the frame. Grab a frame to show what you mean. Every note records the shot it falls in, and the agent gets the frame it was made on with your box outlined, so it changes what you pointed at.
+Pin a note to a moment or a range, and mark the frame with a box, a pin or a few strokes of the pen. Hover Draw to pick the pen's colour, green, red or blue: each stroke keeps its colour, on the agent's frame too, so a note can say "in the green circle do this, in the blue one do that". Grab a frame to show what you mean. Every note records the shot it falls in, and the agent gets the frame it was made on with your mark on it, so it changes what you pointed at.
 
 **Live preview.** For a film built as an HTML page (a page of your agent's that draws any moment, such as a HyperFrames project bundled into one page), your agent can point Rushes at the page as soon as it makes a change. There is no button. Live shows the page in place of the cut, moved to the playhead, with your picked sound, whenever the page was changed after the newest cut was made: a change shows in seconds while the render is still being made. It goes back to the cut when the render lands. Notes made on Live move to that cut. The page itself is muted. If the page can't be shown, Live falls back to the last render and says why in one line: "Live couldn't load N files, showing the last render", "Live hit an error, showing the last render", or "Live can't follow the playhead on this page, showing the last render". The corner label reads "Live preview", with, for example, " · v13 rendering 68%" added while a render of that film runs. The page and the files it loads must sit in the page's own folder: Rushes will not follow a symlink out of it.
 
@@ -103,7 +103,7 @@ When the agent delivers a new cut, each note shows where it landed in the new ve
 
 Rewrite a line, add a direction, flag it or approve it. Every line sits in a field; once you change one, its row says **Edited by you**, with the agent's wording struck through beneath it and a button to go back to it, and the change goes with your next **Send**. The bar on each row shows whether the line still fits its slot. When the agent adopts your edit, it records the next voice read from the corrected script.
 
-Plan is one workspace, so planning never crowds the review. A switch at its top opens **Brief**, **Script** and **Storyboard**, each with a tick once it is approved and a dot while it has edits you haven't sent; key `1` comes back to the page you used last. **Brief** shows `brief.md` in your project folder, one field per section. Edit a section and Rushes writes it into the file; press **Approve brief** and it sets the file's status line. If your agent rewrites `brief.md`, the page follows without a reload. **Storyboard** works the same way over `storyboard.md`: a row per shot with its still (click it to enlarge), its description, a direction line and a tick to approve it. A line at the foot of each page counts what is approved and what you have edited. When the brief, every script line (if the film has a script) and every shot are approved, the Plan tab in the top bar shows a green check and the row above the page says **Ready to build**, with a prompt to copy. Rushes never stops your agent building before then: it only says what is still waiting.
+Plan is one workspace, so planning never crowds the review. A switch at its top opens **Brief**, **Script** and **Storyboard**, each with a tick once it is approved and a dot while it has edits you haven't sent; **Shift+1** comes back to the page you used last. **Brief** shows `brief.md` in your project folder, one field per section. Edit a section and Rushes writes it into the file; press **Approve brief** and it sets the file's status line. If your agent rewrites `brief.md`, the page follows without a reload. **Storyboard** works the same way over `storyboard.md`: a row per shot with its still (click it to enlarge), its description, a direction line and a tick to approve it. A line at the foot of each page counts what is approved and what you have edited. When the brief, every script line (if the film has a script) and every shot are approved, the Plan tab in the top bar shows a green check and the row above the page says **Ready to build**, with a prompt to copy. Rushes never stops your agent building before then: it only says what is still waiting.
 
 In a project with several films, each film has its own brief, script and storyboard, and every tab shows only the film selected in the top bar (it is in the address, `?film=`, so a reload or a shared link keeps it). The first film keeps `brief.md` and `storyboard.md` at the project root; every other film's are in `films/<film-id>/`. Visuals are the one exception: they are campaign material, so they show on every film, marked **Shared**. Notes, takes and files from before a project had a second film are moved once to its first film.
 
@@ -121,7 +121,7 @@ Switch beds instantly while the picture plays. Mark a range as **Rise**, **Fall*
 
 ### Visuals: mark up stills and carousels
 
-The **Visuals** workspace (key `7`) is for the stills, standalone images and carousels your agent makes next to a video. Each is a visual: one post, in the aspect ratios it comes in, shown one page at a time in a large frame. It scrolls from one visual to the next, and whichever visual crosses the middle of the view is the current one: it gets the outline, and it is the only one you can add a note to. A carousel has Previous and Next, a count, **Full screen** (for looking closely; you mark in the workspace) and a strip of its pages with the open notes on each.
+The **Visuals** workspace (**Shift+7**) is for the stills, standalone images and carousels your agent makes next to a video. Each is a visual: one post, in the aspect ratios it comes in, shown one page at a time in a large frame. It scrolls from one visual to the next, and whichever visual crosses the middle of the view is the current one: it gets the outline, and it is the only one you can add a note to. A carousel has Previous and Next, a count, **Full screen** (for looking closely; you mark in the workspace) and a strip of its pages with the open notes on each.
 
 **Drag** on the picture to mark a region, click to drop a point, or press **Whole image** for a note about all of it. The composer always says where the note will go ("Adding to: Launch carousel · page 3 · 4:5 · v2"), and a draft stays with the visual you began it on. Notes belong to a page, a ratio and a version, never to where you have scrolled, so every mark is still there when you come back. The notes column lists the whole workspace, grouped by visual and page, with the visual you are looking at highlighted and the rest faded; click a note to jump to it. When your agent registers a new version, your old notes stay with the version they were made on ("from v1"), marked until you tick them done.
 
@@ -287,28 +287,39 @@ On the Timeline tab:
 - **Space** play or pause
 - **←/→** step one frame (Shift: ten)
 - **I/O** set in and out
-- **B** draw a box
+- **M** new note at the playhead
+- **R** draw a box, **T** drop a point, **D** draw freehand
 - **G** grab a frame
-- **N** new note
 - **V** the select tool
 - **F** full screen
-- **P** proxies on or off
+- **=/-** zoom the timeline in or out
+- **Shift+P** proxies on or off
 
 On the Voice, Music and Effects tabs:
 
 - **Space** play or pause
 - **←/→** step one frame (Shift: ten)
 - **I/O** set in and out
-- **N** new note
+- **M** new note
 - **←/→** with a cue or a layer's tick focused: the previous or next cue (**Home**/**End**: the first or last); **Enter** moves the playhead there; **Esc** hides the card
+
+With a cut on screen, the three views:
+
+- **1/2/3** Theatre, Cutting room, Tracks
+- **`** Theatre, or back to the view you were in
+- **H** hide the panels, so the picture is alone on screen
+- **N** fold the notes away or bring them back
+- **B** the Cuts bin (Cutting room)
+- **P** a small picture above the tracks (Tracks)
 
 Anywhere:
 
-- **1–8** switch place (1: Plan, which opens the page you used last; 2 and 6: Timeline; 3, 4, 5: Voice, Music, Effects; 7: Visuals; 8: Assets)
+- **Shift+1–8** switch place (1: Plan, which opens the page you used last; 2 and 6: Timeline; 3, 4, 5: Voice, Music, Effects; 7: Visuals; 8: Assets)
 - **\\** hide or show the notes panel
 - **[ / ]** previous/next film in play
 - **Shift+S** shelve the current film, or restore it if it is shelved
 - **Alt+←/→** previous/next format (Timeline)
+- **Cmd+Z** (Ctrl+Z on Windows and Linux) undo the last stroke, box or point waiting on your note, else your last change to notes
 - **?** shortcuts
 - **Esc** close
 
@@ -437,7 +448,7 @@ npx -y rushes bring-in <file>... [--kind voice|music|sfx|cut|doc] [--round NAME]
 
 Press **G**, or the camera button, to grab the current frame. It's saved as a PNG to `screenshots/`, named for the film, version and timecode (and, on a cut with several formats, the ratio on screen) — grabbing the same frame twice overwrites the same file.
 
-The **Assets** tab (key `8`) is a library with a folder sidebar: Screenshots, Cuts, Voiceover, Music, Sound effects, Scripts & docs, Images, Captions, Exports, Delivery, Edit files and Proxies. Each folder has search and a sort order; Screenshots, Images, Cuts and Delivery also get a grid/list toggle, and Screenshots, Cuts and Delivery get a film filter — every other folder is list-only. Audio plays inline, one at a time, and Markdown or text files get a read-only preview. Every item has five actions: Download, Save as (Chrome and Edge only — other browsers just get Download), Open, Show in Finder and Copy path. A file your agent registered from outside the project folder (or reached through a link out of it) plays and downloads only if it is a media or document type (audio, video, images, PDF, Markdown, text, captions), and a cut or a format only if it is video or audio; for anything else, such as an editor project file on another drive, use Show in Finder or Copy path. **Open** appears, and is accepted, only for a fixed list of safe, non-executable types — never scripts, apps or archives. Top-level `.md`, `.txt`, `.pdf`, `.srt` and `.vtt` files, plus anything in `exports/`, are picked up automatically; everything else your agent registers with `rushes_add_file`. The Exports folder also has an **Export notes** button, which writes every note to a dated Markdown file there.
+The **Assets** tab (**Shift+8**) is a library with a folder sidebar: Screenshots, Cuts, Voiceover, Music, Sound effects, Scripts & docs, Images, Captions, Exports, Delivery, Edit files and Proxies. Each folder has search and a sort order; Screenshots, Images, Cuts and Delivery also get a grid/list toggle, and Screenshots, Cuts and Delivery get a film filter — every other folder is list-only. Audio plays inline, one at a time, and Markdown or text files get a read-only preview. Every item has five actions: Download, Save as (Chrome and Edge only — other browsers just get Download), Open, Show in Finder and Copy path. A file your agent registered from outside the project folder (or reached through a link out of it) plays and downloads only if it is a media or document type (audio, video, images, PDF, Markdown, text, captions), and a cut or a format only if it is video or audio; for anything else, such as an editor project file on another drive, use Show in Finder or Copy path. **Open** appears, and is accepted, only for a fixed list of safe, non-executable types — never scripts, apps or archives. Top-level `.md`, `.txt`, `.pdf`, `.srt` and `.vtt` files, plus anything in `exports/`, are picked up automatically; everything else your agent registers with `rushes_add_file`. The Exports folder also has an **Export notes** button, which writes every note to a dated Markdown file there.
 
 Rushes recommends this layout for a project folder:
 
@@ -491,7 +502,7 @@ A proxy is a lighter H.264 copy of a cut, made on your drive in `proxies/`. Your
 
 Proxies are made one at a time, newest cut first, and the better quality first within a cut. A cut holds one proxy per quality.
 
-**The Proxies button**, at the foot of the monitor's tool strip (key **P**), switches between proxies and originals. It's remembered per browser and per project, and starts off: the computer running Rushes wants originals, a laptop on a slow link wants proxies. With it on, each cut plays the best ticked quality it has, and a cut with none says **No proxy for this cut**, with **Make proxy**. Switching keeps your place and whether it was playing.
+**The Proxies button**, at the foot of the monitor's tool strip (**Shift+P**), switches between proxies and originals. It's remembered per browser and per project, and starts off: the computer running Rushes wants originals, a laptop on a slow link wants proxies. With it on, each cut plays the best ticked quality it has, and a cut with none says **No proxy for this cut**, with **Make proxy**. Switching keeps your place and whether it was playing.
 
 **Stepping down.** With two or more qualities ticked (say 1080p Low and 720p Low), if playback keeps stalling (two waits of a second or more within 30 s) the player steps down to the next quality the cut has, keeping your place. One step at a time, at most every 10 s, and never back up by itself. A label at the top left of the picture says what's playing ("720p Low · stepped down"); click it to pick a quality, the original, or **Back to best**. A pick holds until you change cut. If playback keeps stalling with proxies off, a line under the player offers to turn them on; it never switches by itself.
 

@@ -3,12 +3,22 @@
 import { madeForStale, takeState } from "../../src/core/takes.js";
 import { NOTE_STATE_LABEL, noteState, unfinishedLine, type NoteState } from "../../src/core/noteState.js";
 import type { PlanPage } from "./lib.js";
-import type { Batch, InUse, Lane, LaneStage, Note, Stage, Variant, Video } from "./types.js";
+import type { Batch, InUse, Lane, LaneStage, Note, PenColor, Stage, Variant, Video } from "./types.js";
 
 export type Workspace = "plan" | "review" | "visuals" | "assets";
 export type ReviewTab = "timeline" | "voice" | "music" | "sfx";
-/** The monitor's tool strip (§27, 5.4): one is active, Select unless a note, a range or a box is under way. Grab is an action. */
-export type Tool = "select" | "note" | "range" | "box" | "grab";
+/** The monitor's tool strip (§27, 5.4): one is active, Select unless a note, a range or a mark is under way. Grab is an action.
+ *  Red, 4 Dec 2026: Point ("pin") drops a pin and Draw ("pen") draws freehand strokes on the picture. */
+export type Tool = "select" | "note" | "range" | "box" | "pin" | "pen" | "grab";
+/**
+ * Task V (Red, 4 Dec 2026, the mockup's words): what a marking tool says when you pick it. In Theatre the panels over the
+ * picture go see-through as the pointer passes, so the hint says so.
+ */
+export function markHint(mark: "box" | "pin" | "pen", theatre: boolean): string {
+  const what = mark === "box" ? "Box: drag on the picture." : mark === "pin" ? "Point: click the picture." : "Draw: drag on the picture.";
+  return theatre ? `${what} Panels go see-through as you pass over them.` : what;
+}
+
 /** Everything the desk can show: a stage, Assets, or one of the planning pages. */
 export type DeskView = Stage | "assets" | "brief" | "storyboard" | "rules";
 type Use = NonNullable<InUse["voice"]>;
@@ -36,7 +46,7 @@ export function deskPlace(view: DeskView): { workspace: Workspace; tab: ReviewTa
 
 const KEY_VIEWS: Record<string, DeskView> = { "2": "picture", "3": "voice", "4": "music", "5": "sfx", "6": "picture", "7": "visuals", "8": "assets" };
 
-/** What a number key opens. They keep the places they had with eight tabs; 6, once Mix, is the timeline. */
+/** What Shift and a number key opens (Red, 4 Dec 2026: the plain numbers pick the cut's views). They keep the places they had with eight tabs; 6, once Mix, is the timeline. */
 export function viewForKey(key: string, planLast: PlanPage): DeskView | null {
   if (key === "1") return planLast;
   return KEY_VIEWS[key] ?? null;
@@ -360,6 +370,20 @@ export function rulerMarks(notes: Note[], length: number, view?: TimeView): Rule
 }
 
 /**
+ * Red, 4 Dec 2026: a mark on the picture (a box, a pin or a drawing) and its note card carry the same number, so "Box 1" on
+ * the card is the 1 on the picture. Numbered in time order (then oldest first) among this cut's notes that have a mark;
+ * notes without a mark get no number. Only the selected note's mark is ever drawn, never all of them at once.
+ */
+export function markNumbers(notes: readonly Note[]): Map<string, number> {
+  const marked = (n: Note) => n.box !== null || n.pin !== null || (n as Note & { drawing?: unknown }).drawing != null;
+  const order = notes
+    .filter(marked)
+    .slice()
+    .sort((a, b) => (a.t ?? -1) - (b.t ?? -1) || a.createdAt.localeCompare(b.createdAt));
+  return new Map(order.map((n, i) => [n.id, i + 1]));
+}
+
+/**
  * The stretch of the cut the timeline shows, in seconds: the whole cut, or less once zoomed in (Red, 16 Nov: Premiere's
  * zoom bar under the timeline). Every lane places its marks with `viewPct`, so they all zoom and scroll together.
  */
@@ -418,3 +442,96 @@ export function followView(v: TimeView, length: number, t: number): TimeView {
   const span = v.end - v.start;
   return clampView(t > v.end ? { start: t, end: t + span } : { start: t - span * 0.1, end: t + span * 0.9 }, length);
 }
+
+/** A point on the picture, as fractions of it. */
+export type StrokePoint = [number, number];
+/** As src/core/schema.ts allows: the most strokes in one drawing, and the most points in one stroke. */
+export const DRAWING_MAX_STROKES = 24;
+export const STROKE_MAX_POINTS = 400;
+
+/**
+ * Red, 4 Dec 2026 (Draw): a stroke as it is saved: clamped to the picture, rounded to 4 places, and simplified
+ * (Ramer-Douglas-Peucker, within `tolerance` of the line drawn) so a long scribble stays small. Never more than
+ * STROKE_MAX_POINTS points: a stroke that is still longer is simplified harder until it fits.
+ */
+export function simplifyStroke(points: readonly StrokePoint[], tolerance = 0.002): StrokePoint[] {
+  const clamp = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 10000) / 10000;
+  const pts: StrokePoint[] = [];
+  for (const [x, y] of points) {
+    const p: StrokePoint = [clamp(x), clamp(y)];
+    const last = pts[pts.length - 1];
+    if (!last || last[0] !== p[0] || last[1] !== p[1]) pts.push(p);
+  }
+  if (pts.length <= 2) return pts;
+  const far = (p: StrokePoint, a: StrokePoint, b: StrokePoint) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy);
+    return len === 0 ? Math.hypot(p[0] - a[0], p[1] - a[1]) : Math.abs(dy * p[0] - dx * p[1] + b[0] * a[1] - b[1] * a[0]) / len;
+  };
+  const keep = new Array<boolean>(pts.length).fill(false);
+  keep[0] = keep[pts.length - 1] = true;
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length > 0) {
+    const [i, j] = stack.pop()!;
+    let at = -1;
+    let most = tolerance;
+    for (let k = i + 1; k < j; k++) {
+      const d = far(pts[k], pts[i], pts[j]);
+      if (d > most) {
+        most = d;
+        at = k;
+      }
+    }
+    if (at >= 0) {
+      keep[at] = true;
+      stack.push([i, at], [at, j]);
+    }
+  }
+  const out = pts.filter((_, i) => keep[i]);
+  return out.length > STROKE_MAX_POINTS ? simplifyStroke(out, tolerance * 2) : out;
+}
+
+/** An SVG path for strokes in a 0-100 box (the picture's), one "M ... L ..." run per stroke; a dot for a one-point stroke. */
+export function strokePath(strokes: readonly (readonly StrokePoint[])[]): string {
+  const n = (v: number) => String(Math.round(v * 10000) / 100);
+  return strokes
+    .filter((s) => s.length > 0)
+    .map((s) => (s.length === 1 ? `M${n(s[0][0])} ${n(s[0][1])}h0` : s.map(([x, y], i) => `${i === 0 ? "M" : "L"}${n(x)} ${n(y)}`).join("")))
+    .join("");
+}
+
+/** Red, 4 Dec 2026 (pen colours): the pen's three colours, as src/core/schema.ts allows, in the order the flyout shows them. */
+export const PEN_COLORS: readonly PenColor[] = ["green", "red", "blue"];
+/** Red's default. */
+export const PEN_DEFAULT: PenColor = "red";
+export const PEN_NAME: Record<PenColor, string> = { green: "Green", red: "Red", blue: "Blue" };
+export const isPenColor = (v: unknown): v is PenColor => typeof v === "string" && (PEN_COLORS as readonly string[]).includes(v);
+
+/** A drawing waiting on the note being written: its strokes, and the colour each was drawn in. */
+export interface PenDrawing {
+  strokes: StrokePoint[][];
+  colors: PenColor[];
+}
+
+/** The drawing with one more stroke in `color`; past DRAWING_MAX_STROKES the oldest stroke goes. */
+export function addStroke(d: PenDrawing | null, stroke: StrokePoint[], color: PenColor): PenDrawing {
+  const keep = DRAWING_MAX_STROKES - 1;
+  return { strokes: [...(d?.strokes ?? []).slice(-keep), stroke], colors: [...(d?.colors ?? []).slice(-keep), color] };
+}
+
+/**
+ * Red, 4 Dec 2026 ("there should be a way to undo if I've just drawn on screen with the pen tool"): the drawing without its
+ * last stroke; null once the last one is gone, so the waiting drawing goes too.
+ */
+export function dropStroke(d: PenDrawing | null): PenDrawing | null {
+  if (!d || d.strokes.length <= 1) return null;
+  return { strokes: d.strokes.slice(0, -1), colors: d.colors.slice(0, -1) };
+}
+
+/** The colours a drawing uses, each once, in the pen's order (the Drawing chip's dots). Older drawings have none. */
+export const penColorsUsed = (colors: readonly PenColor[] | undefined): PenColor[] => PEN_COLORS.filter((c) => colors?.includes(c));
+
+/** A mark waiting on the note being written, which Undo takes back before any change to notes (Red, 4 Dec 2026). */
+export type WaitingMark = "stroke" | "box" | "pin";
+export const WAITING_UNDO: Record<WaitingMark, string> = { stroke: "Undo stroke", box: "Undo box", pin: "Undo point" };

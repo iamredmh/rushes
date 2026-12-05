@@ -1,5 +1,6 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { test as agentTest } from "./agentFixture.js";
 import { test, expect, reviewTab, openWorkspace, workspaceTab, notesPanel, sendButton, sentDialog, planSwitch, planTab, openPlanPage, editedMark, baselineText, planStatus, noteTargetLabel, currentFilm, briefBox, briefCard } from "./fixture.js";
 
 // §24 step 2, §27: Plan is a workspace with a three-part switch (Brief, Script, Storyboard); brief.md is the file of record for the Brief page.
@@ -27,7 +28,9 @@ test("Plan is one workspace with a switch holding Brief, Script, Storyboard and 
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
   // The pages are on the switch in the work area, not in the top bar, and there is no menu of them any more.
   await expect(page.getByRole("tablist", { name: "Workspaces" }).getByRole("tab", { name: /Script/ })).toHaveCount(0);
-  await expect(planSwitch(page).getByRole("tab")).toHaveText([/Brief/, /Script/, /Storyboard/, /House rules/]);
+  // Red, 4 Dec 2026: three numbered steps, and House rules on its own at the row's right end.
+  await expect(planSwitch(page).getByRole("tab")).toHaveText([/Brief/, /Script/, /Storyboard/]);
+  await expect(planTab(page, "House rules")).toBeVisible();
   await expect(planTab(page, "Brief")).toHaveAttribute("aria-selected", "true");
   await planTab(page, "Script").click();
   await expect(page.getByRole("heading", { name: "Script" })).toBeVisible();
@@ -52,7 +55,7 @@ test("the switch is keyboard-driven: arrows move between its pages, Enter opens 
   await page.keyboard.press("Home");
   await expect(planTab(page, "Brief")).toBeFocused();
   await page.keyboard.press("End");
-  await expect(planTab(page, "House rules")).toBeFocused();
+  await expect(planTab(page, "Storyboard")).toBeFocused();
 });
 
 test("Brief edits are saved to brief.md, marked as changed, and can be reverted", async ({ page, rushes }) => {
@@ -88,6 +91,10 @@ test("approving sets the status line, and editing an approved brief reopens it",
   await expect.poll(() => read(rushes.root)).toContain("Status: approved");
   await expect(page.getByRole("button", { name: "Approved" })).toHaveAttribute("aria-pressed", "true");
   await expect(planStatus(page)).toHaveText("Brief approved · 0 edited");
+  // Approved, it reads as a document (Red, 4 Dec 2026), and Edit is still there.
+  await expect(page.locator(".bpage")).toHaveClass(/bdoc/);
+  // Round 3 (Red, 4 Dec 2026): with its version and the day it was approved.
+  await expect(page.locator(".bpage .shead .okt")).toHaveText(/^Approved · v1 · \d{1,2} [A-Z][a-z]{2,3}$/);
   await (await briefBox(page, "Tone")).fill("Warm.");
   await expect.poll(() => read(rushes.root)).toContain("Status: draft");
   await expect(page.getByRole("button", { name: "Approve brief" })).toBeVisible();
@@ -105,16 +112,61 @@ test("a change the agent makes to brief.md shows up without a reload, and become
   await expect(tone).not.toHaveClass(/changed/);
 });
 
-test("with no brief.md, Brief is a locked page that says what to ask the agent", async ({ page, rushes }) => {
+test("with no brief.md, Brief is an empty page that asks once, its prompt behind See the prompt", async ({ page, rushes }) => {
   await rushes.api("PUT", "/api/script", SCRIPT);
   await page.goto(rushes.url);
   await openWorkspace(page, "Plan");
   const brief = planTab(page, "Brief");
-  await expect(brief).toHaveAttribute("data-locked", "true");
+  // No lock on a page you can open: the step says where it stands (Red, 4 Dec 2026).
+  await expect(brief).toContainText("Not started");
+  await expect(page.locator(".planrow .lk")).toHaveCount(0);
   await brief.click();
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
-  await expect(page.getByLabel("Prompt for your agent")).toHaveValue(/start a brief/);
+  // One button that asks; the prompt itself is hidden until asked for.
+  await expect(page.locator(".pempty .btn.primary")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Copy prompt for your agent" })).toBeVisible();
+  await expect(page.getByLabel("Prompt for your agent")).toHaveCount(0);
+  const see = page.getByRole("button", { name: "See the prompt" });
+  await expect(see).toHaveAttribute("aria-expanded", "false");
+  await see.click();
+  await expect(page.getByLabel("Prompt for your agent")).toHaveValue(/start a brief/);
+  await expect(page.locator(".pprompt").getByRole("button", { name: "Copy", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Hide the prompt" }).click();
+  await expect(page.getByLabel("Prompt for your agent")).toHaveCount(0);
+});
+
+// Turning Send to AI on needs an installed agent, so this runs against the fake (e2e/agentFixture.ts): CI has no Claude Code.
+agentTest("with Send to AI on, the empty page's one button asks the agent by name", async ({ page, startWithAgent }) => {
+  const rushes = await startWithAgent({ turns: [] });
+  await rushes.api("PUT", "/api/script", SCRIPT);
+  await rushes.api("POST", "/api/agent/setup", { on: true, agent: "claude" });
+  await page.goto(rushes.url);
+  await openPlanPage(page, "Storyboard");
+  await expect(page.locator(".pempty .btn.primary")).toHaveText("Ask Claude Code to sketch the shots");
+  await openPlanPage(page, "Brief");
+  await expect(page.locator(".pempty .btn.primary")).toHaveText("Ask Claude Code for a brief");
+  // Copy is behind See the prompt.
+  await page.getByRole("button", { name: "See the prompt" }).click();
+  await expect(page.locator(".pprompt").getByRole("button", { name: "Copy", exact: true })).toBeVisible();
+});
+
+test("each step on the Plan row says where it stands", async ({ page, rushes }) => {
+  await rushes.writeFiles([{ path: "brief.md", text: BRIEF }]);
+  await rushes.api("PUT", "/api/script", { sections: [...SCRIPT.sections, { start: 13, end: 20, current: "Now it lives everywhere." }] });
+  await page.goto(rushes.url);
+  await expect(planTab(page, "Brief")).toContainText("Draft");
+  await expect(planTab(page, "Script")).toContainText("0 of 2 approved");
+  await expect(planTab(page, "Storyboard")).toContainText("After the script");
+  await expect(planTab(page, "Brief").locator(".sn")).toHaveText("1");
+  await page.getByRole("button", { name: "Approve brief" }).click();
+  await expect(planTab(page, "Brief")).toHaveAccessibleName(/Approved/);
+  // The tick takes the number's place.
+  await expect(planTab(page, "Brief").locator(".sn .pready")).toBeVisible();
+  await expect(planTab(page, "Brief").locator(".sn")).toHaveText("");
+  await openPlanPage(page, "Script");
+  await page.getByRole("button", { name: "Approve all" }).click();
+  await expect(planTab(page, "Script")).toContainText("Approved");
+  await expect(planTab(page, "Storyboard")).toContainText("Ready to sketch");
 });
 
 test("key 1 opens Plan on the page last used, and 2 to 8 stay where they were", async ({ page, rushes }) => {
@@ -123,15 +175,15 @@ test("key 1 opens Plan on the page last used, and 2 to 8 stay where they were", 
   await rushes.addCut();
   await page.goto(rushes.url);
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(page.getByRole("heading", { name: "Script" })).toBeVisible();
   await expect(planTab(page, "Script")).toHaveAttribute("aria-selected", "true");
   await openPlanPage(page, "Brief");
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
-  await page.keyboard.press("8");
+  await page.keyboard.press("Shift+Digit8");
   await expect(workspaceTab(page, "Assets")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -280,9 +332,10 @@ test("a digit typed in a Plan page's field stays in the field instead of switchi
   const tone = await briefBox(page, "Tone");
   await tone.click();
   await tone.press("End");
-  // Outside a field, 3 is Voice. Inside one, the key is text.
+  // Outside a field, Shift 3 is Voice and 3 is Tracks. Inside one, the keys are text.
+  await page.keyboard.press("Shift+Digit3");
   await page.keyboard.press("3");
-  await expect(tone).toHaveValue("Calm and dry.3");
+  await expect(tone).toHaveValue("Calm and dry.#3");
   await expect(workspaceTab(page, "Plan")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
 });
@@ -317,7 +370,7 @@ test("key 1 on the Brief page the dashboard opened on stays on Brief", async ({ 
   await rushes.api("PUT", "/api/script", SCRIPT);
   await page.goto(rushes.url);
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
-  await page.keyboard.press("1");
+  await page.keyboard.press("Shift+Digit1");
   await expect(page.getByRole("heading", { name: "Brief" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Script" })).toHaveCount(0);
 });
@@ -332,7 +385,7 @@ test("an unchanged brief's page still offers Send, and its message carries the b
   await expect(sentDialog(page)).toContainText("the brief is still a draft");
   // Elsewhere, with nothing waiting, there is no Send.
   await sentDialog(page).getByRole("button", { name: "Close" }).click();
-  await page.keyboard.press("2");
+  await page.keyboard.press("Shift+Digit2");
   await expect(sendButton(page)).toHaveCount(0);
 });
 
@@ -340,6 +393,7 @@ test("the locked Brief page offers its own prompt, and no Send, since there is n
   await rushes.api("PUT", "/api/script", SCRIPT);
   await page.goto(rushes.url);
   await openPlanPage(page, "Brief");
+  await page.getByRole("button", { name: "See the prompt" }).click();
   await expect(page.getByLabel("Prompt for your agent")).toHaveValue(/brief\.md/);
   await expect(notesPanel(page)).toBeVisible();
   await expect(sendButton(page)).toHaveCount(0);
@@ -527,7 +581,8 @@ test("a Plan field that wraps onto more lines when the window narrows still show
   const fits = () => box.evaluate((el) => ({ client: el.clientHeight, scroll: el.scrollHeight }));
   const wide = await fits();
   expect(wide.client).toBeGreaterThanOrEqual(wide.scroll);
-  await page.setViewportSize({ width: 720, height: 900 });
+  // The script is one column of at most 760 px (Red, 4 Dec 2026), so the window narrows well past it before the line wraps more.
+  await page.setViewportSize({ width: 480, height: 900 });
   await expect.poll(async () => (await fits()).scroll).toBeGreaterThan(wide.scroll);
   await expect.poll(async () => { const f = await fits(); return f.client >= f.scroll; }).toBe(true);
 });
@@ -721,4 +776,37 @@ test("§38.7 with Send to AI off, a film with no brief offers Copy first and a w
   await openPlanPage(page, "Brief");
   const notice = page.locator(".bnotice");
   await expect(notice.getByRole("button")).toHaveText(["Copy prompt for your agent", "Turn on Send to AI"]);
+});
+
+test("the script reads like a script: one column, a direction only where there is one, + Direction on the rest, Approve all", async ({ page, rushes }) => {
+  await rushes.api("PUT", "/api/script", { sections: [...SCRIPT.sections, { start: 13, end: 20, current: "Now it lives everywhere." }] });
+  const { script } = await rushes.api("GET", "/api/script");
+  const [a, b] = script.sections.map((x: { id: string }) => x.id);
+  await rushes.api("PATCH", `/api/script/${a}`, { direction: "Slow and low." });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(rushes.url);
+  await openPlanPage(page, "Script");
+  expect((await page.locator(".spage").boundingBox())!.width).toBeLessThanOrEqual(760);
+  const first = page.locator(`.srow[data-section="${a}"]`);
+  const second = page.locator(`.srow[data-section="${b}"]`);
+  await expect(first.getByLabel(`Direction for ${a}`, { exact: true })).toHaveValue("Slow and low.");
+  await expect(second.getByLabel(`Direction for ${b}`, { exact: true })).toHaveCount(0);
+  const add = second.getByRole("button", { name: `Add direction for ${b}` });
+  await second.hover();
+  await expect(add).toBeVisible();
+  await add.click();
+  const dir = second.getByLabel(`Direction for ${b}`, { exact: true });
+  await expect(dir).toBeFocused();
+  await dir.fill("Warm.");
+  await dir.blur();
+  await expect.poll(async () => (await rushes.api("GET", "/api/script")).script.sections[1].direction).toBe("Warm.");
+  // The header counts the lines approved; Approve all ticks every one.
+  const head = page.locator(".spage .shead");
+  await expect(head.locator(".sprog")).toHaveText("0 of 2 approved");
+  await head.getByRole("button", { name: "Approve all" }).click();
+  await expect(first.getByRole("button", { name: "Approve", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(second.getByRole("button", { name: "Approve", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(head.locator(".sprog")).toHaveText("2 of 2 approved");
+  await expect(head.getByRole("button", { name: "Approve all" })).toBeDisabled();
+  await expect(planTab(page, "Script")).toHaveAccessibleName(/Approved/);
 });

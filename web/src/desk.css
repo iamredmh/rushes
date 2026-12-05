@@ -3,7 +3,7 @@
 
 /* ---- top bar: one line, 44 px. The left part gives way (names cut short with an ellipsis); the workspaces stay whole
    and centred; More sits at the right. ---- */
-.top { position: relative; z-index: 37; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 44px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--app); font-size: var(--t-ui); }
+.top { position: relative; z-index: 37; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 44px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--bar); font-size: var(--t-ui); }
 .top [data-tip] { --tip-side: below; --tip-size: small; }
 .tleft { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .tright { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
@@ -31,13 +31,13 @@
 .top .vbtn .vtag { flex: none; }
 .top .vwrap:has(.vtag:not(.preview)) { min-width: 150px; }
 @media (max-width: 1360px) { .top .vbtn .vtag.preview { display: none; } }
-.tleft:not(.tight) > .proj, .tleft:not(.tight) > .filmsel { flex-shrink: 0; }
+.tleft:not(.tight) > .tproj > :is(.proj, .filmsel) { flex-shrink: 0; }
 .top .vbtn .vid { font-family: var(--mono); font-size: var(--t-small); color: var(--accent-2); flex: none; }
 .top .vbtn .vlbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
 /* A cut newer than the one on screen. */
 .vnewer { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 /* §42.4: Preview or Final, a small tag after the cut's label. */
-.vtag { flex: none; font: 600 10.5px/1 var(--sans, inherit); letter-spacing: .03em; padding: 3px 5px; border-radius: 4px; color: var(--text-3); background: var(--tint); border: 1px solid var(--line); }
+.vtag { flex: none; font: 600 var(--t-meta)/1 var(--sans, inherit); letter-spacing: .03em; padding: 3px 5px; border-radius: 4px; color: var(--text-3); background: var(--tint); border: 1px solid var(--line); }
 .vtag.final { color: var(--done); background: var(--done-soft); border-color: var(--done-line); }
 .vtag.failed { color: var(--todo); background: var(--todo-soft); border-color: var(--todo-line); }
 .vwhen .vtag { margin-right: 6px; }
@@ -56,11 +56,11 @@
 @media (max-width: 640px) { .top .vdetail { grid-column: auto; grid-row: auto; } }
 
 /* ---- the workspaces: one segmented control in the middle of the bar ---- */
-.ws { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.ws { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--seg); }
 .ws .tab { gap: 6px; height: 28px; padding: 0 10px; margin: 0; border: 0; border-radius: 6px; color: var(--text-2); font-size: var(--t-ui); font-weight: 500; }
 .ws .tab .ic { width: 15px; height: 15px; }
 .ws .tab:hover { background: var(--hover); color: var(--text); }
-.ws .tab[aria-selected="true"] { background: var(--raised); color: var(--text); font-weight: 600; border-bottom-color: transparent; }
+.ws .tab[aria-selected="true"] { background: var(--seg-on); color: var(--text); font-weight: 600; border-bottom-color: transparent; }
 .ws .tab[data-locked="true"] { color: var(--text-4); }
 .ws .tab .pready { width: 14px; height: 14px; color: var(--done); }
 .wcount { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-2); font: 600 var(--t-small)/20px var(--mono); text-align: center; }
@@ -99,7 +99,7 @@
 .rtabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .rtabs .tab { gap: 6px; height: 30px; padding: 0 10px; margin: 0; border: 0; border-radius: 6px; font-size: var(--t-ui); }
 .rtabs .tab .ic { width: 15px; height: 15px; }
-.rtabs .tab[aria-selected="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
+.rtabs .tab[aria-selected="true"] { background: var(--tab-on); color: var(--text); font-weight: 600; }
 /* A tab's open-notes dot sits on its corner and takes no room, so nothing after the tabs (the format switch) moves when a note arrives. */
 .rtabs .tab { position: relative; }
 .rtabs .tab .dot { position: absolute; top: 5px; right: 3px; width: 6px; height: 6px; }
@@ -294,14 +294,14 @@
 .npanel[hidden] { display: none; }
 .nresize { position: absolute; left: 0; top: 0; bottom: 0; z-index: 2; width: 6px; border-radius: 3px; cursor: col-resize; touch-action: none; }
 .nresize:hover, .nresize:focus-visible { background: var(--accent-soft); outline: none; }
-.npanel > .ntabs, .npanel > .ntabpanel, .npanel > .nfoot { background: var(--raised); }
+.npanel > .ntabs, .npanel > .ntabpanel, .npanel > .nfoot { background: var(--app); }
 .ntabs { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 6px; border-radius: 8px 8px 0 0; border-bottom: 1px solid var(--line); }
 .ntablist { display: flex; align-items: center; gap: 2px; }
 .ntab { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--t-ui); font-weight: 500; cursor: pointer; }
 .ntab:hover { background: var(--hover); color: var(--text); }
-.ntab[aria-selected="true"] { background: var(--app); color: var(--text); font-weight: 600; }
+.ntab[aria-selected="true"] { background: var(--tab-on); color: var(--text); font-weight: 600; }
 .ntab .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--todo-soft); color: var(--todo); font: 600 var(--t-small)/20px var(--mono); text-align: center; }
-.ntab .cdot { position: absolute; top: 4px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--todo); }
+.ntab .cdot { position: absolute; top: 4px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
 /* §35.5: an Attention item open on this film: the dot in the alert colour, with a ring so it reads as more than news. */
 .ntab .cdot.alert { width: 8px; height: 8px; background: var(--over); box-shadow: 0 0 0 2px var(--over-soft); }
 /* §35.5: an Attention item in Activity: the alert icon and colour, never the normal line's look. */
@@ -312,11 +312,11 @@
 .lattn-go { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--text); text-align: start; font: 500 var(--t-small)/1.35 var(--sans); cursor: pointer; }
 .lattn-go:hover .lattn-text { text-decoration: underline; }
 .lattn-text { overflow-wrap: anywhere; }
-.lattn-sub { color: var(--over); font-weight: 500; font-size: 12px; }
+.lattn-sub { color: var(--over); font-weight: 500; font-size: var(--t-small); }
 .lattn-x { height: 26px; padding: 0 9px; font-size: var(--t-small); }
 .lattn-panel { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .lattn-cmd { display: flex; gap: 6px; align-items: center; }
-.lattn-cmd code { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 6px; background: var(--black); color: var(--on-black); font: 400 12px/1.4 var(--mono, monospace); overflow-x: auto; white-space: nowrap; user-select: all; }
+.lattn-cmd code { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 6px; background: var(--black); color: var(--on-black); font: 400 var(--t-small)/1.4 var(--mono, monospace); overflow-x: auto; white-space: nowrap; user-select: all; }
 .lattn-where { margin: 0; color: var(--text-2); font-size: var(--t-small); overflow-wrap: anywhere; }
 .ntabs .ibtn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; }
 .ntabs .ibtn:hover { background: var(--hover); color: var(--text); }
@@ -350,23 +350,22 @@
 /* m7: where the note box would be on the Brief and Storyboard pages, the one line that says where notes are written. */
 .npanel .ninstead { margin: 0; padding: 12px; border-top: 1px solid var(--line); color: var(--text-3); font-size: var(--t-small); line-height: 1.4; }
 .npanel .comp .input { font-size: var(--t-ui); }
-/* The target line: what the next note is about. */
-/* The target line (final review I6), two lines: the menu with the time beside it (and Clear at the end), then the target's
-   name on its own line, wrapping to a second line before it ends in an ellipsis. The label's parts sit in the grid
-   directly (.ntl is display: contents); the " · " between them is only for reading the line as text. */
-.comp .ntarget { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "menu when clear" "name name name"; align-items: center; column-gap: 6px; row-gap: 4px; min-width: 0; font-size: var(--t-ui); color: var(--text-2); }
-.ntarget .ntl { display: contents; }
-.ntarget .ntsep { display: none; }
-.ntarget .ntwhen { grid-area: when; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--text); line-height: 26px; }
-.ntarget .ntname { grid-area: name; display: block; min-width: 0; color: var(--text); }
-.ntarget .ntclamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 17px; }
-.comp .ntarget > .onwrap { grid-area: menu; flex: none; }
+/* The target (final review I6; design package, task N): a small chip at the left of the note field's foot row, on one line:
+   the menu, the time and what the note is on, cut short with an ellipsis; the whole label is its tooltip. Clear at its end. */
+.comp .ntarget { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; height: 26px; padding: 0 2px 0 0; border-radius: var(--r-8); background: var(--n-chip); color: var(--n-t70); font-size: var(--t-small); white-space: nowrap; }
+.ntarget .ntl { display: inline-flex; align-items: baseline; gap: 0; min-width: 0; overflow: hidden; }
+.ntarget .ntsep { white-space: pre; }
+.ntarget .ntwhen { flex: none; font-family: var(--mono); color: var(--text); }
+.ntarget .ntname { display: block; min-width: 0; overflow: hidden; color: var(--n-t70); }
+.ntarget .ntclamp { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp .ntarget > .onwrap { flex: none; }
 .comp .ntarget > .onwrap .ntsel { width: auto; }
-.ntarget .sel.ntsel { height: 26px; padding: 0 26px 0 8px; border-radius: 6px; background: var(--app); color: var(--text); font-size: var(--t-ui); }
-.ntarget .ntclear { grid-area: clear; justify-self: end; flex: none; width: 24px; height: 24px; padding: 0; }
-.ntarget .ntclear .ic { width: 14px; height: 14px; }
-/* The target's full words: wrapping, from its left edge, never past the panel's right. */
-.ntarget .ntname[data-tip] { --tip-wrap: wrap; --tip-max: min(260px, calc(var(--notes-w, 360px) - 24px)); }
+.ntarget .sel.ntsel { field-sizing: content; height: 26px; padding: 0 22px 0 9px; border: 0; border-radius: var(--r-8); background: transparent; color: var(--text); font-size: var(--t-small); font-weight: 500; }
+.comp .ntarget > .onwrap svg.ic { right: 6px; width: 12px; height: 12px; }
+.ntarget .ntclear { flex: none; width: 22px; height: 22px; padding: 0; border-radius: var(--r-6); }
+.ntarget .ntclear .ic { width: 12px; height: 12px; }
+.ntarget > :last-child:not(.ntclear) { margin-right: 6px; }
+.ntarget [data-tip] { --tip-side: above; --tip-wrap: wrap; --tip-max: min(260px, calc(var(--notes-w, 360px) - 24px)); }
 .nfoot { display: flex; padding: 8px 10px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
 .nfoot .sendbtn { flex: 1; justify-content: center; height: 32px; font-size: var(--t-ui); border-radius: 6px; }
 .nfoot .sendbtn .count { min-width: 20px; height: 20px; margin-left: 8px; padding: 0 6px; font: 600 var(--t-small)/20px var(--mono); }
@@ -543,7 +542,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .body:has(.deskcols > .tl) .npanel .ntabs, .body:has(.deskcols.soundcols) .npanel:not(.drawer) .ntabs { border-radius: 0; }
 
 /* The timeline panel: the ruler, the tracks (scrolling inside themselves once sized past the panel) and the zoom bar. */
-.tl > .tlpanel.deskpanel { display: flex; flex-direction: column; max-height: none; overflow: hidden; }
+.tl > .dock > .tlpanel.deskpanel { display: flex; flex-direction: column; max-height: none; overflow: hidden; }
 .deskpanel > .rrow, .deskpanel > .zrow { flex: none; }
 .deskpanel .thead .tbtn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
 .deskpanel .thead .tbtn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
@@ -624,13 +623,13 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .tool.proxytoggle { border: 1.5px solid var(--line-2); color: var(--text-2); background: transparent; }
 .tool.proxytoggle:hover { border-color: var(--text-3); color: var(--text); background: var(--hover); }
 .tool.proxytoggle[aria-pressed="true"], .tool.proxytoggle.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.tool.proxytoggle[aria-pressed="true"]:hover { background: var(--accent-2, var(--accent)); }
+.tool.proxytoggle[aria-pressed="true"]:hover { background: var(--accent-hover); }
 .tool.proxytoggle[aria-pressed="true"] .ic { fill: currentColor; }
 /* §42.3: the Live page, laid out at the cut's size and scaled onto the picture; clicks go to the overlay above it. */
 .frame .liveframe { position: absolute; border: 0; transform-origin: 0 0; background: var(--black); pointer-events: none; }
 /* §43.1: Live fell back: one line over the last render, on the scrim the corner label uses, so it reads on any picture. It
    wraps inside a narrow picture rather than running past its edges. */
-.frame .msg.liveback { inset: 10px auto auto 50%; transform: translateX(-50%); display: block; padding: 4px 10px; border-radius: 6px; background: var(--scrim); color: var(--on-black); font-size: 12px; line-height: 1.35; text-align: center; width: max-content; max-width: min(560px, calc(100% - 24px)); white-space: normal; overflow-wrap: anywhere; pointer-events: none; }
+.frame .msg.liveback { inset: 10px auto auto 50%; transform: translateX(-50%); display: block; padding: 4px 10px; border-radius: 6px; background: var(--scrim); color: var(--on-black); font-size: var(--t-small); line-height: 1.35; text-align: center; width: max-content; max-width: min(560px, calc(100% - 24px)); white-space: normal; overflow-wrap: anywhere; pointer-events: none; }
 
 /* §36.7: the notes panel's Proxies tab. */
 /* Fits the panel's width: it scrolls down when it must, never sideways (Red, 26 Nov). */
@@ -694,7 +693,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 
 /* §40: Share, first on the right of the top bar; its popover opens to the left like More's. */
 .sharebtn { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: var(--t-ui); font-weight: 600; cursor: pointer; margin-right: 6px; }
-.sharebtn:hover { background: var(--accent-2); }
+.sharebtn:hover { background: var(--accent-hover); }
 .sharebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sharemenu .sharepop { left: auto; right: 0; min-width: 380px; padding: 12px; gap: 8px; }
 .sharepop .sp-head { display: grid; gap: 4px; }
@@ -737,3 +736,1078 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .note .nbackin { min-height: 0; height: 28px; padding: 4px 8px; border-radius: 6px; font-size: var(--t-small); }
 .nbadge .nkept { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; color: var(--text-3); }
 .nline.user .nwho svg.ic { width: 14px; height: 14px; color: var(--todo); }
+
+/* ---- The cut's three views (Red, 3 Dec 2026, from the desk-views prototype). One desk, the same panels in the same places:
+   Cutting room docks them around the picture in its own box (the desk as it was), Theatre floats them on glass over a
+   full-screen picture, and Tracks puts the picture away so the tracks get the room. App sets dv-theatre, dv-tracks,
+   dv-hid (the panels hidden, H: Theatre's look in any view) and dv-pip (Timeline's small picture) on the shell, only with a cut on screen. */
+.dock { display: contents; }
+
+.vswitch { display: flex; align-items: center; gap: 2px; margin-right: 6px; }
+.vseg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--seg); }
+.vseg button, .vsx { display: inline-flex; align-items: center; height: 26px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); font: inherit; font-size: var(--t-ui); cursor: pointer; white-space: nowrap; }
+.vseg button:hover, .vsx:hover { color: var(--text); background: var(--hover); }
+.vseg button.on, .vseg button.on:hover { background: var(--accent); color: var(--on-accent); }
+.vseg .vname { max-width: 0; overflow: hidden; transition: max-width 0.3s, margin 0.3s; }
+.vseg button.on .vname { max-width: 120px; margin-left: 6px; font-weight: 600; }
+.vswitch .ic { width: 15px; height: 15px; }
+.vsx[aria-pressed="true"] { color: var(--accent-2); background: var(--accent-soft); }
+.vseg button:focus-visible, .vsx:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Theatre: the picture fills the window and everything else floats over it on glass. Always dark, in either theme. */
+.shell.dv-theatre { position: relative; grid-template-rows: minmax(0, 1fr); background: var(--black); --glass: var(--g-bg); --glass-line: var(--g-edge); }
+.shell.dv-theatre > .top,
+.shell.dv-theatre .npanel,
+.shell.dv-theatre .tl > .dock,
+.shell.dv-theatre .monitor .tools {
+  --app: transparent; --bg: transparent; --raised: var(--g-fill); --hover: var(--g-hover);
+  --line: var(--g-line); --line-2: var(--g-line-2); --accent-2: var(--g-accent); --accent-3: var(--g-accent);
+  /* Task A: the surfaces the token set adds, on the glass. T sets the chosen states (the white pill). */
+  --bar: transparent; --seg: transparent; --seg-on: var(--g-fill); --tab-on: var(--g-tab-on); --field: var(--g-field);
+  /* Task A (§2): text on the glass is translucent white, never an opaque grey, so it takes on the picture. */
+  --text: var(--g-text); --text-2: var(--g-text-2); --text-3: var(--g-text-3); --text-4: var(--g-text-4); color: var(--g-text);
+  /* Task V (Red, 4 Dec 2026): the panels glide into their places between views (captureGlide in views.tsx) instead of
+     fading in; only H fades them. */
+  transition: opacity 0.25s;
+}
+/* A menu or dialog opened from a glass panel stays solid, so it reads over any picture. */
+.shell.dv-theatre :is(.top, .npanel, .dock) :is([role="menu"], [role="dialog"], [role="listbox"], .dmenu) {
+  --app: var(--k-app); --bg: var(--k-bg); --raised: var(--k-raised); --hover: var(--k-hover); --line: var(--k-line); --line-2: var(--k-line-2);
+  background-color: var(--k-raised);
+}
+.shell.dv-theatre > .top { position: absolute; top: 12px; left: 12px; right: 12px; height: 44px; padding: 0; border: 0; background: transparent; }
+.shell.dv-theatre > .top > .tleft,
+.shell.dv-theatre > .top > .ws,
+.shell.dv-theatre > .top > .tright,
+.shell.dv-theatre .tl > .dock,
+.shell.dv-theatre .deskcols > .npanel,
+.shell.dv-theatre .monitor .tools {
+  border: 1px solid var(--glass-line); background: var(--glass); box-shadow: 0 18px 40px -16px var(--g-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+}
+.shell.dv-theatre > .top > .tleft, .shell.dv-theatre > .top > .ws, .shell.dv-theatre > .top > .tright { height: 44px; padding: 0 6px; border-radius: 14px; }
+.shell.dv-theatre > .top > .tleft { justify-self: start; max-width: 100%; }
+.shell.dv-theatre > .top > .tright { justify-self: end; max-width: 100%; }
+.shell.dv-theatre > .work { grid-row: 1; }
+.shell.dv-theatre .rtabrow, .shell.dv-theatre > .status { display: none; }
+.shell.dv-theatre .body { padding: 0; }
+.shell.dv-theatre .body .deskcols { display: block; position: relative; height: max(var(--work-h, 100vh), 360px); }
+.shell.dv-theatre .body .deskcols > .tl { position: absolute; inset: 0; display: block; height: auto; border: 0; border-radius: 0; background: var(--black); overflow: hidden; }
+.shell.dv-theatre .tl > .monitor { position: absolute; inset: 0; }
+.shell.dv-theatre .monitor .framebox { position: absolute; inset: 0; }
+.shell.dv-theatre .monitor .fitbox { inset: 0; }
+.shell.dv-theatre .monitor .frame { border-radius: 0; }
+.shell.dv-theatre .monitor .tools { position: absolute; z-index: 20; left: 16px; top: 50%; transform: translateY(-50%); width: 52px; padding: 6px 0; border-radius: 16px; }
+.shell.dv-theatre .tl > .dock { display: flex; flex-direction: column; position: absolute; z-index: 20; left: 84px; right: calc(var(--notes-w, 360px) + 32px); bottom: 16px; height: clamp(200px, 32%, 300px); border-radius: 18px; overflow: hidden; }
+.shell.dv-theatre.nhidden .tl > .dock { right: 16px; }
+.shell.dv-theatre .dock > .transport { border: 0; background: transparent; }
+.shell.dv-theatre .dock > .tlsplit, .shell.dv-theatre .dock .zrow { display: none; }
+.shell.dv-theatre .dock > .tlpanel { flex: 1 1 auto; height: auto !important; min-height: 0; background: transparent; }
+.shell.dv-theatre .deskpanel .ruler { height: 34px; }
+.shell.dv-theatre .body .deskcols > .npanel { position: absolute; z-index: 25; top: 68px; right: 16px; bottom: 16px; width: var(--notes-w, 360px); height: auto; padding: 0; border-radius: 18px; overflow: hidden; }
+.shell.dv-theatre .npanel > .ntabs, .shell.dv-theatre .npanel > .ntabpanel, .shell.dv-theatre .npanel > .nfoot { background: transparent; }
+
+/* The covered corner: with the box tool on, a panel under the pointer turns to a ghost (seeThrough in views.tsx); H hides them all. */
+.shell.dv-theatre .dvghost { opacity: 0.08 !important; pointer-events: none !important; transition: opacity 0.15s; }
+.shell.dv-hid > .top, .shell.dv-hid .npanel, .shell.dv-hid .tl > .dock, .shell.dv-hid .monitor .tools { opacity: 0; pointer-events: none; }
+.dvpill { position: absolute; left: 50%; bottom: 22px; z-index: 41; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--g-edge); border-radius: 99px; background: var(--g-pill); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: var(--k-text); font: inherit; font-size: var(--t-ui); cursor: pointer; animation: dvquiet 3s ease-in forwards; }
+.dvpill:hover, .dvpill:focus-visible { animation: none; opacity: 1; }
+.dvpill kbd { background: var(--g-hover); border-color: var(--g-line-2); color: var(--k-text); }
+@keyframes dvquiet { 0%, 70% { opacity: 1; } 100% { opacity: 0.35; } }
+
+/* Timeline: the picture goes away and the tracks take the column; Small picture brings a monitor back above them. */
+.shell.dv-tracks .tl > .monitor { flex: 0 0 0; min-height: 0; overflow: hidden; }
+.shell.dv-tracks.dv-pip .tl > .monitor { flex: 0 0 30%; min-height: 160px; }
+.shell.dv-tracks .dock > .tlsplit { display: none; }
+.shell.dv-tracks .dock > .tlpanel { flex: 1 1 auto; height: auto !important; }
+
+/* ---- Desk views, round 2 (Red, 4 Dec 2026). Theatre's Review tabs: Review names the tab you're on, and the tabs open in
+   a glass flyout under it on hover or focus (ReviewMenu). Hidden with visibility, so a closed flyout takes no clicks and
+   no focus. The ::before bridges the gap, so the pointer can cross from Review to the flyout. ---- */
+.rv { position: relative; display: inline-flex; }
+.rv .rvtab { font-weight: 500; color: var(--text-2); }
+.rvfly {
+  position: absolute; top: calc(100% + 12px); left: 50%; z-index: 45; display: flex; gap: 2px; padding: 4px;
+  border: 1px solid var(--g-edge); border-radius: 12px; background-color: var(--g-pill) !important; box-shadow: 0 14px 34px -12px var(--g-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); white-space: nowrap;
+  transform: translate(-50%, -4px); opacity: 0; visibility: hidden; transition: opacity 0.18s, transform 0.18s, visibility 0s 0.18s;
+}
+.rvfly::before { content: ""; position: absolute; left: 0; right: 0; top: -16px; height: 16px; }
+.rv.open .rvfly { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity 0.18s, transform 0.18s; }
+.rvfly .tab { position: relative; gap: 6px; height: 30px; padding: 0 11px; margin: 0; border: 0; border-radius: 8px; color: var(--k-text-2); font-size: var(--t-ui); font-weight: 500; }
+.rvfly .tab .ic { width: 15px; height: 15px; }
+.rvfly .tab:hover, .rvfly .tab:focus-visible { background: var(--g-hover); color: var(--k-text); outline: none; }
+.rvfly .tab[aria-checked="true"], .rvfly .tab[aria-checked="true"]:hover { background: var(--g-chosen); color: var(--g-chosen-text); }
+.rvfly .tab[data-locked="true"] { color: var(--k-text-3); }
+.rvfly .tab .dot { position: absolute; top: 5px; right: 3px; width: 6px; height: 6px; }
+.rvfly [data-tip] { --tip-side: below; --tip-size: small; }
+
+/* The note box in the dock (Red, 4 Dec 2026): in Theatre, and in Cutting room and Tracks while the notes are closed. The
+   transport becomes one line: play, the timecode, the field, then the sound. The field holds the target menu, a box or
+   frame waiting to go on the note, the words, Draw and Add; the marks and the format switch sit beside it. */
+.transport.hasnote { display: flex; gap: 10px; }
+.transport.hasnote > .tmid { order: 0; flex: none; }
+.transport.hasnote > .tleft { order: 1; flex: none; }
+.transport.hasnote > .dnote { order: 2; flex: 1 1 auto; min-width: 0; }
+.transport.hasnote > .tright { order: 3; flex: none; }
+.comp.dcomp { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; font-size: var(--t-ui); }
+.dcomp .dfield { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 3px 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
+.dcomp .dfield:focus-within { border-color: var(--accent); }
+.dcomp .dfield > .input { flex: 1 1 auto; min-width: 80px; height: 28px; min-height: 0; max-height: 76px; padding: 5px 6px; border: 0; border-radius: 0; background: transparent; font-size: var(--t-ui); line-height: 18px; field-sizing: content; }
+.dcomp .dfield > .input:focus { border: 0; }
+.dcomp .send { position: static; flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; }
+.dcomp .send .ic, .dcomp .dtool .ic { width: 14px; height: 14px; }
+.dcomp .dtool { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 6px; }
+.dcomp .dtool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-2); }
+.dcomp .dtarget { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.dcomp .ntsel { height: 24px; padding: 0 24px 0 8px; border-radius: 6px; background: var(--hover); color: var(--text); font-size: var(--t-small); }
+.dcomp .onwrap svg.ic { right: 6px; width: 12px; height: 12px; }
+.dcomp .ntclear { width: 22px; height: 22px; padding: 0; }
+.dcomp .ntclear .ic { width: 12px; height: 12px; }
+.dcomp .datt { display: inline-flex; gap: 4px; flex: none; }
+.dcomp .chipx { height: 24px; padding: 0 4px 0 8px; font-size: var(--t-small); }
+.dcomp > .row[aria-label="Marks"] { display: flex; flex: none; flex-wrap: nowrap; gap: 4px; }
+.dcomp > .row[aria-label="Marks"] .chip { height: 26px; padding: 0 8px; font-size: var(--t-small); }
+.dcomp .dscope { flex: none; }
+.dcomp [data-tip] { --tip-side: above; --tip-size: small; }
+/* Theatre's field: the mockup's taller, rounder pill on the glass. */
+.shell.dv-theatre .dock > .transport { height: auto; min-height: 42px; padding: 10px 12px 4px; }
+.shell.dv-theatre .dcomp .dfield { min-height: 38px; padding-left: 6px; border-color: transparent; border-radius: 12px; background: var(--g-field); }
+.shell.dv-theatre .dcomp .dfield:focus-within { border-color: var(--g-line-2); }
+.shell.dv-theatre .dcomp .ntsel { background: var(--g-field); }
+
+/* ---- A sound's tab in the views (Red, 4 Dec 2026). Tracks is the tab as it was. Cutting room is the Timeline tab's
+   column: the picture in the same box, the takes panel where the timeline is (its divider shared with the Timeline), and
+   Blind and the loudness readout in the transport. Theatre floats the takes in the dock over the full picture: the ruler,
+   a row per take with Use or In use, the picture strip; the headings go. In both, a take not in use is dimmed. ---- */
+.sview .takespanel.sized { flex: none; }
+/* Use or In use takes its room from the head, never from the name: two names that differ only at the end still read in
+   full (Red, 17 Nov 2026), so the head is wider by the label (Red, 4 Dec 2026). */
+.sview .takespanel { --kh: 420px; }
+@media (max-width: 1299px) { .sview .takespanel { --kh: 380px; } }
+.sview > .dock > .takespanel { min-height: 0; }
+.sview > .monitor .frame { cursor: pointer; }
+.takes .kinuse { flex: none; color: var(--accent-2); font-size: var(--t-small); font-weight: 600; }
+.takes .kuse { flex: none; height: 22px; padding: 0 9px; border: 1px solid var(--line-2); font-size: var(--t-small); font-weight: 600; }
+.takes .tlane.dim > :not(.playhead):not(.mk):not(.span) { opacity: 0.5; }
+.transport .kblind { height: 26px; }
+.shell.dv-theatre .sview > .dock { height: auto; min-height: 200px; max-height: min(46%, 400px); }
+.shell.dv-theatre .sview .takespanel { --kh: 250px; }
+.shell.dv-theatre .sview .takespanel .kstick, .shell.dv-theatre .sview .takespanel .kfoot { background: transparent; border-top: 0; }
+.shell.dv-theatre .sview .takes .khd { display: none; }
+.shell.dv-theatre .sview .takes .kfold .khd { display: block; }
+.shell.dv-theatre .sview .take .tlane { height: 28px; }
+.shell.dv-theatre .sview .take:has(.cue) .tlane { height: 44px; }
+.shell.dv-theatre .sview .takes .kinuse { color: var(--k-text); opacity: 0.75; }
+.shell.dv-theatre .sview .takes .kpick[aria-checked="true"] { border-color: var(--k-text); }
+.shell.dv-theatre .sview .takes .kpick[aria-checked="true"]::before { background: var(--k-text); }
+.shell.dv-theatre .sview .ruler { height: 30px; }
+
+/* Red, 4 Dec 2026: Cutting room's sound tab keeps the picture its Timeline size, so the takes get the room under it. Each
+   round's heading becomes a tag on its takes (the Archived and Not on this film fold lines stay), and the ruler is one
+   thin line of time with a slim notes band, which still holds the note markers and takes a click to seek. */
+.ksec { display: none; }
+/* A long take name keeps its room: the round tag gives way first (its full heading stays on hover). */
+/* Hidden from sight only: a screen reader still hears each round's heading, as on the other views. */
+.svcr .takes > .khd { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.svcr .ksec { display: inline-block; flex: 1000 1 0; min-width: 28px; max-width: max-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--raised); color: var(--text-3); font-size: var(--t-small); line-height: 18px; }
+.svcr .ksec.new { background: var(--todo-soft); color: var(--todo); }
+.svcr .ksec[data-tip] { --tip-side: below; --tip-wrap: wrap; --tip-max: min(420px, 80vw); }
+.svcr .takes > .trow.take { border-top: 1px solid var(--line); }
+.svcr .kstick .ruler { height: 30px; }
+.svcr .kstick .rband { height: 12px; bottom: 2px; }
+.svcr .kstick .ruler .mk { bottom: 4px; }
+.svcr .kstick .ruler .mk.ring { bottom: 2px; }
+.svcr .kstick .ruler .span { bottom: 2px; height: 12px; }
+.svcr .take .kput.ib { width: 24px; padding: 0; justify-content: center; }
+.svcr .take .kput.ib .ic { width: 15px; height: 15px; }
+
+/* Task D, Draw and Point (Red, 4 Dec 2026): a pin and a drawing on the picture, in the box's colours: the mark waiting on
+   the note being written in the to-do colour, the selected note's own in the accent. One stroke width at any size. The
+   selected note's mark carries its number (markNumbers), as its card does. */
+.frame .mkpin { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 3px solid var(--todo); background: var(--todo-soft-2); pointer-events: none; }
+.frame .mkpin.saved { border-color: var(--accent); background: var(--accent-soft); }
+.frame .mkdraw { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.frame .mkdraw path { fill: none; stroke: var(--todo); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.frame .mkdraw.saved path { stroke: var(--accent); }
+.frame .mkno { position: absolute; min-width: 20px; height: 20px; margin: -26px 0 0 -2px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: 700 var(--t-small)/20px var(--sans); text-align: center; pointer-events: none; box-shadow: 0 1px 4px var(--shadow); }
+.npanel .note[data-note] { cursor: pointer; }
+
+/* ---- Round 3, Task T (Red, 4 Dec 2026): the timeline's look, from the desk-views mockup. ---- */
+
+/* The Picture row: a frame from each shot run along its block, the number over it, and how many shots by the row's name.
+   A frame that won't load leaves the numbered block as it was (PictureTrack). */
+.ptrack .thead .pcount { margin-left: auto; color: var(--text-3); font: 400 var(--t-small) var(--mono); white-space: nowrap; }
+.pblock .pload { display: none; }
+.pblock.pthumb, .tracks .pblock.pthumb { padding: 0; border: 1px solid var(--line-2); border-radius: 4px; background-color: var(--black); background-size: auto 100%; background-repeat: repeat-x; background-position: left center; }
+.pblock.pthumb:hover, .tracks .pblock.pthumb:hover { background-color: var(--black); filter: brightness(1.15); }
+.pblock.pthumb[aria-current="true"], .tracks .pblock.pthumb[aria-current="true"] { border-color: var(--text-2); background-color: var(--black); background-size: auto 100%; background-repeat: repeat-x; background-position: left center; }
+.pblock.pthumb .plbl { position: absolute; left: 4px; bottom: 3px; padding: 0 5px; border-radius: 4px; background: var(--scrim); color: var(--on-black); font: 500 var(--t-small)/18px var(--mono); }
+.tracks.fitted > .ptrack.thumbed { min-height: 44px; max-height: 76px; }
+.kfoot .ptrack.thumbed .tlane { height: 48px; }
+
+/* The ruler's row shares its class with the agent's render rows (agent.css .rrow), whose padding and gap pushed the ruler
+   16 px right of the lanes under it: the playhead's head sat off its line. */
+.trow.rrow { padding: 0; gap: 0; border-radius: 0; }
+
+/* The playhead: red with a pointed head in Cutting room and Tracks; Theatre's stays white. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .playhead { background: var(--ph); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .ruler .playhead::before {
+  top: -1px; left: -5px; width: 0; height: 0; border: 6px solid transparent; border-top: 7px solid var(--ph); border-bottom: 0; border-radius: 0; background: none;
+}
+
+/* Theatre: a soft shade at the picture's top and foot, so the glass panels read over any picture (lighter while they're
+   hidden). The sound tabs' Theatre is as it was. */
+.shell.dv-theatre .tl:not(.soundtab) > .monitor .framebox::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity 0.25s;
+  background: linear-gradient(var(--g-shade), transparent 16%, transparent 62%, var(--g-shade-2));
+}
+.shell.dv-hid .tl:not(.soundtab) > .monitor .framebox::after { opacity: 0.35; }
+
+/* Theatre's slim dock (the Timeline's only): no row heads, the shots' frames under the ruler, a thin line per sound in its
+   colour, and the legend with Open tracks. Open tracks brings back the full rows, as before. */
+.shell.dv-theatre .tl > .dock.slim, .shell.dv-theatre .sview > .dock { height: auto; }
+.shell.dv-theatre .dock.slim > .tlpanel { flex: none; }
+.shell.dv-theatre .dock.slim .deskpanel .trow { grid-template-columns: minmax(0, 1fr); min-height: 0; border-bottom: 0; }
+.shell.dv-theatre .dock.slim .deskpanel .thead { display: none; }
+.shell.dv-theatre .dock.slim .tracks { display: flex; flex: none; flex-direction: column; gap: 4px; padding: 2px 0 6px; overflow: visible; }
+.shell.dv-theatre .dock.slim .tracks > .trow { flex: none; min-height: 0; }
+.shell.dv-theatre .dock.slim .tracks > .ptrack { order: -1; margin-bottom: 2px; }
+.shell.dv-theatre .dock.slim .ptrack .tlane { height: 34px; }
+.shell.dv-theatre .dock.slim .pblock { top: 0; bottom: 0; }
+.shell.dv-theatre .dock.slim .pblock.pthumb .plbl { display: none; }
+.shell.dv-theatre .dock.slim .strack .tlane { height: 10px; }
+.shell.dv-theatre .dock.slim .strack :is(.wave, .pwave) { display: none; }
+.shell.dv-theatre .dock.slim .strack .sblock { top: 0; bottom: 0; padding: 0; border: 0; border-radius: 3px; background: var(--c); }
+.shell.dv-theatre .dock.slim .strack .sblock.stale { opacity: 0.6; }
+.shell.dv-theatre .dock.slim .strack .sblock.none { border: 1px dashed var(--line-2); background: none; }
+.shell.dv-theatre .dock.slim .strack .sblock .slbl { display: none; }
+.shell.dv-theatre .dock.slim .strack .cue { bottom: 0; height: 100%; color: var(--black); }
+.shell.dv-theatre .dock.slim .strack .tlane .mk { width: 6px; height: 6px; }
+.shell.dv-theatre .dock.slim .strack .tlane .span { top: 0; bottom: 0; }
+.dlegend { display: none; }
+.shell.dv-theatre .dock > .dlegend { display: flex; flex: none; align-items: center; gap: 14px; height: 32px; padding: 0 10px 4px 14px; color: var(--text-2); font-size: var(--t-small); }
+.dlkey { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dlkey i { width: 10px; height: 4px; border-radius: 2px; background: var(--c); }
+.dltog { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.dltog:hover { background: var(--hover); }
+.dltog:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dltog .ic { width: 13px; height: 13px; transform: rotate(180deg); }
+.dltog.open .ic { transform: none; }
+
+/* ---- Desk views, round 3, task N (Red, 4 Dec 2026): the notes panel. The list in headed groups (To do, With your agent,
+   To check, Done), each note a card: who wrote it in a circle and by name, its time, its mark ("Box 1", as numbered on the
+   picture) and, on the right, Fixed in <v> or Kept · <v>. A fix to check is tinted amber. The Picks tab lists the takes
+   the cut uses; folded, the panel leaves a slim tab on the window's right edge; Undo sits at the foot of the tool strip. ---- */
+/* ---- Design package, task N (Red, 4 Dec 2026: "match the mockup as closely as possible"): the notes panel's inside, in
+   every view, at the mockup's values (docs/plans/design-package/tokens.md §1, §2, §5). In Theatre, T owns the panel's
+   glass box and this everything inside it. The --n-* tokens are the mockup's translucent whites (the glass's, Task A's
+   --g-*) on the dark desk, and their light-theme stand-ins; Theatre's panel is dark glass in both themes. ---- */
+:root {
+  --n-card: var(--g-fill);
+  --n-card-edge: var(--g-card-edge);
+  --n-chip: var(--g-chip);
+  --n-tab-on: var(--g-tab-on);
+  --n-hover: var(--g-field);
+  --n-sep: var(--g-field);
+  --n-t75: var(--g-t75);
+  --n-t70: var(--g-t70);
+  --n-t65: var(--g-t65);
+  --n-t60: var(--g-t60);
+  --n-t55: var(--g-t55);
+  --n-t45: var(--g-t45);
+  --n-keep: var(--g-text);
+  --n-on-keep: var(--g-chosen-text);
+  --n-seg: var(--g-seg);
+  --n-seg-on: var(--g-chosen);
+  /* The ↵ key in the note field (the mockup's #2f3136). */
+  --n-key: #2f3136;
+  /* The remove cross: a small solid disc, so it reads over a card's edge. */
+  --n-x: var(--hover);
+  /* Theatre keeps the dark glass's check and done colours in either theme (never set in light). */
+  --n-dk-check-soft: rgba(255, 210, 87, 0.09);
+  --n-dk-check-line: rgba(255, 210, 87, 0.32);
+  --n-dk-done-soft: rgba(127, 224, 168, 0.16);
+  --n-dk-done-ink: #9ff0c0;
+  --n-dk-done: #6fd39b;
+  --n-dk-todo: #ffd257;
+}
+:root[data-theme="light"] {
+  --n-card: #ffffff;
+  --n-card-edge: var(--line);
+  --n-chip: rgba(17, 18, 20, 0.07);
+  --n-tab-on: var(--tab-on);
+  --n-hover: var(--hover);
+  --n-sep: var(--line);
+  --n-t75: var(--text-2);
+  --n-t70: var(--text-2);
+  --n-t65: var(--text-3);
+  --n-t60: var(--text-3);
+  --n-t55: var(--text-3);
+  --n-t45: var(--text-4);
+  --n-keep: var(--text);
+  --n-on-keep: var(--on-accent);
+  --n-seg: var(--seg-on);
+  --n-seg-on: #ffffff;
+  --n-key: var(--btn-2);
+  --n-x: #ffffff;
+}
+.shell.dv-theatre .npanel {
+  --n-card: var(--g-fill); --n-card-edge: var(--g-card-edge); --n-chip: var(--g-chip); --n-tab-on: var(--g-tab-on); --n-hover: var(--g-field);
+  --n-sep: var(--g-field); --n-t75: var(--g-t75); --n-t70: var(--g-t70); --n-t65: var(--g-t65); --n-t60: var(--g-t60); --n-t55: var(--g-t55);
+  --n-t45: var(--g-t45); --n-keep: var(--g-text); --n-on-keep: var(--g-chosen-text); --n-seg: var(--g-seg); --n-seg-on: var(--g-chosen);
+  --n-key: var(--g-chip); --n-x: var(--k-hover); --check-soft: var(--n-dk-check-soft); --check-line: var(--n-dk-check-line);
+  --done-soft: var(--n-dk-done-soft); --done-ink: var(--n-dk-done-ink); --done: var(--n-dk-done); --todo: var(--n-dk-todo);
+}
+
+/* A card's head, wherever a notes list shows (round 3, task N); the panel's own look follows. */
+.nt.nhead { align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.nt.nhead .t { flex: none; }
+.nt.non { grid-column: 2; gap: 6px; }
+.nav { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--on-accent); font: 700 var(--t-meta)/1 var(--sans); }
+.nav.you { background: var(--av-you); }
+.nav.guest { background: var(--av-guest); }
+.nav.agent { background: var(--av-agent); }
+.nby { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.nt .nby.guest { padding: 0; border-radius: 0; background: none; color: var(--text); font-size: inherit; }
+.nmk { flex: none; color: var(--text-3); font: 400 var(--t-small) var(--mono); }
+.nmk::before { content: "· "; }
+.note .nbadge.nchip { flex: none; margin: 0 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--done-soft); color: var(--done-ink); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
+.nnew { flex: none; margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--n-chip); color: var(--text); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
+
+/* The tab row: Notes (its count in bold), Activity and Picks as pills; the filter and the fold as 32 px icons at the right. */
+.npanel > .ntabs { height: auto; gap: 6px; padding: 12px 12px 10px 14px; border-bottom: 0; border-radius: 0; }
+.npanel .ntablist { gap: 6px; }
+.npanel .ntab { height: auto; gap: 4px; padding: 5px 10px; border-radius: var(--r-8); color: var(--n-t60); font: 500 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .ntab:hover { background: transparent; color: var(--text); }
+.npanel .ntab[aria-selected="true"] { background: var(--n-tab-on); color: var(--text); font-weight: 500; }
+.npanel .ntab .n { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; font: 700 var(--t-ui)/var(--lh) var(--sans); text-align: left; }
+.npanel .ntab:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.npanel .ntabs .ibtn, .npanel .ntabs .nfilter { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-8); background: transparent; color: var(--n-t70); cursor: pointer; }
+.npanel .ntabs .ibtn:hover, .npanel .ntabs .nfilter:hover { background: var(--n-hover); color: var(--text); }
+.npanel .ntabs .ibtn .ic { width: 16px; height: 16px; }
+.npanel .ntabs .nfilter > .ic { position: static; width: 16px; height: 16px; transform: none; pointer-events: none; }
+/* The browser's own menu, over the icon and as large: the icon is what shows, the list is what opens. */
+.npanel .ntabs .nfilter > .sel { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; color: transparent; font-size: var(--t-ui); opacity: 0; cursor: pointer; appearance: none; }
+.npanel .ntabs .nfilter > .sel option, .npanel .ntabs .nfilter > .sel optgroup { color: var(--k-text); background: var(--k-raised); }
+.npanel .ntabs .nfilter:has(> .sel:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.npanel .ntabs .nfilter .nfdot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+.npanel .ntabs .nfilter.on { color: var(--text); }
+.npanel .ntabs-all { height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--n-t60); font: 500 var(--t-small)/1 var(--sans); }
+.npanel .ntabs-all.on { background: var(--n-tab-on); color: var(--text); }
+
+/* The list: headed groups, 8 px between cards, 12 px in from the panel's sides. */
+.npanel .list { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 10px; scrollbar-width: thin; }
+.npanel .list > .none { padding: 4px 2px; color: var(--n-t55); }
+.ngrp { flex: none; margin: 4px 2px -2px; color: var(--n-t55); font: 400 var(--t-small)/var(--lh) var(--sans); }
+.list > .ngrp:first-child { margin-top: 4px; }
+
+/* A card: fill .065, edge .1, radius 14, padding 11/12. One head line (avatar, name, time, mark, what it is on; New and
+   Fixed in <v> or Kept · <v> at the right), then the words at 13.5 px. A fix to check is amber; the selected card has an
+   edge in the light blue (the mockup has no selected look). A grid, so Before/After and the fix check share a row. */
+.npanel .list .note { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 6px; flex: none; margin: 0; padding: 11px 12px; border: 1px solid var(--n-card-edge); border-radius: var(--r-14); background: var(--n-card); color: var(--text); font-size: var(--t-ui); line-height: var(--lh); }
+.npanel .list .note > * { grid-column: 1 / -1; min-width: 0; }
+.npanel .list .note:hover { background: var(--n-card); }
+.npanel .list .note.tocheck { border-color: var(--check-line); background: var(--check-soft); }
+.npanel .list .note[aria-current="true"] { border-color: var(--accent-2); box-shadow: none; }
+.npanel .nt.nhead { display: flex; align-items: flex-start; gap: 8px; flex-wrap: nowrap; min-width: 0; padding-right: 0; }
+.npanel .nlead { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; flex: 1 1 auto; min-width: 0; min-height: 24px; }
+.npanel .nav { width: 24px; height: 24px; color: var(--on-accent); font: 700 var(--t-meta)/1 var(--sans); }
+.npanel .nby { color: var(--text); font-weight: 600; }
+.npanel .nt.nhead .t { flex: none; padding: 0; color: var(--n-t55); font: 400 var(--t-small)/var(--lh) var(--mono); }
+.npanel .nt.nhead .t:hover { color: var(--text); }
+.npanel .nmk { flex: none; color: var(--n-t55); font: 400 var(--t-small)/var(--lh) var(--mono); }
+/* Extras the mockup doesn't have, gone quiet: what the note is on (its scope), its format and the cut it came from, as dim
+   12 px text after the time; a line of its own only when it doesn't fit. */
+.npanel .nlead > .nt.non { display: inline-flex; flex: 0 1 auto; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; color: var(--n-t55); font-size: var(--t-small); line-height: var(--lh); }
+.npanel .nt.non .on, .npanel .nt.non .from { color: var(--n-t55); font-size: var(--t-small); }
+.npanel .nt.non .onpick:hover { color: var(--accent-2); }
+.npanel .nnew, .npanel .note .nbadge.nchip { flex: none; margin: 2px 0 0; padding: 2px 8px; border-radius: var(--r-pill); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
+.npanel .nnew { background: var(--n-chip); color: var(--text); }
+.npanel .note .nbadge.nchip { background: var(--done-soft); color: var(--done-ink); }
+.npanel .note .nx { margin-top: 5px; color: var(--text); font-size: var(--t-body); line-height: var(--lh); }
+.npanel .note.done .nx { color: var(--text); }
+.npanel .note > .nmore { justify-self: start; margin: 2px 0 0; }
+.npanel .note .nmarks, .npanel .note .shotref { margin-top: 3px; color: var(--n-t55); font-size: var(--t-small); }
+.npanel .note > .nbadge:not(.nchip) { margin-top: 6px; }
+.npanel .note > .att { margin-top: 8px; }
+/* The agent's reply, as the mockup's: its spark in a 24 px circle, the words at .75. */
+.npanel .note > .nthread { gap: 6px; margin-top: 8px; }
+.npanel .nline { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: start; color: var(--n-t75); font: 400 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .nline .ntext { padding-top: 3px; }
+.npanel .nline .ntime { padding-top: 4px; color: var(--n-t45); }
+.npanel .nline .nwho { width: 24px; height: 24px; margin: 0; border-radius: 50%; }
+.npanel .nline.agent .nwho { background: var(--av-agent); }
+.npanel .nline.agent .nwho svg.ic { width: 13px; height: 13px; color: var(--on-accent); }
+.npanel .nthread .nmore { margin-left: 32px; }
+/* The fix check, as the mockup's To check card: Before / After on the left, Send back and Keep (a white pill) on the right. */
+.npanel .note > .ncmp { grid-column: 1; justify-self: start; margin-top: 10px; }
+.npanel .note > .ncheck { grid-column: 2; display: flex; gap: 6px; margin-top: 10px; }
+.npanel .ncheck .nsendback { order: 1; }
+.npanel .ncheck .nkeep { order: 2; }
+.npanel .ncheck .btn { height: auto; min-height: 0; padding: 6px 12px; border: 0; border-radius: var(--r-9); font: 600 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .ncheck .nsendback { background: var(--n-chip); color: var(--text); }
+.npanel .ncheck .nkeep { background: var(--n-keep); color: var(--n-on-keep); }
+.npanel .ncheck .btn:hover { filter: brightness(1.08); }
+.npanel .ncmp .cmpseg { gap: 0; padding: 2px; border: 0; border-radius: var(--r-8); background: var(--n-seg); }
+.npanel .ncmp .cmpseg button { height: auto; padding: 3px 10px; border: 0; border-radius: var(--r-6); background: transparent; color: var(--n-t65); font: 500 var(--t-ui)/var(--lh) var(--sans); }
+.npanel .ncmp .cmpseg button[aria-pressed="true"] { background: var(--n-seg-on); color: var(--n-on-keep); }
+.npanel .note > .nback { margin-top: 10px; }
+.npanel .note > .nmkrule { justify-self: start; margin-top: 8px; }
+.npanel .note > .nfmt { margin-top: 8px; }
+/* Done rings (an extra, gone quiet): the ring takes the avatar's place while the card is hovered or has focus; on a done note
+   it stays, as a small green tick on the avatar's corner, and grows back into the ring on hover. Nothing moves. */
+.npanel .list .note > .chk, .npanel .list .note > .nrm { grid-column: auto; grid-row: auto; }
+.npanel .note > .chk { position: absolute; z-index: 1; top: 11px; left: 12px; width: 24px; height: 24px; margin: 0; border-width: 2px; background: transparent; opacity: 0; transition: opacity 0.12s; }
+.npanel .note > .chk svg.ic { width: 13px; height: 13px; stroke: var(--on-done); }
+.npanel .note:is(:hover, :focus-within) > .chk, .npanel .note.done > .chk { opacity: 1; }
+.npanel .note:is(:hover, :focus-within) > .nhead .nav { opacity: 0; }
+.npanel .note.done:not(:hover, :focus-within) > .chk { top: 25px; left: 26px; width: 14px; height: 14px; border-width: 0; }
+.npanel .note.done:not(:hover, :focus-within) > .chk svg.ic { width: 9px; height: 9px; stroke-width: 3.5; }
+.npanel .note:not(.done) > .chk:hover svg.ic { opacity: 0.7; stroke: var(--todo); }
+.npanel .note.sent:not(.done) > .chk:hover svg.ic { stroke: var(--accent-2); }
+.npanel .note > .chk:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+/* The remove cross (Red, 4 Dec 2026): at the card's top right, on hover or focus and always on the selected card, a small
+   disc on the card's top edge, clear of the chips, so showing it moves nothing. */
+.npanel .note:has(> .nrm) .nhead { padding-right: 0; }
+.npanel .note > .nrm { top: -9px; right: 8px; z-index: 2; width: 20px; height: 20px; border: 1px solid var(--line-2); border-radius: 50%; background: var(--n-x); color: var(--text-2); box-shadow: 0 2px 6px var(--shadow); }
+.npanel .note > .nrm:hover, .npanel .note > .nrm:focus-visible { background: var(--n-x); color: var(--text); border-color: var(--text-3); }
+.npanel .note > .nrm svg.ic { width: 11px; height: 11px; }
+.nbadge.nchip .nfix { text-decoration: none; }
+.nbadge.nchip .nfix:hover { text-decoration: underline; }
+.nchip [data-tip], .nnew[data-tip] { --tip-side: below; --tip-size: small; }
+
+/* The note field at the panel's foot (Cutting room and Tracks): one 64 px box, the words at the top, and along its foot the
+   target chip, the page's tools (Draw) and the ↵ key. No mic: the desk has no dictation to put behind one. */
+.npanel .comp { gap: 8px; padding: 12px 12px 2px; border-top: 1px solid var(--n-sep); }
+.npanel .comp .cbox { position: static; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 64px; padding: 10px 8px 8px 12px; border: 1px solid var(--line-2); border-radius: var(--r-11); background: var(--field); }
+.npanel .comp .cbox:focus-within { border-color: var(--accent); }
+.npanel .comp .cbox > .input { display: block; min-height: 28px; height: auto; max-height: 160px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: var(--t-ui); line-height: var(--lh); resize: none; field-sizing: content; }
+.npanel .comp .cbox > .input:focus { border: 0; outline: none; }
+.npanel .comp .cbox > .input::placeholder { color: var(--n-t55); }
+.npanel .cfoot { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 26px; }
+.npanel .cfoot .dtool { flex: none; width: 26px; height: 26px; padding: 0; border-radius: var(--r-6); background: transparent; color: var(--n-t70); }
+.npanel .cfoot .dtool .ic { width: 15px; height: 15px; }
+.npanel .cfoot .dtool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-3); }
+.npanel .cfoot .ckey { flex: none; display: grid; place-items: center; height: 22px; margin-left: auto; padding: 0 7px; border: 0; border-radius: var(--r-6); background: var(--n-key); color: var(--n-t60); font: 500 var(--t-small)/1 var(--sans); cursor: pointer; }
+.npanel .cfoot .ckey:hover { color: var(--text); }
+.npanel .cfoot .ckey:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.npanel .cfoot [data-tip] { --tip-side: above; --tip-size: small; }
+.npanel .comp .fhint { margin: 0; color: var(--n-t55); font-size: var(--t-small); }
+
+/* The Send bar: one row, padding 12/14, the agent on the left and "Send 2 notes" on the right (radius 12 on the glass, 8 in
+   Cutting room and Tracks). A line above it only where the note field isn't. */
+.npanel > .nfoot, .npanel > .nfoot.agentfoot { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--n-sep); border-radius: 0; }
+.npanel:has(> #npanel-notes:not([hidden]) .comp:not([hidden])) > .nfoot { border-top: 0; }
+.npanel > .nfoot > .sendagain { flex: 1 0 100%; }
+.npanel > .nfoot > .sendbtn { flex: none; height: auto; margin-left: auto; padding: 8px 14px; border: 0; border-radius: var(--r-8); background: var(--accent); color: var(--on-accent); font: 600 var(--t-ui)/var(--lh) var(--sans); }
+.npanel > .nfoot > .sendbtn:hover { background: var(--accent-hover); }
+.shell.dv-theatre .npanel > .nfoot > .sendbtn { padding: 10px 16px; border-radius: var(--r-12); }
+.npanel > .nfoot .sendagain .sendbtn { justify-content: center; height: 32px; border-radius: var(--r-8); }
+/* The Picks tab: a row per sound with a take in use. */
+.pklist { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; }
+.pkempty { padding: 14px 12px; color: var(--text-3); font-size: var(--t-ui); }
+.pkrow { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); }
+.pkic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--hover); color: var(--text-2); }
+.pkic .ic { width: 16px; height: 16px; }
+.pkrow.voice .pkic { color: var(--vo); }
+.pkrow.music .pkic { color: var(--music); }
+.pkrow.sfx .pkic { color: var(--sfx); }
+.pkinfo { flex: 1 1 auto; min-width: 0; }
+.pkname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.pkrow:not(.inuse) .pkname { color: var(--text-3); font-weight: 500; }
+.pkmeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--t-small); }
+.pkopen { flex: none; }
+/* Folded: the edge tab, the word turned on its side and the to-do count under it. */
+.nedge { position: fixed; z-index: 30; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 30px; min-height: 112px; padding: 12px 0; border: 1px solid var(--line-2); border-right: 0; border-radius: 10px 0 0 10px; background: var(--raised); color: var(--text-2); font: 600 var(--t-small)/1 var(--sans); cursor: pointer; box-shadow: -8px 0 24px -12px var(--shadow); }
+.nedge:hover { color: var(--text); background: var(--hover); }
+.nedge:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nedge-l { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.02em; }
+.nedge-n { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 var(--t-meta)/1 var(--mono); }
+.nedge[data-tip] { position: fixed; --tip-side: above; --tip-size: small; }
+.shell.dv-theatre .nedge { right: 16px; width: 36px; min-height: 150px; border: 1px solid var(--g-edge); border-radius: 14px; background: var(--g-bg); color: var(--k-text); box-shadow: 0 18px 40px -16px var(--g-shadow); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+.shell.dv-theatre .nedge:hover { background: var(--g-hover); }
+.shell.dv-hid .nedge { opacity: 0; pointer-events: none; }
+.tool.undotool[aria-disabled="true"] { color: var(--text-4); cursor: default; background: transparent; }
+/* Task B, desk views round 3 (Red, 4 Dec 2026): Cutting room's Cuts bin, docked between the tool strip and the picture,
+   and the title bar over the picture. */
+.cbin { flex: none; width: 232px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--app); border-right: 1px solid var(--line); color: var(--text-2); }
+.monitor:fullscreen .cbin { display: none; }
+.cbin .cbh { margin: 0; padding: 10px 12px 6px; font-size: var(--t-chip); font-weight: 600; color: var(--text-3); }
+.cbin [role="list"] { display: flex; flex-direction: column; }
+.cbrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cbrow:hover { background: var(--hover); }
+.cbrow.on { background: var(--row-on); }
+.cbrow:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cbthumb { flex: none; width: 64px; height: 36px; border-radius: 5px; overflow: hidden; background: var(--black); }
+.cbthumb canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+.cbtext { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.cbtext b { font-weight: 600; color: var(--text-name); }
+.cbtext small { font-size: var(--t-chip); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.cbstate.check { color: var(--todo); }
+.cbstate.ok { color: var(--done); }
+.cbstate[data-tip] { --tip-size: small; }
+.cbmade { display: flex; flex-direction: column; gap: 2px; margin: 8px 12px 4px; padding: 9px 10px; border-radius: 8px; background: var(--made); border: 1px solid var(--line-made); font-size: var(--t-small); line-height: 1.4; overflow-wrap: anywhere; }
+.cbmade b { color: var(--text); font-weight: 600; }
+.cbmade q { color: var(--text-2); }
+.cbmade [data-tip] { --tip-size: small; --tip-wrap: wrap; }
+.cbsnd { display: flex; align-items: center; gap: 10px; padding: 6px 12px; }
+.cbbar { flex: none; width: 5px; height: 28px; border-radius: 3px; }
+.cbsnd small { white-space: nowrap; }
+/* The title bar: one slim line across the top of the picture's box, so the picture loses as little height as it can. A
+   format switch sits at the bar's right, and the shape and frame rate then follow the cut's name instead. */
+.monbar { position: absolute; top: 0; left: 0; right: 0; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid var(--line); color: var(--text-3); font-size: var(--t-small); white-space: nowrap; overflow: hidden; }
+.monbar ~ .fitbox { top: 30px; }
+.monbar ~ .monfmt { top: 1px; }
+.framebox:has(> .monfmt) .monbar .sp { display: none; }
+.monbar .mbname { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.monbar .mbname b { color: var(--text); font-weight: 600; }
+.monbar .mbtag.final { color: var(--done); }
+.monbar .mbtag.failed { color: var(--todo); }
+.monbar .mbtag::before, .framebox:has(> .monfmt) .monbar .mbmeta::before { content: "· "; color: var(--text-3); }
+.monbar [data-tip] { --tip-size: small; --tip-side: below; }
+.monbar .mbmeta { flex: none; }
+
+
+/* Round 3 fixes (Red, 4 Dec 2026): pen colours. Hovering or focusing Draw opens three colours beside it, the one in use
+   ringed; each stroke is drawn in the colour it was drawn in, waiting or saved, so the note's words can name them. */
+.pen-green { --sw: var(--pen-green); }
+.pen-red { --sw: var(--pen-red); }
+.pen-blue { --sw: var(--pen-blue); }
+.tools .penwrap { position: relative; display: grid; place-items: center; }
+.tools .penwrap > .tool { --tip-side: above; }
+.tool.penc { position: relative; }
+.tool.penc::after { content: ""; position: absolute; right: 6px; bottom: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1.5px var(--app); }
+.tools .penfly { position: absolute; z-index: 40; left: 100%; top: 50%; display: none; align-items: center; gap: 8px; margin-left: 6px; padding: 7px 10px; transform: translateY(-50%); border: 1px solid var(--line); border-radius: 999px; background: var(--raised); box-shadow: 0 6px 18px var(--shadow); }
+/* The gap between Draw and its flyout still counts as hovering, so the pointer can cross it. */
+.tools .penfly::before { content: ""; position: absolute; right: 100%; top: -6px; bottom: -6px; width: 10px; }
+.tools .penwrap:hover > .penfly, .tools .penwrap:focus-within > .penfly { display: flex; }
+.tools .pensw { --tip-side: above; flex: none; width: 20px; height: 20px; padding: 0; border: 2px solid var(--raised); border-radius: 50%; background: var(--sw); cursor: pointer; }
+.tools .pensw:hover { transform: scale(1.12); }
+.tools .pensw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+.tools .pensw:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* A thin dark edge, so a stroke reads on a picture of its own colour. */
+.frame .mkdraw { filter: drop-shadow(0 0 1px var(--g-shadow)) drop-shadow(0 0 1px var(--g-shadow)); }
+.frame .mkdraw path.pen-green, .frame .mkdraw path.pen-red, .frame .mkdraw path.pen-blue { stroke: var(--sw); stroke-width: 3.5px; }
+.chipx .pendots { display: inline-flex; gap: 3px; }
+.chipx .pendot { width: 8px; height: 8px; border-radius: 50%; background: var(--sw); }
+
+/* Round 3 fixes (Red, 4 Dec 2026): the mockup's top bar, one group of toggles (Cuts bin, Notes, Small picture, Hide
+   panels) left of the view switch. */
+.vswitch .vtg { display: inline-flex; align-items: center; gap: 2px; margin-right: 4px; }
+
+/* ---- Task T, design package (Red, 4 Dec 2026: "We need the design to match the mockup as closely as possible"). Theatre
+   built to desk-views-tabs (round 2), its values from docs/plans/design-package/tokens.md §2. The top bar is six glass
+   chips (the project, the cut, the workspaces, the toggles, the views, Share) and the … menu as its own icon chip; the
+   chosen state on the glass is a white pill. The build's extras go quiet: the volume slider opens on hover over the
+   speaker, full screen is a small icon at the far right, and Preview is dim text in the cut's chip. ---- */
+.tproj { display: contents; }
+.sharebtn { display: inline-flex; align-items: center; gap: 6px; }
+.sharebtn .ic { width: 15px; height: 15px; }
+.shell.dv-theatre {
+  /* The flyout's hover and blur (§2), named here so the rules below read as the mockup's. */
+  --g-hover-fly: var(--g-field);
+  --g-blur-fly: blur(22px);
+}
+/* Theatre stays dark glass in the light theme too: the marks and states on the glass keep their dark-theme colours (the
+   light theme's darker amber and green are made for white). */
+.shell.dv-theatre > .top,
+.shell.dv-theatre .npanel,
+.shell.dv-theatre .tl > .dock,
+.shell.dv-theatre .monitor .tools {
+  --todo: var(--pic-todo); --todo-soft: var(--g-todo-soft); --todo-line: var(--g-todo-line);
+  --done: var(--mark-new); --done-ink: var(--pic-done); --done-soft: var(--g-done-soft); --done-line: var(--g-done-line);
+  --tint: var(--g-tint);
+}
+
+/* The top bar: 40 px chips, 10 px apart, 20 px in from the left and 18 px down; the workspaces centred in the space between. */
+.shell.dv-theatre > .top { display: flex; align-items: center; gap: 10px; top: 18px; left: 20px; right: 20px; height: 40px; }
+.shell.dv-theatre > .top > .tleft,
+.shell.dv-theatre > .top > .tright {
+  flex: 0 1 auto; gap: 10px; height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.shell.dv-theatre > .top > .tright { flex: none; }
+.shell.dv-theatre > .top > .ws { flex: none; margin: 0 auto; }
+.shell.dv-theatre > .top :is(.tproj, .vwrap > .vbtn, .vtg, .vseg, .sharebtn, .more > .ibtn, .achip),
+.shell.dv-theatre > .top > .ws {
+  display: flex; align-items: center; height: 40px; border: 1px solid var(--g-edge); border-radius: var(--r-12);
+  background: var(--g-bg); box-shadow: var(--g-shadow-chip); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  color: var(--g-text); font-size: var(--t-ui); font-weight: 600;
+}
+/* A chip's hover lays the glass hover over its own fill, so it stays glass. */
+.shell.dv-theatre > .top :is(.vwrap > .vbtn, .sharebtn, .more > .ibtn, .achip):is(:hover, [aria-expanded="true"]) {
+  background: linear-gradient(var(--g-hover), var(--g-hover)), var(--g-bg);
+}
+
+/* The project's chip: the logo tile, then "Project / Film" in one weight. "Film" reads as the slash on screen and stays
+   the label for a screen reader. */
+.shell.dv-theatre .tproj { flex: 0 1 auto; gap: 8px; min-width: 0; padding: 0 12px; font-weight: 600; }
+.shell.dv-theatre .tproj .logo { width: 22px; height: 22px; margin: 0; border-radius: var(--r-6); }
+.shell.dv-theatre .tproj .logo svg { width: 14px; height: 14px; }
+.shell.dv-theatre .tproj .proj { margin: 0; }
+.shell.dv-theatre .tproj :is(.pick, .filmsel.plain) { height: auto; gap: 4px; margin-left: -4px; padding: 0; border-radius: 0; background: transparent; color: var(--g-text); font-weight: 600; }
+.shell.dv-theatre .tproj :is(.pick, .filmsel.plain) small { font-size: 0; }
+.shell.dv-theatre .tproj :is(.pick, .filmsel.plain) small::after { content: "/"; color: var(--g-text); font-size: var(--t-ui); font-weight: 600; }
+.shell.dv-theatre .tproj .pick .ic { color: var(--g-text); }
+
+/* The cut's chip: "Cut v2" in the chip's weight, then the cut's label and Preview as dim small text. */
+.shell.dv-theatre > .top .vwrap > .vbtn { gap: 4px; padding: 0 12px; font-weight: 600; }
+.shell.dv-theatre > .top .vbtn small,
+.shell.dv-theatre > .top .vbtn .vid { color: var(--g-text); font: inherit; }
+.shell.dv-theatre > .top .vbtn :is(.vlbl, .vtag.preview) { padding: 0; border: 0; background: none; color: var(--g-t60); font: 400 smaller var(--sans); letter-spacing: 0; }
+.shell.dv-theatre > .top .vbtn :is(.vlbl, .vtag.preview)::before { content: "· "; }
+.shell.dv-theatre > .top .vbtn > .ic { margin-left: 4px; color: var(--g-text); }
+
+/* The workspaces: text only (the icons are in the tooltips' places elsewhere), Review the white pill, naming its tab dimmer. */
+.shell.dv-theatre > .top > .ws { gap: 8px; padding: 3px; }
+/* (Only the bar's own tabs: Review's flyout holds tabs too.) */
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn) { height: 30px; padding: 0 12px; border-radius: var(--r-9); color: var(--g-t65); font-weight: 500; }
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn) > svg.ic:first-child { display: none; }
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn):hover { background: var(--g-hover); color: var(--g-t65); }
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn)[aria-selected="true"], .shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn)[aria-selected="true"]:hover { background: var(--g-chosen); color: var(--g-chosen-text); font-weight: 500; }
+.shell.dv-theatre .ws > .tab[data-locked="true"] { color: var(--g-t45); }
+.shell.dv-theatre .rv > .rvbtn { gap: 0; }
+.shell.dv-theatre .rv .rvtab { color: inherit; font-weight: 500; opacity: 0.6; white-space: pre; }
+
+/* The toggles and the views, each its own chip. */
+.shell.dv-theatre .vswitch { gap: 10px; margin: 0; }
+.shell.dv-theatre .vswitch .vtg { gap: 2px; margin: 0; padding: 3px; }
+.shell.dv-theatre .vswitch .vseg { gap: 2px; padding: 3px; }
+.shell.dv-theatre .vswitch .ic { width: 18px; height: 18px; }
+.shell.dv-theatre .vtg .vsx { justify-content: center; width: 34px; height: 32px; padding: 0; border-radius: var(--r-9); color: var(--g-t55); }
+.shell.dv-theatre .vtg .vsx:hover { background: var(--g-hover); color: var(--g-t55); }
+.shell.dv-theatre .vtg .vsx[aria-pressed="true"], .shell.dv-theatre .vtg .vsx[aria-pressed="true"]:hover { background: var(--g-on); color: var(--g-text); }
+.shell.dv-theatre .vseg button { height: 32px; padding: 0 9px; border-radius: var(--r-9); color: var(--g-t70); font-weight: 600; }
+.shell.dv-theatre .vseg button:hover { background: var(--g-hover); color: var(--g-t70); }
+.shell.dv-theatre .vseg button.on, .shell.dv-theatre .vseg button.on:hover { background: var(--g-chosen); color: var(--g-chosen-text); }
+.shell.dv-theatre .vseg button.on .vname { margin-left: 7px; font-weight: 600; }
+
+/* Share: an icon and the word. The … menu: its own 40 px icon chip after it. The agent's chips, while it has a run, are glass too. */
+.shell.dv-theatre > .top .sharebtn { gap: 8px; margin: 0; padding: 0 12px; font-weight: 600; }
+.shell.dv-theatre > .top .more > .ibtn { justify-content: center; width: 40px; padding: 0; color: var(--g-t80); }
+.shell.dv-theatre > .top .more > .ibtn .ic { width: 18px; height: 18px; }
+.shell.dv-theatre > .top .agentchip { margin: 0; }
+.shell.dv-theatre > .top .achip { gap: 8px; padding: 0 12px; font-weight: 500; }
+
+/* Review's flyout (§2, the tabs round). */
+.rvfly {
+  top: calc(100% + 10px); border-radius: var(--r-14); background-color: var(--g-flyout) !important; box-shadow: var(--g-shadow-flyout);
+  -webkit-backdrop-filter: var(--g-blur-fly); backdrop-filter: var(--g-blur-fly);
+}
+.rvfly::before { top: -12px; height: 12px; }
+.rvfly { color: var(--g-t65); font-weight: 500; }
+.rvfly .tab { height: 30px; border-radius: var(--r-9); color: var(--g-t70); }
+.rvfly .tab .ic { width: 14px; height: 14px; }
+.rvfly .tab:hover, .rvfly .tab:focus-visible { background: var(--g-hover-fly); color: var(--g-t70); }
+.rvfly .tab[data-locked="true"] { color: var(--g-t45); }
+/* A tab's dot sits after its name, as the mockup's; "2 new" is quiet sans, not mono. */
+.rvfly .tab .dot { position: static; flex: none; }
+.rvfly .tab .tcount { color: var(--g-t55); font: 500 var(--t-chip) var(--sans); }
+
+/* The tool strip: 42 px tools in a 56 px strip, 20 px in; the picked tool a white pill. */
+.shell.dv-theatre .monitor .tools { left: 20px; width: 56px; gap: 4px; padding: 6px; border-radius: var(--r-16); }
+.shell.dv-theatre .tools .tool { width: 42px; height: 42px; border-radius: var(--r-11); color: var(--g-t80); }
+.shell.dv-theatre .tools .tool .ic { width: 18px; height: 18px; }
+.shell.dv-theatre .tools .tool:hover { background: var(--g-hover); color: var(--g-t80); }
+.shell.dv-theatre .tools .tool:not(.proxytoggle)[aria-pressed="true"] { background: var(--g-chosen); color: var(--g-chosen-text); }
+.shell.dv-theatre .tools .tool:disabled, .shell.dv-theatre .tools .tool[aria-disabled="true"] { background: transparent; color: var(--g-t45); }
+.shell.dv-theatre .tools .toolgap { height: 6px; }
+
+/* The notes panel's glass box (its inside is task N's) and the folded notes' tab: 20 px from the edges, under the top bar. */
+.shell.dv-theatre .body .deskcols > .npanel { top: 72px; right: 20px; bottom: 20px; border-radius: var(--r-20); box-shadow: var(--g-shadow-panel); }
+.shell.dv-theatre .nedge { right: 20px; }
+
+/* The dock: 20 px from the tool strip, the notes and the foot; the transport, the timeline and the legend 10 px apart. */
+.shell.dv-theatre .tl > .dock { left: 96px; right: calc(var(--notes-w, 360px) + 40px); bottom: 20px; gap: 10px; height: clamp(200px, 32%, 266px); padding: 12px 16px; border-radius: var(--r-20); box-shadow: var(--g-shadow-panel); }
+.shell.dv-theatre.nhidden .tl > .dock { right: 20px; }
+.shell.dv-theatre .tl > .dock.slim, .shell.dv-theatre .sview > .dock { height: auto; }
+.shell.dv-theatre .dock > .transport { gap: 12px; height: 38px; min-height: 0; padding: 0; }
+
+/* Play is a white circle; the notes either side of it are round, unfilled. */
+.shell.dv-theatre .dock > .transport .tmid { gap: 4px; }
+.shell.dv-theatre .dock > .transport .tmid .btn.ib { width: 34px; height: 34px; border-radius: var(--r-pill); background: transparent; color: var(--g-text); }
+.shell.dv-theatre .dock > .transport .tmid .btn.ib:hover { background: var(--g-hover); }
+.shell.dv-theatre .dock > .transport .tmid .btn.tplay, .shell.dv-theatre .dock > .transport .tmid .btn.tplay:hover { background: var(--g-text); color: var(--g-chosen-text); }
+.shell.dv-theatre .dock > .transport .tmid .btn .ic { width: 16px; height: 16px; }
+.shell.dv-theatre .dock > .transport .tc { padding: 0; color: var(--g-text); font: 400 var(--t-tc)/1.4 var(--mono); letter-spacing: 0; }
+.shell.dv-theatre .dock > .transport .tc small { margin-left: 1ch; color: var(--g-t50); font-size: inherit; }
+
+/* The note field: the mockup's 38 px pill, its buttons 28 px squares on a lighter fill; the target picker dim at its left. */
+.shell.dv-theatre .dcomp .dfield { gap: 8px; min-height: 38px; padding: 0 5px 0 6px; border-radius: var(--r-12); color: var(--g-t60); }
+.shell.dv-theatre .dcomp .dfield > .input { color: var(--g-text); font-size: var(--t-ui); }
+.shell.dv-theatre .dcomp .dfield > .input::placeholder { color: var(--g-t60); }
+.shell.dv-theatre .dcomp .ntsel { background: transparent; color: var(--g-t60); }
+.shell.dv-theatre .dcomp .ntsel:hover { background: var(--g-hover); }
+.shell.dv-theatre .dcomp :is(.dtool, .send) { width: 28px; height: 28px; border-radius: var(--r-8); background: var(--g-chip); color: var(--g-text); }
+.shell.dv-theatre .dcomp :is(.dtool, .send):hover { background: var(--g-line-2); }
+.shell.dv-theatre .dcomp :is(.dtool, .send) .ic { width: 15px; height: 15px; }
+.shell.dv-theatre .dcomp .dtool[aria-pressed="true"] { background: var(--g-chosen); color: var(--g-chosen-text); }
+
+/* The sound: the speaker, its level on hover (or while it has focus), and full screen as a small icon at the far right. */
+.shell.dv-theatre .dock > .transport .tright { gap: 2px; }
+.shell.dv-theatre .dock > .transport .tright .btn.ib { width: 26px; height: 26px; border-radius: var(--r-6); background: transparent; color: var(--g-text); }
+.shell.dv-theatre .dock > .transport .tright .btn.ib:hover { background: var(--g-hover); }
+.shell.dv-theatre .dock > .transport .tright .btn.ib .ic { width: 18px; height: 18px; }
+.shell.dv-theatre .dock > .transport .tright .btn.ib:last-child:not(:first-child) { width: 22px; height: 22px; color: var(--g-t60); }
+.shell.dv-theatre .dock > .transport .tright .btn.ib:last-child:not(:first-child) .ic { width: 14px; height: 14px; }
+.shell.dv-theatre .dock > .transport .vol { width: 0; margin: 0; opacity: 0; transition: width 0.2s, opacity 0.2s; }
+.shell.dv-theatre .dock > .transport .tright:is(:hover, :focus-within) .vol { width: 84px; opacity: 1; }
+
+/* The ruler: 18 px, a line and a label per whole step, the notes' marks as 14 px dots and a range as a slim bar, the white
+   playhead with its pointed head. The notes band is still there to click and scrub; it only shows on hover. */
+.shell.dv-theatre .tl > .dock .ruler { height: 18px; margin: 0; border-bottom: 0; }
+.shell.dv-theatre .tl > .dock .ruler .rband { top: 0; bottom: 0; height: auto; border-radius: var(--r-4); background: transparent; box-shadow: none; }
+.shell.dv-theatre .tl > .dock .ruler:hover .rband { background: var(--g-hover); }
+.shell.dv-theatre .tl > .dock .ruler .rtick { display: none; }
+.shell.dv-theatre .tl > .dock .ruler .rtick.major { display: block; top: 0; bottom: 0; width: 0; height: auto; border-left: 1px solid var(--g-tick); background: none; }
+.shell.dv-theatre .tl > .dock .ruler .rlbl { top: 0; left: 4px; color: var(--g-t50); font: var(--t-tick-glass)/1.4 var(--mono); }
+.shell.dv-theatre .tl > .dock .ruler .mk { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+.shell.dv-theatre .tl > .dock .ruler .mk:not(.ring) { width: 14px; height: 14px; box-shadow: none; }
+.shell.dv-theatre .tl > .dock .ruler .span { top: 70%; bottom: auto; height: 6px; margin-top: -3px; border-radius: var(--r-3); background: var(--mark-new); box-shadow: none; }
+.shell.dv-theatre .tl > .dock .ruler .span.live { background: var(--g-accent); }
+.shell.dv-theatre .tl > .dock .ruler .playhead::before {
+  top: -1px; left: -5px; width: 0; height: 0; border: 6px solid transparent; border-top: 7px solid var(--g-text); border-bottom: 0; border-radius: 0; background: none;
+}
+.shell.dv-theatre .tl > .dock .playhead { border-radius: 0; }
+.shell.dv-theatre .tl > .dock .tlane { margin: 0; }
+
+/* The slim lanes: the shots' frames, then a thin line per sound in its Theatre colour, 4 px apart. */
+.shell.dv-theatre .dock.slim .tracks { gap: 4px; padding: 4px 0 0; }
+.shell.dv-theatre .dock.slim .tracks > .ptrack { margin-bottom: 0; }
+.shell.dv-theatre .dock.slim .pblock.pthumb { border: 1.5px solid var(--scrim); border-radius: var(--r-6); }
+
+/* The legend: 12 px at .62, Open tracks at .8, 500. */
+.shell.dv-theatre .dock > .dlegend { gap: 14px; height: 18px; padding: 0; color: var(--g-t62); font-size: var(--t-small); }
+.shell.dv-theatre .dock .dltog { height: 18px; margin-right: -4px; padding: 0 4px; color: var(--g-t80); font-weight: 500; }
+.shell.dv-theatre .dock .dltog:hover { background: var(--g-hover); }
+/* The version stays at the window's foot in Theatre, readable on the dark ground in either theme. */
+.shell.dv-theatre > .ver { color: var(--g-text-2); }
+
+/* ==== Design package, Task L (Red, 4 Dec 2026: "We need the design to match the mockup as closely as possible"). ====
+   Cutting room and Tracks, their layout and timeline, from desk-views-tabs (round 2) and tokens.md §1, §3 and §4: a 56 px
+   top bar and a 34 px tab row; the notes the full height under the top bar; the tool strip down the whole left edge (in
+   Tracks too); the monitor's box with the picture 16 px in; a left-aligned 38 px transport; a 26 px ruler that holds the
+   marks as drops and the range as a green bar (no separate band); Picture first, then the sounds, under 168 px solid
+   heads; clips tinted in their track's colour. The take rows in Voice, Music and Effects are tinted in every view.
+   The build's extras stay, quieter: the status bar (11 px dim mono, no shape or frame rate the title bar already shows),
+   the level sliders (on hover over a head), the Preview tag (dim text in the cut chip), the volume (a speaker, its slider
+   on hover) and full screen (a small icon at the far right). Zoom sits in the ruler's head (ZoomControls). */
+
+/* -- Task L: each lane's colours, for its clips and waveform (data-sound on the sound rows and on a sound's tab). -- */
+.strack, .takes { --wave: var(--c); }
+[data-sound="vo"] { --h: var(--vo-head); --clip: var(--vo-clip); --wave: var(--vo-wave); --top: var(--vo-top); --label: var(--vo-label); --take: var(--vo-take); --take-wave: var(--vo-take-wave); }
+[data-sound="music"] { --h: var(--music-head); --clip: var(--music-clip); --wave: var(--music-wave); --top: var(--music-top); --label: var(--music-label); --take: var(--music-take); --take-wave: var(--music-take-wave); }
+[data-sound="sfx"] { --h: var(--sfx-head); --clip: var(--sfx-clip); --wave: var(--sfx-wave); --top: var(--sfx-top); --label: var(--sfx-label); --take: var(--sfx-take); --take-wave: var(--sfx-take-wave); }
+.soundtab[data-sound] .takes { --wave: inherit; }
+/* Theatre's dock keeps its own look (task T): the bright lane colour on its rows; its takes take the Theatre take tints. */
+.shell.dv-theatre .strack { --wave: var(--c); }
+.shell.dv-theatre .soundtab[data-sound] .takes { --wave: var(--take-wave); }
+/* The clip label is Cutting room's and Tracks' (and the desk outside the views); Theatre's rows show none. */
+.shell.dv-theatre .strack .sblock .clbl { display: none; }
+.shell.dv-theatre .rrow .zctl { display: none; }
+
+/* -- Task L: the zoom in the ruler's head: out, in, and a small bar for the whole cut. -- */
+.rrow .thead { gap: 2px; }
+.zctl { display: flex; flex: 1 1 auto; align-items: center; gap: 2px; min-width: 0; }
+.zctl .zbar { flex: 1 1 auto; min-width: 40px; height: 22px; margin: 0 0 0 4px; }
+.zctl .ztrack { height: 8px; border-radius: 4px; }
+.zctl .zthumb { border-radius: 4px; }
+.zctl .zgrip { width: 6px; border-radius: 3px; }
+
+/* -- Task L: the top bar, 56 px, everywhere but Theatre (Theatre's glass chips are task T's). -- */
+:where(.shell:not(.dv-theatre)) > .top { height: 56px; }
+.shell:not(.dv-theatre) > .top { padding: 0 12px; gap: 10px; background: var(--bar); border-bottom-color: var(--line); }
+.shell:not(.dv-theatre) > .top .tleft, .shell:not(.dv-theatre) > .top .tright { gap: 6px; }
+.shell:not(.dv-theatre) > .top .proj { font-weight: 600; }
+.shell:not(.dv-theatre) > .top :is(.pick, .vbtn), .shell:not(.dv-theatre) > .top .filmsel.plain { height: 36px; padding: 0 8px; border-radius: var(--r-9); font-weight: 600; }
+/* The cut chip reads as the mockup's "Cut v4 · from titles.html": the name, then the label and Preview in dim small text. */
+.shell:not(.dv-theatre) > .top .vbtn small { color: var(--text); font-size: var(--t-ui); font-weight: 600; }
+.shell:not(.dv-theatre) > .top .vbtn .vid { font-family: var(--sans); font-size: var(--t-ui); font-weight: 600; color: var(--text); }
+.shell:not(.dv-theatre) > .top .vbtn .vlbl { color: var(--text-3); font-size: var(--t-meta); font-weight: 400; }
+.shell:not(.dv-theatre) > .top .vbtn .vlbl::before { content: "· "; }
+.shell:not(.dv-theatre) > .top .vbtn .vtag.preview { padding: 0; border: 0; background: none; color: var(--text-3); font: 400 var(--t-small)/1 var(--sans); letter-spacing: 0; }
+.shell:not(.dv-theatre) > .top .vbtn .vtag.preview::before { content: "· "; }
+/* The workspaces: a segment group, the chosen one raised. Words only, as the mockup (a lock or a tick still shows). */
+.shell:not(.dv-theatre) > .top .ws { gap: 2px; padding: 3px; border-color: var(--line); border-radius: var(--r-12); background: var(--seg); }
+.shell:not(.dv-theatre) > .top .ws .tab { height: 30px; padding: 0 12px; border-radius: var(--r-9); color: var(--text-soft); font-weight: 500; }
+.shell:not(.dv-theatre) > .top .ws .tab > svg.ic:first-child { display: none; }
+.shell:not(.dv-theatre) > .top .ws .tab:hover { background: var(--hover); color: var(--text); }
+.shell:not(.dv-theatre) > .top .ws .tab[aria-selected="true"] { background: var(--seg-on); color: var(--text); font-weight: 500; }
+/* The toggles (bin, notes, small picture, hide) on the bar's ground; the views in a segment group, the chosen one blue. */
+.shell:not(.dv-theatre) > .top .vswitch { gap: 10px; margin-right: 4px; }
+.shell:not(.dv-theatre) > .top .vtg { gap: 2px; margin-right: 0; padding: 3px; }
+.shell:not(.dv-theatre) > .top .vsx { justify-content: center; width: 34px; height: 32px; padding: 0; border-radius: var(--r-9); color: var(--text-3); }
+.shell:not(.dv-theatre) > .top .vsx:hover { background: var(--hover); color: var(--text); }
+.shell:not(.dv-theatre) > .top .vsx[aria-pressed="true"] { background: var(--seg-on); color: var(--text); }
+.shell:not(.dv-theatre) > .top .vswitch .ic { width: 18px; height: 18px; }
+.shell:not(.dv-theatre) > .top .vseg { gap: 2px; padding: 3px; border-color: var(--line); border-radius: var(--r-12); background: var(--seg); }
+.shell:not(.dv-theatre) > .top .vseg button { height: 32px; padding: 0 9px; border-radius: var(--r-9); color: var(--text-2); font-weight: 600; }
+.shell:not(.dv-theatre) > .top .vseg button.on .vname { margin-left: 7px; }
+.shell:not(.dv-theatre) > .top .vseg button.on, .shell:not(.dv-theatre) > .top .vseg button.on:hover { color: var(--on-accent); }
+/* Share as words at the right (task T gives it its icon), and More as a 34 px icon button. */
+.shell:not(.dv-theatre) > .top .sharebtn { height: 36px; margin-right: 0; padding: 0 10px; border-radius: var(--r-9); background: transparent; color: var(--text); font-weight: 600; }
+.shell:not(.dv-theatre) > .top .sharebtn:hover { background: var(--hover); }
+.shell:not(.dv-theatre) > .top .ibtn { width: 34px; height: 34px; border-radius: var(--r-9); }
+.shell:not(.dv-theatre) > .top .ibtn .ic { width: 18px; height: 18px; }
+/* The drawer (a narrow window) opens under the taller bar. */
+@media (max-width: 1099px) { .npanel.drawer { top: 56px; } }
+
+/* -- Task L: Review's tab row, 34 px, on the bar's ground. -- */
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) { min-height: 0; height: 34px; padding: 0 8px; gap: 2px; background: var(--bar); border-bottom-color: var(--line); }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab { height: 30px; padding: 0 11px; border-radius: var(--r-9); color: var(--text-2); font-weight: 500; }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab:hover { background: var(--hover); color: var(--text); }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab[aria-selected="true"] { background: var(--tab-on); color: var(--text); font-weight: 500; }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .rtabs .tab .ic { width: 16px; height: 16px; }
+.shell:not(.dv-theatre) .rtabrow:not(.planrow) .tcount { color: var(--text-3); font-size: var(--t-small); }
+
+/* -- Task L: the layout. The tab row runs over the work column only, so the notes panel is the full height under the top
+   bar. It is lifted out of the flow at its own place (top: auto), and the work column starts under it. -- */
+.shell:is(.dv-cutting, .dv-tracks) > .work { position: relative; }
+/* (:has() cannot nest, so the Tracks sound tabs, which keep their own layout, are left out with :not(:has(.soundcols)).) */
+.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) { position: absolute; left: 0; right: 0; z-index: 34; pointer-events: none; }
+.shell:is(.dv-cutting, .dv-tracks) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) > * { pointer-events: auto; }
+.shell:is(.dv-cutting, .dv-tracks):not(.nhidden) .work:not(:has(.soundcols)) > .rtabrow:has(+ .body) { right: var(--notes-w, 368px); }
+.shell:is(.dv-cutting, .dv-tracks) { --tl-top: 0px; }
+.shell:is(.dv-cutting, .dv-tracks) .work:has(> .rtabrow + .body):not(:has(.soundcols)) { --tl-top: 34px; }
+/* The work column: the tool strip down its whole left edge, the rest beside it. */
+.shell:is(.dv-cutting, .dv-tracks) .deskcols:not(.soundcols) > .tl { position: relative; padding: var(--tl-top) 0 0 52px; background: var(--bg); }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor:not(:fullscreen) { position: static; }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor:not(:fullscreen) > .tools { position: absolute; z-index: 7; left: 0; top: var(--tl-top); bottom: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .npanel:not(.drawer) { background: var(--app); }
+
+/* -- Task L: the tool strip, 52 px, 42 px buttons. -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl .tools { width: 52px; gap: 4px; padding: 6px 4px; background: var(--app); border-right: 1px solid var(--line); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool { width: 42px; height: 42px; border-radius: var(--r-11); color: var(--text-2); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool .ic { width: 18px; height: 18px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool:hover { background: var(--hover); color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-3); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool.proxytoggle { border-radius: var(--r-11); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool.proxytoggle[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .tool:disabled, .shell:is(.dv-cutting, .dv-tracks) .tl .tool.undotool[aria-disabled="true"] { background: transparent; color: var(--text-4); }
+
+/* -- Task L: the monitor. Its box on the monitor ground with a line round it, the title bar 34 px, the picture 16 px in.
+   The box and its bar follow the theme; the format switch and the proxy bar on it keep their dark set (framebox). -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor { --mb-bg: var(--monitor); --mb-line: var(--line); --mb-bar: var(--line-mon); --mb-3: var(--text-3); --mb-1: var(--text-value); background: var(--bg); }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor .framebox { background: var(--mb-bg); box-shadow: inset 0 0 0 1px var(--mb-line); }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor .fitbox { inset: 16px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl > .monitor .frame { border-radius: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .monbar { height: 34px; gap: 10px; padding: 0 12px; margin: 1px 1px 0; border-bottom: 1px solid var(--mb-bar); color: var(--mb-3); font-size: var(--t-small); }
+.shell:is(.dv-cutting, .dv-tracks) .monbar .mbname { color: var(--mb-3); }
+.shell:is(.dv-cutting, .dv-tracks) .monbar .mbname b { color: var(--mb-1); font-weight: 600; }
+.shell:is(.dv-cutting, .dv-tracks) .monbar::before, .shell:is(.dv-cutting, .dv-tracks) .monbar .mbtag::before, .shell:is(.dv-cutting, .dv-tracks) .framebox:has(> .monfmt) .monbar .mbmeta::before { color: var(--mb-3); }
+.shell:is(.dv-cutting, .dv-tracks) .monbar .mbmeta { font-family: var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .framebox:has(> .monbar) > .fitbox { top: 51px; }
+.shell:is(.dv-cutting, .dv-tracks) .monbar ~ .monfmt { top: 4px; right: 8px; }
+/* Tracks' small picture: a band the mockup's inspector height, its picture inset. */
+.shell.dv-tracks.dv-pip .tl > .monitor { flex: 0 0 210px; min-height: 0; }
+.shell.dv-tracks.dv-pip .tl > .monitor .fitbox { inset: 10px; }
+
+/* -- Task L: the Cuts bin. -- */
+.shell.dv-cutting .cbin { background: var(--app); border-right: 1px solid var(--line); color: var(--text-2); }
+.shell.dv-cutting .cbin .cbh { padding: 10px 12px 6px; color: var(--text-3); font-size: var(--t-chip); font-weight: 600; }
+.shell.dv-cutting .cbrow { padding: 8px 12px; }
+.shell.dv-cutting .cbrow.on { background: var(--row-on); }
+.shell.dv-cutting .cbname { color: var(--text-name); font-size: var(--t-ui); font-weight: 600; }
+.shell.dv-cutting .cbname b { color: var(--text-name); }
+.shell.dv-cutting .cbtext small { color: var(--text-3); font-size: var(--t-chip); }
+.shell.dv-cutting .cbmade { margin: 8px 12px; padding: 10px; border-radius: var(--r-8); background: var(--made); border: 1px solid var(--line-made); color: var(--text-soft); font-size: var(--t-small); }
+.shell.dv-cutting .cbmade b, .shell.dv-cutting .cbsnd b { color: var(--text-value); font-weight: 600; }
+.shell.dv-cutting .cbmade q { color: var(--text-soft); }
+
+/* -- Task L: the transport, 38 px and left-aligned: previous, play, next, the timecode, the loudness, Balance and the
+   speaker (its slider on hover); full screen at the far right. -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport { display: flex; align-items: center; gap: 14px; height: 38px; padding: 0 12px; background: var(--app); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .tmid { order: 0; flex: none; gap: 4px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .tleft { order: 1; flex: none; gap: 8px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .dnote { order: 2; flex: 1 1 auto; min-width: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport > .tright { order: 3; flex: 1 1 auto; justify-content: flex-start; gap: 14px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport.hasnote > .tright { flex: none; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib { width: 30px; height: 28px; border-radius: var(--r-6); background: transparent; color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib:hover:not(:disabled) { background: var(--hover); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib .ic { width: 18px; height: 18px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tc { padding: 0; color: var(--accent-2); font: 400 var(--t-tc)/1 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tc small { margin-left: 6px; color: var(--text-3); font-size: inherit; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tc small .dur { color: inherit; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud { gap: 14px; margin-right: 0; color: var(--text-3); font: var(--t-small)/1 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .lcell { gap: 1px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud b { color: var(--text-value); font-weight: 500; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal { height: 25px; padding: 0 10px; border: 0; border-radius: var(--r-8); background: var(--btn-2); color: var(--text); font: 600 var(--t-small)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal:hover { background: var(--hover); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal[aria-pressed="true"] { color: var(--accent-3); box-shadow: inset 0 0 0 1px var(--accent-soft-2); }
+/* The volume: the speaker, then its slider while the pointer is on either (it stays a moment as the pointer crosses). */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib { width: 28px; height: 28px; border-radius: var(--r-6); background: transparent; color: var(--text-2); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib:hover { background: var(--hover); color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib .ic { width: 18px; height: 18px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .vol { width: 84px; margin: 0 0 0 -8px; opacity: 0; transition: opacity 0.15s 0.5s; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright:has(> .btn[aria-pressed]:hover, > .vol:hover, > .vol:focus-visible, > .vol:active) > .vol { opacity: 1; transition: opacity 0.15s; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib:last-child:not([aria-pressed]) { margin-left: auto; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn.ib:last-child:not([aria-pressed]) .ic { width: 16px; height: 16px; }
+/* The divider between the picture and the timeline: a line to drag, taking no room of its own. */
+.shell.dv-cutting .tl > .dock > .tlsplit { position: relative; z-index: 6; height: 6px; margin: -3px 0; background: transparent; }
+.shell.dv-cutting .tl > .dock > .tlsplit:hover, .shell.dv-cutting .tl > .dock > .tlsplit:focus-visible { background: var(--accent-soft-2); }
+/* The note field in the transport (Tracks, or the notes folded): the mockup's slim field. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .dcomp .dfield { min-height: 28px; border-color: transparent; border-radius: var(--r-8); background: var(--field); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .dcomp .dfield:focus-within { border-color: var(--accent); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .dcomp .dfield > .input { height: 26px; }
+
+/* -- Task L: the timeline panel. Rows under 168 px solid heads, the lanes to 12 px from the right; the ruler 26 px. -- */
+.shell:is(.dv-cutting, .dv-tracks) .tl > .dock > .deskpanel { padding: 4px 0 8px; background: var(--app); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .trow { grid-template-columns: 168px minmax(0, 1fr); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .thead { gap: 6px; padding: 0 10px; background: var(--head); border-right: 1px solid var(--line-head); color: var(--text-2); font-size: var(--t-ui); font-weight: 600; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow { border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow .thead { justify-content: flex-start; padding: 0 8px 0 4px; background: transparent; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow .thead .tbtn { width: 22px; height: 22px; border-radius: var(--r-6); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .rrow .thead .tbtn .ic { width: 15px; height: 15px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel :is(.ruler, .tlane) { margin: 0 12px 0 0; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks > .trow { border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks > .trow > .tlane { margin: 3px 12px 3px 0; }
+
+/* The ruler: time along it as thin lines with their labels, the playhead's pointed head at its top. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler { height: 26px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rband { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rtick { top: 0; bottom: 0; height: auto; background: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rtick.major { border-left: 1px solid var(--line-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rlbl { top: 4px; left: 4px; color: var(--text-4); font: var(--t-meta)/1.4 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .rhover { bottom: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .playhead { top: 0; bottom: 0; }
+/* A note's mark: a 12 x 16 drop in the middle of the ruler, in the mark colours. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk:not(.ring) { top: 5px; bottom: auto; width: 12px; height: 16px; border: 0; border-radius: 2px 2px 6px 6px; box-shadow: none; transform: translateX(-50%); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.todo:not(.ring) { background: var(--mark); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.done:not(.ring) { background: var(--done); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.sent:not(.ring) { background: var(--accent); }
+/* An all-format note on a cut with formats: the same drop, as an outline (the pointer passes through its middle). */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .mk.ring { top: 6px; bottom: auto; width: 14px; height: 14px; transform: translateX(-50%); }
+/* A note's range, and the In/Out being marked: a green bar low in the ruler. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .span { top: 16px; bottom: auto; height: 6px; border-radius: var(--r-3); background: var(--mark-new); box-shadow: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .span.done { background: var(--done); opacity: 0.6; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ruler .span.sent { background: var(--accent); }
+
+/* The rows' heights: the mockup's in Cutting room (Picture 64, Voice and Music 46, Effects 34), Tracks' own; fitted,
+   they share any room over in the same proportions. A dragged height still wins (tracks.ts sets it on the row). */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > .trow { flex: 46 1 46px; min-height: 24px; max-height: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > .ptrack { flex: 64 1 64px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > [data-row="sfx"] { flex: 34 1 34px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .tracks.fitted > [data-row="cut"] { flex: 47 1 47px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > .ptrack { flex: 70 1 70px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="vo"] { flex: 92 1 92px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="music"] { flex: 290 1 290px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="sfx"] { flex: 56 1 56px; }
+.shell.dv-tracks .deskpanel .tracks.fitted > [data-row="cut"] { flex: 92 1 92px; }
+
+/* The Picture row: its bar, its name, the count of shots; the shots' frames with their numbers. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ptrack .thead::before { content: ""; flex: none; width: 4px; height: 18px; border-radius: 2px; background: var(--pic-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .ptrack .thead .pcount { color: var(--text-4); font: 400 var(--t-meta) var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock { top: 0; bottom: 0; border-radius: var(--r-4); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock.pthumb { border: 1.5px solid var(--scrim); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock.pthumb[aria-current="true"] { border-color: var(--scrim); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .pblock.pthumb .plbl { left: 8px; bottom: 4px; padding: 0 5px; border-radius: var(--r-4); background: var(--g-shade-2); color: var(--on-black); font: 600 var(--t-meta)/1.4 var(--mono); }
+
+/* The sound rows' heads: a 4 x 18 bar, the name, the level as dim text, then M and S. The level's slider shows on hover
+   (or with focus in it), as a slim line along the head's foot. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead { position: relative; gap: 6px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .sw { width: 4px; height: 18px; border-radius: 2px; background: var(--h, var(--c)); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack.csound .shead .sw { background: var(--pic-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .snm { flex: 0 1 auto; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl { order: 1; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .sp { order: 2; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .ms { order: 3; width: 20px; height: 18px; border-radius: var(--r-4); background: var(--line-head); color: var(--text-soft); font: 500 var(--t-micro)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .ms + .ms { margin-left: -3px; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .ms[aria-pressed="true"] { background: var(--todo-soft-2); color: var(--todo); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .db .dbu { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .db { width: auto; color: var(--text-4); font: 400 var(--t-meta) var(--mono); text-align: left; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl { position: static; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input { position: absolute; left: 20px; right: 10px; bottom: 2px; width: auto; height: 10px; margin: 0; background: transparent; opacity: 0; transition: opacity 0.12s 0.3s; -webkit-appearance: none; appearance: none; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--line-2); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-moz-range-track { height: 3px; border-radius: 2px; background: var(--line-2); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -3.5px; border: 0; border-radius: 50%; background: var(--h, var(--c)); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead .slvl input::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--h, var(--c)); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .shead:is(:hover, :focus-within) .slvl input { opacity: 1; transition: opacity 0.12s; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack.idle .shead { color: var(--text-3); }
+
+/* The clips: tinted in the track's colour, a 2 px line along the top, the name at the top left, the waveform under it. */
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock:not(.none) { top: 0; bottom: 0; padding: 0; border: 0; border-radius: var(--r-4); background: var(--clip); box-shadow: inset 0 2px 0 var(--top); overflow: hidden; }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.stale:not(.none) { border: 1px dashed var(--todo); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.cut { --clip: var(--seg-on); --top: var(--pic-head); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock .clbl { position: absolute; left: 8px; top: 3px; padding: 0; border-radius: 0; background: none; color: var(--label); font: 600 var(--t-meta)/13px var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .wave { top: 17px; height: calc(100% - 20px); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .pwave { top: 17px; height: calc(100% - 20px); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.none { top: 0; bottom: 0; border-radius: var(--r-4); border-color: var(--line-2); }
+.shell:is(.dv-cutting, .dv-tracks) .deskpanel .strack .sblock.none .slbl { font-size: var(--t-meta); }
+/* Outside the views (a narrow window) the label has no room over the waveform: the block keeps its old look. */
+.shell:not(.dv-cutting):not(.dv-tracks):not(.dv-theatre) .strack .sblock .clbl { display: none; }
+
+/* -- Task L: the take rows in Voice, Music and Effects, every view. Tinted clips; a take not in use at .5. -- */
+.soundtab[data-sound] .take .sblock:not(.none) { top: 0; bottom: 0; padding: 0; border: 0; border-radius: var(--r-4); background: var(--clip); box-shadow: inset 0 2px 0 var(--top); }
+.soundtab[data-sound] .take .sblock.stale:not(.none) { border: 1px dashed var(--todo); }
+.soundtab[data-sound] .take.picked .sblock:not(.none) { box-shadow: inset 0 2px 0 var(--top), inset 0 0 0 1px var(--accent); }
+.shell.dv-theatre .soundtab[data-sound] .take .sblock:not(.none) { background: var(--take); box-shadow: none; }
+.shell.dv-theatre .soundtab[data-sound] .take.picked .sblock:not(.none) { box-shadow: inset 0 0 0 1px var(--g-chosen); }
+.soundtab[data-sound] .takes .tlane.dim > :not(.playhead):not(.mk):not(.span) { opacity: 0.5; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .take .tlane { height: 34px; margin: 3px 12px 3px 0; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .take:has(.cue) .tlane { height: 52px; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .trow { border-bottom: 1px solid var(--line-row); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .take .khead { gap: 7px; padding: 0 10px; background: var(--head); border-right: 1px solid var(--line-head); color: var(--text-value); font-weight: 600; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kpick { width: 15px; height: 15px; border-color: var(--text-4); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kpick[aria-checked="true"] { border-color: var(--accent); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kpick[aria-checked="true"]::before { width: 7px; height: 7px; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .kuse { height: 22px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 7px; background: transparent; color: var(--text-2); font: 600 var(--t-chip)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .kuse:hover { background: var(--hover); color: var(--text); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .takes .kinuse { color: var(--accent-3); font: 600 var(--t-chip)/1 var(--sans); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .khd { color: var(--text-group); font-size: var(--t-meta); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab :is(.ruler, .tlane) { margin-left: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler { height: 26px; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rband { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rtick { top: 0; bottom: 0; height: auto; background: none; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rtick.major { border-left: 1px solid var(--line-head); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .rlbl { top: 4px; left: 4px; color: var(--text-4); font: var(--t-meta)/1.4 var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .mk:not(.ring) { top: 5px; bottom: auto; width: 12px; height: 16px; border: 0; border-radius: 2px 2px 6px 6px; box-shadow: none; transform: translateX(-50%); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .mk.todo:not(.ring) { background: var(--mark); }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .span { top: 16px; bottom: auto; height: 6px; border-radius: var(--r-3); background: var(--mark-new); box-shadow: none; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .ruler .playhead { top: 0; bottom: 0; }
+.shell:is(.dv-cutting, .dv-tracks) .soundtab .kstick, .shell:is(.dv-cutting, .dv-tracks) .soundtab .kfoot { background: var(--app); }
+
+/* -- Task L: the status bar, quiet: the desk's ground, 11 px dim mono, the cut and the version. The shape and frame rate
+   go (the monitor's title bar says them), except a one-format cut's shape, which is a button (the other-shapes request). -- */
+.shell:is(.dv-cutting, .dv-tracks) > .status { background: var(--bg); border-top-color: var(--line); color: var(--text-4); font: var(--t-meta) var(--mono); }
+.shell:is(.dv-cutting, .dv-tracks) > .status .smeta { color: var(--text-4); font-size: var(--t-meta); }
+.shell:is(.dv-cutting, .dv-tracks) > .status .smeta > span:not(.sshape):not(:last-child) { display: none; }
+.shell:is(.dv-cutting, .dv-tracks) > .status .sfmt { color: var(--text-3); }
+
+/* ==== Design package, details pass (Red, 5 Dec 2026: "those little touches across the board really help make it look like
+   a premium tool"). The tool strip and the transport at the mockup's own size and weight. ==== */
+/* The strip's extras (Undo, Proxies) sit under a hairline as plain tools, the way the mockup's tools look; Proxies on is
+   still the accent fill, so its two looks stay. */
+.tools .toolgap { flex: none; height: 1px; margin: 4px 8px; background: var(--line-2); }
+.shell.dv-theatre .tools .toolgap { height: 1px; margin: 4px 8px; background: var(--g-edge); }
+.tools .tool.proxytoggle:not([aria-pressed="true"]) { border: 0; background: transparent; color: var(--text-3); }
+.tools .tool.proxytoggle:not([aria-pressed="true"]):hover { background: var(--hover); color: var(--text); }
+.shell.dv-theatre .tools .tool.proxytoggle:not([aria-pressed="true"]) { color: var(--g-t55); }
+.shell.dv-theatre .tools .tool.proxytoggle:not([aria-pressed="true"]):hover { background: var(--g-hover); color: var(--g-t80); }
+.tools .tool.proxytoggle[aria-pressed="true"] { border: 0; }
+.tools .tool.undotool:not(:disabled) { color: var(--text-3); }
+.shell.dv-theatre .tools .tool.undotool:not(:disabled) { color: var(--g-t55); }
+/* The pen's colour: a small dot tucked into the tool's corner. */
+.tool.penc::after { right: 8px; bottom: 8px; width: 5px; height: 5px; box-shadow: none; }
+
+/* The transport's buttons at the mockup's 16 px icons; play a round white button in Theatre (task T), a plain one here. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib .ic { width: 16px; height: 16px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn[aria-pressed] .ic { width: 18px; height: 18px; }
+/* The loudness on the timecode's line: "−16.2 LUFS · −1.0 dBTP", the value then its unit, a dot between. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright { align-items: center; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud { align-items: center; gap: 6px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .lcell { align-items: baseline; gap: 4px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .lcell + .lcell::before { content: "·"; margin-right: 2px; color: var(--text-4); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal { margin-left: 8px; }
+/* The note field's foot (Cutting room, Tracks): the target reads as quiet text on the field, as the mockup's foot row of
+   plain icons does, not as a chip of its own. */
+.npanel .comp .ntarget { background: transparent; color: var(--text-3); }
+.npanel .comp .ntarget .sel.ntsel { padding-left: 0; color: var(--text-2); }
+.npanel .comp .ntarget .ntwhen { color: var(--text-2); }
+
+/* Red, 5 Dec 2026: Share shows in every view now; on a narrow window it is its icon alone, named on hover. */
+@media (max-width: 1199px) {
+  .top .sharebtn .sharelbl { display: none; }
+  .shell > .top .sharebtn { padding: 0 9px; }
+}

@@ -22,9 +22,15 @@ const JUMP_WAIT_MS = 2000;
 /** The Timeline's player, whose file a jump to another version swaps; never an audio tab's preview (`.spreview`, I2). */
 const player = (): HTMLVideoElement | null => document.querySelector<HTMLVideoElement>(".monitor:not(.spreview) .frame video");
 
-/** The badge line: what the agent is doing (spinning), With <A>, Not finished (§35.7), or Fixed in <v> (a button to the fix). */
-export function NoteBadge({ n, agent, version, onSeek }: { n: Note; agent: NotesAgent; version: string | null; onSeek?(t: number, note: Note): void }) {
+/**
+ * The badge line: what the agent is doing (spinning), With <A>, Not finished (§35.7), or Fixed in <v> (a button to the fix).
+ * Desk views, round 3 (Red, 4 Dec 2026): Fixed in <v>, or Kept · <v> once you kept the fix, is a chip at the head of the
+ * card (`where` "head"); the rest stay under the note's words ("body").
+ */
+export function NoteBadge({ n, agent, version, onSeek, where }: { n: Note; agent: NotesAgent; version: string | null; onSeek?(t: number, note: Note): void; where?: "head" | "body" }) {
   const badge = noteAgentBadge(noteLite(n), agent.status, (n.batch !== null && agent.unfinished?.[n.batch]) || null);
+  const inHead = badge?.kind === "fixed";
+  const away = where !== undefined && (where === "head") !== inHead;
   // After a jump to the fix's version, its time is sought once that version is on screen and its file has loaded: a
   // seek made while the player is still swapping files is lost (the browser starts the new file from the top). A jump
   // the desk refused (a note half written) leaves nothing behind to seek on a later, unrelated switch.
@@ -42,7 +48,7 @@ export function NoteBadge({ n, agent, version, onSeek }: { n: Note; agent: Notes
     v.addEventListener("loadedmetadata", go, { once: true });
     return () => v.removeEventListener("loadedmetadata", go);
   }, [version]);
-  if (!badge) return null;
+  if (!badge || away) return null;
   // The agent's own parts (what it is doing, the version it names) with hidden characters spelled out, isolated.
   const text = badgeText(badge);
   if (badge.kind === "fixed") {
@@ -54,6 +60,17 @@ export function NoteBadge({ n, agent, version, onSeek }: { n: Note; agent: Notes
         agent.onJump(go.to);
       }
     };
+    if (where === "head") {
+      // The fix check: kept by the user, the chip says so, with the cut the fix is in.
+      const kept = n.checked === true;
+      const label = kept ? `Kept · ${badgeText({ kind: "fixed", text: n.fixVersion ?? "" })}` : text;
+      const tip = kept ? "You checked this fix and kept it" : "Go to the fix";
+      return (
+        <span class={`nbadge fixed nchip${kept ? " kept" : ""}`}>
+          {go ? <button type="button" class="nfix" dir="auto" data-tip={tip} onClick={press}>{label}</button> : <span dir="auto" data-tip={kept ? tip : undefined}>{label}</span>}
+        </span>
+      );
+    }
     return (
       <div class="nbadge fixed">
         <Icon name="check" />
@@ -86,7 +103,7 @@ export function NoteThread({ n }: { n: Note }) {
         <div key={i} class={`nline ${l.by}`}>
           {l.by === "user"
             ? <span class="nwho" role="img" aria-label="You, sending it back"><Icon name="undo" /></span>
-            : <span class="nwho" role="img" aria-label="Agent"><Icon name="reply" /></span>}
+            : <span class="nwho" role="img" aria-label="Agent"><Icon name="spark" /></span>}
           {/* The reply as written, its hidden characters spelled out (as an ask card's command), line by line. */}
           <span class="ntext" dir="auto">
             {threadParts(l.text).map((parts, j) => (
