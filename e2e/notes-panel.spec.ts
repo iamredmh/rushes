@@ -10,7 +10,7 @@ const undo = (page: Page): Locator => toolStrip(page).locator(".undotool");
 const noteState = async (rushes: { api(m: string, p: string): Promise<any> }, id: string): Promise<string> =>
   (await rushes.api("GET", "/api/notes")).notes.find((n: { id: string }) => n.id === id).state;
 
-test("the notes are grouped To do, With your agent, To check and Done; each card names who wrote it and its mark", async ({ page, rushes }) => {
+test("the notes are grouped To send, With your agent, To check and Done; each card names who wrote it and its mark", async ({ page, rushes }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await rushes.addCut();
   const add = async (body: Record<string, unknown>) => (await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", ...body })).note.id as string;
@@ -24,10 +24,10 @@ test("the notes are grouped To do, With your agent, To check and Done; each card
   await page.goto(rushes.url);
   await videoReady(page);
 
-  await expect(groups(page)).toHaveText(["To do · 1", "To check · 1", "Done · 2"]);
+  await expect(groups(page)).toHaveText(["To send · 1", "To check · 1", "Done · 2"]);
   // Each card under its heading, To check before Done.
   const order = await page.locator(".npanel .list > .ngrp, .npanel .list > .note").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.note ?? e.textContent));
-  expect(order).toEqual(["To do · 1", plain, "To check · 1", boxed, "Done · 2", kept, done]);
+  expect(order).toEqual(["To send · 1", plain, "To check · 1", boxed, "Done · 2", kept, done]);
 
   // Who, the time and the mark, numbered as the picture numbers them; Fixed in v1, or Kept · v1 once kept.
   await expect(card(page, plain).locator(".nav")).toHaveText("Y");
@@ -43,7 +43,7 @@ test("the notes are grouped To do, With your agent, To check and Done; each card
   await page.getByRole("combobox", { name: "Filter notes" }).selectOption("done");
   await expect(groups(page)).toHaveText(["To check · 1", "Done · 2"]);
   await page.getByRole("combobox", { name: "Filter notes" }).selectOption("todo");
-  await expect(groups(page)).toHaveText(["To do · 1"]);
+  await expect(groups(page)).toHaveText(["To send · 1"]);
 });
 
 test("a sent note, waiting on the agent, gets its own heading", async ({ page, rushes }) => {
@@ -133,7 +133,7 @@ test("Undo takes back marking a note done or reopening it, on the button or Cmd/
   await expect(undo(page)).toHaveAttribute("data-tip", /^Undo marking done: Title lands a beat late\. · (⌘|Ctrl\+)Z$/);
   await undo(page).click();
   await expect.poll(() => noteState(rushes, id)).toBe("todo");
-  await expect(groups(page)).toHaveText(["To do · 1"]);
+  await expect(groups(page)).toHaveText(["To send · 1"]);
   await expect(undo(page)).toHaveAttribute("aria-disabled", "true");
 
   // Reopening, and the keys.

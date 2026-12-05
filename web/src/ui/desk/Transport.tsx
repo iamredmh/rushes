@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { fmt } from "../../lib.js";
+import { clock } from "../../lib.js";
 import { Icon } from "../Icon.js";
 
 export interface TransportProps {
@@ -34,7 +34,7 @@ export function Transport({ t, duration, playing, onToggle, onStep, rangeLabel, 
   return (
     <div class={`transport${note ? " hasnote" : ""}`} role="group" aria-label="Transport">
       <div class="tleft">
-        <span class="tc" aria-label="Timecode">{fmt(t)}<small>/ <span class="dur">{fmt(duration)}</span></small></span>
+        <span class="tc" aria-label="Timecode">{clock(t)}<small>/ <span class="dur">{clock(duration)}</span></small></span>
         {rangeLabel && (
           <span class="chipx">
             <span class="mono">{rangeLabel}</span>

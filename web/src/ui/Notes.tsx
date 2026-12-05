@@ -2,7 +2,7 @@ import type { ComponentChildren, RefObject } from "preact";
 import { createPortal, memo } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api, mediaUrl } from "../api.js";
-import { longNote, MARK_DB, type MarkKind, marksLabel, noteTime, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
+import { longNote, MARK_DB, type MarkKind, marksLabel, noteClock, placeNote, setMarkDb, shotLabel, toggleMark } from "../lib.js";
 import type { Mark, Note } from "../types.js";
 import { markTitle, noteState, toCheck } from "../desk.js";
 import { groupNotes, isNewNote, markLabels, NOTE_GROUP_LABEL, noteAuthor } from "../noteCards.js";
@@ -53,7 +53,7 @@ export function FixCheck({ n, open, onOpen, onClose, keys = false, toast, onChan
     try {
       await api.post(`/api/notes/${n.id}/send-back`, { reply: text.trim() });
       onClose();
-      toast("Sent back to To do");
+      toast("Sent back to To send");
     } catch (e) {
       toast(`Couldn't send that note back: ${(e as Error).message}`);
     }
@@ -93,7 +93,7 @@ export function FixCheck({ n, open, onOpen, onClose, keys = false, toast, onChan
   ) : (
     <div class="ncheck" role="group" aria-label="Check the fix" onClick={stop} onKeyDown={stopPress}>
       <button type="button" class="btn sm nkeep" data-tip={keys ? "Keep this fix · K" : "Keep this fix"} onClick={() => void keepFix(n, toast, onChanged)}>Keep</button>
-      <button type="button" class="btn sm nsendback" data-tip={keys ? "Not fixed: back to To do · X" : "Not fixed: back to To do"} onClick={onOpen}>Send back</button>
+      <button type="button" class="btn sm nsendback" data-tip={keys ? "Not fixed: back to To send · X" : "Not fixed: back to To send"} onClick={onOpen}>Send back</button>
     </div>
   );
 }
@@ -170,7 +170,7 @@ export interface NotesProps {
 const FILTERS: readonly Filter[] = ["all", "todo", "done", "check"];
 const isFilter = (v: string): v is Filter => (FILTERS as readonly string[]).includes(v);
 
-const FILTER_WORDS: Readonly<Record<Filter, string>> = { all: "All", todo: "To do", done: "Done", check: "To check" };
+const FILTER_WORDS: Readonly<Record<Filter, string>> = { all: "All", todo: "To send", done: "Done", check: "To check" };
 
 /**
  * All, To do and Done as one menu, for the notes panel's tab row (Red, round 2), where the Notes tab already counts to-dos.
@@ -218,7 +218,7 @@ export function NoteFilter({ filter, onChange, todo, check = 0 }: { filter: Filt
     <div class="seg" role="group" aria-label="Filter notes">
       {shown.map((f) => (
         <button aria-pressed={filter === f} onClick={() => onChange(f)}>
-          {f === "all" ? "All" : f === "todo" ? "To do" : f === "done" ? "Done" : "To check"}
+          {f === "all" ? "All" : f === "todo" ? "To send" : f === "done" ? "Done" : "To check"}
           {f === "todo" && todo > 0 && <span class="n">{todo}</span>}
           {f === "check" && check > 0 && <span class="n">{check}</span>}
         </button>
@@ -328,7 +328,7 @@ const NoteCard = memo(function NoteCard({ n, mark, isNew, atT, atTOut, atFrom, l
           {who.kind === "guest"
             ? <span class="nby guest" data-tip="Left on a share link">{who.name} · guest</span>
             : <span class="nby">{who.name}</span>}
-          {n.stage !== "storyboard" && <button class="t" onClick={() => atT !== null && ctx.current!.onSeek?.(atT, n)}>{noteTime(atT, atTOut)}</button>}
+          {n.stage !== "storyboard" && <button class="t" onClick={() => atT !== null && ctx.current!.onSeek?.(atT, n)}>{noteClock(atT, atTOut)}</button>}
           {mark && <span class="nmk">{mark}</span>}
           {more && (
             <span class="nt non">

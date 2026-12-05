@@ -912,7 +912,7 @@ test("a note is amber to do, blue once sent, green when done: on the ruler, its 
   await expect(dot).toHaveAccessibleName("With your agent · Mark done");
   await expect(dot).toHaveAttribute("data-tip", "With your agent · Mark done");
   // Still to do: the To do filter lists it.
-  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "To do" });
+  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "To send" });
   await expect(notesPanel(page).locator(`.note[data-note="${pic.id}"]`)).toBeVisible();
   await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "All" });
   // The take's own row, on its tab.
@@ -942,13 +942,13 @@ test("one playhead across the Review tabs: Music opens where the Timeline is, th
   await threeInUse(rushes);
   await openTimeline(page, rushes, 3);
   await page.locator("video").evaluate((v: HTMLVideoElement) => { v.currentTime = 1.5; });
-  await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
+  await expect.poll(() => timecodeNow(page)).toBe("00:01.50");
   await soundButton(page, "Music", "Mute").click();
   await soundButton(page, "Voice", "Solo").click();
 
   await page.keyboard.press("Shift+Digit4");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
-  await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
+  await expect.poll(() => timecodeNow(page)).toBe("00:01.50");
   await expect.poll(async () => Math.abs((await audio(page))!.time - 1.5)).toBeLessThan(0.01);
   await expect.poll(async () => Math.abs((await rulerAt(page)) - 1.5)).toBeLessThan(0.01);
   await expect.poll(async () => Math.abs((await videoAt(page)) - 1.5)).toBeLessThan(0.05);
@@ -956,11 +956,11 @@ test("one playhead across the Review tabs: Music opens where the Timeline is, th
   // Moved on Voice, the Timeline opens at the new place.
   await page.keyboard.press("Shift+Digit3");
   await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");
-  await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
+  await expect.poll(() => timecodeNow(page)).toBe("00:01.50");
   await transport(page).getByRole("button", { name: "Forward one frame · →" }).click();
   await transport(page).getByRole("button", { name: "Forward one frame · →" }).click();
   const there = await timecodeNow(page);
-  expect(there).not.toBe("0:01.50");
+  expect(there).not.toBe("00:01.50");
   const thereT = (await audio(page))!.time;
   await page.keyboard.press("Shift+Digit2");
   await expect(reviewTab(page, "Timeline")).toHaveAttribute("aria-selected", "true");
@@ -983,22 +983,22 @@ test("a film switch restores that film's playhead on the Timeline and on a sound
   await videoReady(page);
   await expect(currentFilm(page)).toHaveText("Hero");
   await page.locator("video").evaluate((v: HTMLVideoElement) => { v.currentTime = 1.5; });
-  await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
+  await expect.poll(() => timecodeNow(page)).toBe("00:01.50");
   await soundButton(page, "Music", "Mute").click();
   // Another film starts at its own place (the top), on the Timeline and on Music.
   await page.keyboard.press("]");
   await expect(currentFilm(page)).toHaveText("Cutdown");
-  await expect.poll(() => timecodeNow(page)).toBe("0:00.00");
+  await expect.poll(() => timecodeNow(page)).toBe("00:00.00");
   await page.keyboard.press("Shift+Digit4");
   await expect(reviewTab(page, "Music")).toHaveAttribute("aria-selected", "true");
-  await expect.poll(() => timecodeNow(page)).toBe("0:00.00");
+  await expect.poll(() => timecodeNow(page)).toBe("00:00.00");
   // Back on Hero, still on Music: Hero's place.
   await page.keyboard.press("[");
   await expect(currentFilm(page)).toHaveText("Hero");
-  await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
+  await expect.poll(() => timecodeNow(page)).toBe("00:01.50");
   await page.keyboard.press("Shift+Digit2");
   await videoReady(page);
-  await expect.poll(() => timecodeNow(page)).toBe("0:01.50");
+  await expect.poll(() => timecodeNow(page)).toBe("00:01.50");
   await expect(soundButton(page, "Music", "Mute")).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -1012,7 +1012,7 @@ test("with no cut, the Timeline and the sound tabs share the playhead and the Ti
   await expect.poll(async () => (await audio(page))?.media.length ?? 0, { timeout: 10_000 }).toBe(2);
   for (let i = 0; i < 6; i++) await transport(page).getByRole("button", { name: "Forward one frame · →" }).click();
   const there = await timecodeNow(page);
-  expect(there).not.toBe("0:00.00");
+  expect(there).not.toBe("00:00.00");
   const thereT = (await audio(page))!.time;
   await soundButton(page, "Music", "Mute").click();
   await page.keyboard.press("Shift+Digit4");
@@ -1748,12 +1748,12 @@ test("a sound's tab counts frames at the cut's frame rate, as the Timeline does"
   // Round 3: the Timeline's transport has Previous and Next note; a sound's tab steps frames from its buttons still.
   const step = transport(page).getByRole("button", { name: "Forward one frame · →" });
   await page.keyboard.press("ArrowRight");
-  await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^0:00\.04/);
+  await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^00:00\.04/);
   await page.keyboard.press("Shift+Digit3");
   await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");
-  await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^0:00\.04/);
+  await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^00:00\.04/);
   await step.click();
-  await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^0:00\.08/);
+  await expect.poll(() => page.getByLabel("Timecode").textContent()).toMatch(/^00:00\.08/);
   await expect(page.locator(".tcover")).toContainText("f2");
 });
 

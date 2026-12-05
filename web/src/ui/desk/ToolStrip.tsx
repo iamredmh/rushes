@@ -56,9 +56,10 @@ const TOOLS: { tool: Tool; icon: string; tip: string; marks: boolean }[] = [
   { tool: "select", icon: "pointer", tip: "Select · V", marks: false },
   // Red, 4 Dec 2026 (round 3, the mockup's keys): M for a marker, as in Premiere; R box, T point (a thumbtack), D draw.
   { tool: "note", icon: "note", tip: "Note at the playhead · M", marks: true },
-  { tool: "range", icon: "range", tip: "Mark a range · I and O", marks: true },
+  // Red, 5 Dec 2026 (details pass): the mockup's order, Box, Point, then Range.
   { tool: "box", icon: "box", tip: "Box on the picture · R", marks: true },
   { tool: "pin", icon: "pin", tip: "Point on the picture · T", marks: true },
+  { tool: "range", icon: "range", tip: "Mark a range · I and O", marks: true },
   { tool: "pen", icon: "pen", tip: "Draw on the picture · D", marks: true },
   { tool: "grab", icon: "camera", tip: "Grab this frame · G", marks: true },
 ];

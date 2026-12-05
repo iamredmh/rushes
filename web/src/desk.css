@@ -1774,3 +1774,34 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .shell:is(.dv-cutting, .dv-tracks) > .status .smeta { color: var(--text-4); font-size: var(--t-meta); }
 .shell:is(.dv-cutting, .dv-tracks) > .status .smeta > span:not(.sshape):not(:last-child) { display: none; }
 .shell:is(.dv-cutting, .dv-tracks) > .status .sfmt { color: var(--text-3); }
+
+/* ==== Design package, details pass (Red, 5 Dec 2026: "those little touches across the board really help make it look like
+   a premium tool"). The tool strip and the transport at the mockup's own size and weight. ==== */
+/* The strip's extras (Undo, Proxies) sit under a hairline as plain tools, the way the mockup's tools look; Proxies on is
+   still the accent fill, so its two looks stay. */
+.tools .toolgap { flex: none; height: 1px; margin: 4px 8px; background: var(--line-2); }
+.shell.dv-theatre .tools .toolgap { height: 1px; margin: 4px 8px; background: var(--g-edge); }
+.tools .tool.proxytoggle:not([aria-pressed="true"]) { border: 0; background: transparent; color: var(--text-3); }
+.tools .tool.proxytoggle:not([aria-pressed="true"]):hover { background: var(--hover); color: var(--text); }
+.shell.dv-theatre .tools .tool.proxytoggle:not([aria-pressed="true"]) { color: var(--g-t55); }
+.shell.dv-theatre .tools .tool.proxytoggle:not([aria-pressed="true"]):hover { background: var(--g-hover); color: var(--g-t80); }
+.tools .tool.proxytoggle[aria-pressed="true"] { border: 0; }
+.tools .tool.undotool:not(:disabled) { color: var(--text-3); }
+.shell.dv-theatre .tools .tool.undotool:not(:disabled) { color: var(--g-t55); }
+/* The pen's colour: a small dot tucked into the tool's corner. */
+.tool.penc::after { right: 8px; bottom: 8px; width: 5px; height: 5px; box-shadow: none; }
+
+/* The transport's buttons at the mockup's 16 px icons; play a round white button in Theatre (task T), a plain one here. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tmid .btn.ib .ic { width: 16px; height: 16px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright > .btn[aria-pressed] .ic { width: 18px; height: 18px; }
+/* The loudness on the timecode's line: "−16.2 LUFS · −1.0 dBTP", the value then its unit, a dot between. */
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tright { align-items: center; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud { align-items: center; gap: 6px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .lcell { align-items: baseline; gap: 4px; }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .lcell + .lcell::before { content: "·"; margin-right: 2px; color: var(--text-4); }
+.shell:is(.dv-cutting, .dv-tracks) .tl .transport .tloud .tbal { margin-left: 8px; }
+/* The note field's foot (Cutting room, Tracks): the target reads as quiet text on the field, as the mockup's foot row of
+   plain icons does, not as a chip of its own. */
+.npanel .comp .ntarget { background: transparent; color: var(--text-3); }
+.npanel .comp .ntarget .sel.ntsel { padding-left: 0; color: var(--text-2); }
+.npanel .comp .ntarget .ntwhen { color: var(--text-2); }

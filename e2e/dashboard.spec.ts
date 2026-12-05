@@ -76,7 +76,7 @@ test("a note at the playhead is saved and survives a reload", async ({ page, rus
   await page.keyboard.type("Logo lands a beat early.");
   await page.keyboard.press("Enter");
   await expect(page.locator(".note")).toHaveCount(1);
-  await expect(page.locator(".note .t")).toHaveText("0:00.50");
+  await expect(page.locator(".note .t")).toHaveText("00:00.50");
   await page.reload();
   await expect(page.locator(".note .nx")).toHaveText("Logo lands a beat early.");
   const { notes } = await rushes.api("GET", "/api/notes?stage=picture");
@@ -106,7 +106,7 @@ test("In and Out make a range note, with a frame grab and a box attached", async
   await page.keyboard.press("m");
   await page.keyboard.type("This scene is too fast.");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".note .t")).toHaveText("0:01.00–0:02.00");
+  await expect(page.locator(".note .t")).toHaveText("00:01.00–00:02.00");
   await expect(page.locator(".note img.thumb")).toBeVisible();
   const { notes } = await rushes.api("GET", "/api/notes?stage=picture");
   // The test clip is 30fps, so frame 60 is 00m02.00s.
@@ -256,7 +256,7 @@ test("a note fixed in the newer cut shows where it landed and where it came from
   await rushes.api("POST", "/api/replies", { replies: [{ id: note.id, reply: "Held 0.6 s longer.", status: "done", fixT: 2.1, fixVersion: "v2" }] });
   await page.goto(rushes.url);
   await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
-  await expect(page.locator(".note .t")).toHaveText("0:02.10");
+  await expect(page.locator(".note .t")).toHaveText("00:02.10");
   await expect(page.locator(".note .from")).toHaveText("from v1 at 0:01.50");
 });
 

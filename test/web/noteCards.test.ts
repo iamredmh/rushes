@@ -11,13 +11,13 @@ const note = (id: string, over: Partial<Note> = {}): Note => ({
 } as Note);
 
 describe("note groups (Red, 4 Dec 2026)", () => {
-  it("puts each note under To do, With your agent, To check or Done", () => {
+  it("puts each note under To send, With your agent, To check or Done", () => {
     expect(noteGroup(note("a"))).toBe("todo");
     expect(noteGroup(note("b", { batch: "b_1" }))).toBe("sent");
     expect(noteGroup(note("c", { status: "done", checked: false, fixVersion: "v2" }))).toBe("check");
     expect(noteGroup(note("d", { status: "done", checked: true, fixVersion: "v2" }))).toBe("done");
     expect(noteGroup(note("e", { status: "done" }))).toBe("done");
-    expect(Object.values(NOTE_GROUP_LABEL)).toEqual(["To do", "With your agent", "To check", "Done"]);
+    expect(Object.values(NOTE_GROUP_LABEL)).toEqual(["To send", "With your agent", "To check", "Done"]);
   });
   it("keeps the order within a group and leaves out empty groups", () => {
     const list = [note("d1", { status: "done" }), note("t1"), note("c1", { status: "done", checked: false }), note("t2")];

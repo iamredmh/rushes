@@ -9,7 +9,8 @@ export const NOTE_GROUPS = ["todo", "sent", "check", "done"] as const;
 export type NoteGroup = (typeof NOTE_GROUPS)[number];
 
 export const NOTE_GROUP_LABEL: Readonly<Record<NoteGroup, string>> = {
-  todo: NOTE_STATE_LABEL.todo,
+  // Agreed 4 Dec 2026 (design package, "Already agreed"): the notes are grouped To send, To check and Done.
+  todo: "To send",
   sent: NOTE_STATE_LABEL.sent,
   check: "To check",
   done: NOTE_STATE_LABEL.done,

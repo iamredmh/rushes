@@ -655,9 +655,10 @@ export type ToolName = "Select" | "Note" | "Range" | "Box" | "Point" | "Draw" | 
 export const TOOL_TIPS: Record<ToolName, string> = {
   Select: "Select · V",
   Note: "Note at the playhead · M",
-  Range: "Mark a range · I and O",
+  // Red, 5 Dec 2026 (details pass): the mockup's order, Box and Point before Range.
   Box: "Box on the picture · R",
   Point: "Point on the picture · T",
+  Range: "Mark a range · I and O",
   Draw: "Draw on the picture · D",
   Grab: "Grab this frame · G",
 };

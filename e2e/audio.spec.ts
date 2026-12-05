@@ -547,7 +547,7 @@ test("an audio note never says it came from another cut", async ({ page, rushes 
   await rushes.addCut();
   await page.goto(rushes.testUrl());
   await openReviewTab(page, "Music");
-  await expect(page.locator(".note .t")).toHaveText("0:01.25");
+  await expect(page.locator(".note .t")).toHaveText("00:01.25");
   await expect(page.locator(".note .from")).toHaveCount(0);
 });
 
