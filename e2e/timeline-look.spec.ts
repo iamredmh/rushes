@@ -99,7 +99,7 @@ test.describe("without ffmpeg", () => {
   });
 });
 
-test("the playhead is red with a pointed head in Cutting room and Tracks, and white in Theatre", async ({ page, rushes }) => {
+test("the playhead is red with a pointed head in Cutting room and Tracks, and white with a pointed head in Theatre", async ({ page, rushes }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await rushes.addCut();
   await page.goto(rushes.url);
@@ -118,7 +118,9 @@ test("the playhead is red with a pointed head in Cutting room and Tracks, and wh
   }
   await viewButton(page, "Theatre").click();
   expect(await line(ruler(page))).not.toBe(red);
-  expect((await head()).width).not.toBe("0px");
+  // Task T (design package): Theatre's playhead is white, with the same pointed head as the mockup's.
+  expect(await line(ruler(page))).toBe("rgb(255, 255, 255)");
+  expect(await head()).toEqual({ width: "0px", top: "rgb(255, 255, 255)" });
 });
 
 test("Previous and Next note go from note to note on the cut and select each; the arrow keys still step frames", async ({ page, rushes }) => {

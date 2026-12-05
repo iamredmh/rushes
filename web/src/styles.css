@@ -138,6 +138,13 @@
   --g-pill: rgba(14, 14, 16, 0.6);
   --g-flyout: rgba(20, 20, 24, 0.86);
   --g-shadow-flyout: 0 14px 34px -12px rgba(0, 0, 0, 0.7);
+  /* Task T (design package): Theatre's ruler line, and the states on the glass at their dark values in both modes. */
+  --g-tick: rgba(255, 255, 255, 0.15);
+  --g-tint: rgba(255, 255, 255, 0.03);
+  --g-todo-soft: rgba(255, 210, 87, 0.14);
+  --g-todo-line: rgba(255, 210, 87, 0.55);
+  --g-done-soft: rgba(127, 224, 168, 0.16);
+  --g-done-line: rgba(127, 224, 168, 0.4);
   /* §2 Text on glass: translucent whites, so they take on the picture. Named by their alpha; the -2/-3/-4 aliases are
      what --text-2/-3/-4 become on the glass. */
   --g-text: #ffffff;
@@ -323,6 +330,13 @@
   --g-pill: rgba(14, 14, 16, 0.6);
   --g-flyout: rgba(20, 20, 24, 0.86);
   --g-shadow-flyout: 0 14px 34px -12px rgba(0, 0, 0, 0.7);
+  /* Task T (design package): Theatre's ruler line, and the states on the glass at their dark values in both modes. */
+  --g-tick: rgba(255, 255, 255, 0.15);
+  --g-tint: rgba(255, 255, 255, 0.03);
+  --g-todo-soft: rgba(255, 210, 87, 0.14);
+  --g-todo-line: rgba(255, 210, 87, 0.55);
+  --g-done-soft: rgba(127, 224, 168, 0.16);
+  --g-done-line: rgba(127, 224, 168, 0.4);
   --g-text: #ffffff;
   --g-t80: rgba(255, 255, 255, 0.8);
   --g-t75: rgba(255, 255, 255, 0.75);

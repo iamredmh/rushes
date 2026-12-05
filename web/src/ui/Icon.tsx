@@ -78,6 +78,8 @@ const PATHS: Record<string, string> = {
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
   // §28: the agent is busy. Three quarters of a ring; the chip turns it (agent.css).
   spin: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>',
+  // Task T (design package): Share, an arrow up out of a tray, as the mockup's.
+  share: '<path d="M5 12v7h14v-7M12 4v11M8 8l4-4 4 4"/>',
 };
 
 export function Icon({ name, class: cls }: { name: keyof typeof PATHS | string; class?: string }) {

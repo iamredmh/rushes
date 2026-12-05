@@ -31,7 +31,7 @@
 .top .vbtn .vtag { flex: none; }
 .top .vwrap:has(.vtag:not(.preview)) { min-width: 150px; }
 @media (max-width: 1360px) { .top .vbtn .vtag.preview { display: none; } }
-.tleft:not(.tight) > .proj, .tleft:not(.tight) > .filmsel { flex-shrink: 0; }
+.tleft:not(.tight) > .tproj > :is(.proj, .filmsel) { flex-shrink: 0; }
 .top .vbtn .vid { font-family: var(--mono); font-size: var(--t-small); color: var(--accent-2); flex: none; }
 .top .vbtn .vlbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
 /* A cut newer than the one on screen. */
@@ -967,7 +967,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 
 /* Theatre's slim dock (the Timeline's only): no row heads, the shots' frames under the ruler, a thin line per sound in its
    colour, and the legend with Open tracks. Open tracks brings back the full rows, as before. */
-.shell.dv-theatre .tl > .dock.slim { height: auto; }
+.shell.dv-theatre .tl > .dock.slim, .shell.dv-theatre .sview > .dock { height: auto; }
 .shell.dv-theatre .dock.slim > .tlpanel { flex: none; }
 .shell.dv-theatre .dock.slim .deskpanel .trow { grid-template-columns: minmax(0, 1fr); min-height: 0; border-bottom: 0; }
 .shell.dv-theatre .dock.slim .deskpanel .thead { display: none; }
@@ -1116,3 +1116,191 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 /* Round 3 fixes (Red, 4 Dec 2026): the mockup's top bar, one group of toggles (Cuts bin, Notes, Small picture, Hide
    panels) left of the view switch. */
 .vswitch .vtg { display: inline-flex; align-items: center; gap: 2px; margin-right: 4px; }
+
+/* ---- Task T, design package (Red, 4 Dec 2026: "We need the design to match the mockup as closely as possible"). Theatre
+   built to desk-views-tabs (round 2), its values from docs/plans/design-package/tokens.md §2. The top bar is six glass
+   chips (the project, the cut, the workspaces, the toggles, the views, Share) and the … menu as its own icon chip; the
+   chosen state on the glass is a white pill. The build's extras go quiet: the volume slider opens on hover over the
+   speaker, full screen is a small icon at the far right, and Preview is dim text in the cut's chip. ---- */
+.tproj { display: contents; }
+.sharebtn { display: inline-flex; align-items: center; gap: 6px; }
+.sharebtn .ic { width: 15px; height: 15px; }
+.shell.dv-theatre {
+  /* The flyout's hover and blur (§2), named here so the rules below read as the mockup's. */
+  --g-hover-fly: var(--g-field);
+  --g-blur-fly: blur(22px);
+}
+/* Theatre stays dark glass in the light theme too: the marks and states on the glass keep their dark-theme colours (the
+   light theme's darker amber and green are made for white). */
+.shell.dv-theatre > .top,
+.shell.dv-theatre .npanel,
+.shell.dv-theatre .tl > .dock,
+.shell.dv-theatre .monitor .tools {
+  --todo: var(--pic-todo); --todo-soft: var(--g-todo-soft); --todo-line: var(--g-todo-line);
+  --done: var(--mark-new); --done-ink: var(--pic-done); --done-soft: var(--g-done-soft); --done-line: var(--g-done-line);
+  --tint: var(--g-tint);
+}
+
+/* The top bar: 40 px chips, 10 px apart, 20 px in from the left and 18 px down; the workspaces centred in the space between. */
+.shell.dv-theatre > .top { display: flex; align-items: center; gap: 10px; top: 18px; left: 20px; right: 20px; height: 40px; }
+.shell.dv-theatre > .top > .tleft,
+.shell.dv-theatre > .top > .tright {
+  flex: 0 1 auto; gap: 10px; height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.shell.dv-theatre > .top > .tright { flex: none; }
+.shell.dv-theatre > .top > .ws { flex: none; margin: 0 auto; }
+.shell.dv-theatre > .top :is(.tproj, .vwrap > .vbtn, .vtg, .vseg, .sharebtn, .more > .ibtn, .achip),
+.shell.dv-theatre > .top > .ws {
+  display: flex; align-items: center; height: 40px; border: 1px solid var(--g-edge); border-radius: var(--r-12);
+  background: var(--g-bg); box-shadow: var(--g-shadow-chip); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  color: var(--g-text); font-size: var(--t-ui); font-weight: 600;
+}
+/* A chip's hover lays the glass hover over its own fill, so it stays glass. */
+.shell.dv-theatre > .top :is(.vwrap > .vbtn, .sharebtn, .more > .ibtn, .achip):is(:hover, [aria-expanded="true"]) {
+  background: linear-gradient(var(--g-hover), var(--g-hover)), var(--g-bg);
+}
+
+/* The project's chip: the logo tile, then "Project / Film" in one weight. "Film" reads as the slash on screen and stays
+   the label for a screen reader. */
+.shell.dv-theatre .tproj { flex: 0 1 auto; gap: 8px; min-width: 0; padding: 0 12px; font-weight: 600; }
+.shell.dv-theatre .tproj .logo { width: 22px; height: 22px; margin: 0; border-radius: var(--r-6); }
+.shell.dv-theatre .tproj .logo svg { width: 14px; height: 14px; }
+.shell.dv-theatre .tproj .proj { margin: 0; }
+.shell.dv-theatre .tproj :is(.pick, .filmsel.plain) { height: auto; gap: 4px; margin-left: -4px; padding: 0; border-radius: 0; background: transparent; color: var(--g-text); font-weight: 600; }
+.shell.dv-theatre .tproj :is(.pick, .filmsel.plain) small { font-size: 0; }
+.shell.dv-theatre .tproj :is(.pick, .filmsel.plain) small::after { content: "/"; color: var(--g-text); font-size: var(--t-ui); font-weight: 600; }
+.shell.dv-theatre .tproj .pick .ic { color: var(--g-text); }
+
+/* The cut's chip: "Cut v2" in the chip's weight, then the cut's label and Preview as dim small text. */
+.shell.dv-theatre > .top .vwrap > .vbtn { gap: 4px; padding: 0 12px; font-weight: 600; }
+.shell.dv-theatre > .top .vbtn small,
+.shell.dv-theatre > .top .vbtn .vid { color: var(--g-text); font: inherit; }
+.shell.dv-theatre > .top .vbtn :is(.vlbl, .vtag.preview) { padding: 0; border: 0; background: none; color: var(--g-t60); font: 400 smaller var(--sans); letter-spacing: 0; }
+.shell.dv-theatre > .top .vbtn :is(.vlbl, .vtag.preview)::before { content: "· "; }
+.shell.dv-theatre > .top .vbtn > .ic { margin-left: 4px; color: var(--g-text); }
+
+/* The workspaces: text only (the icons are in the tooltips' places elsewhere), Review the white pill, naming its tab dimmer. */
+.shell.dv-theatre > .top > .ws { gap: 8px; padding: 3px; }
+/* (Only the bar's own tabs: Review's flyout holds tabs too.) */
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn) { height: 30px; padding: 0 12px; border-radius: var(--r-9); color: var(--g-t65); font-weight: 500; }
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn) > svg.ic:first-child { display: none; }
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn):hover { background: var(--g-hover); color: var(--g-t65); }
+.shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn)[aria-selected="true"], .shell.dv-theatre :is(.ws > .tab, .rv > .rvbtn)[aria-selected="true"]:hover { background: var(--g-chosen); color: var(--g-chosen-text); font-weight: 500; }
+.shell.dv-theatre .ws > .tab[data-locked="true"] { color: var(--g-t45); }
+.shell.dv-theatre .rv > .rvbtn { gap: 0; }
+.shell.dv-theatre .rv .rvtab { color: inherit; font-weight: 500; opacity: 0.6; white-space: pre; }
+
+/* The toggles and the views, each its own chip. */
+.shell.dv-theatre .vswitch { gap: 10px; margin: 0; }
+.shell.dv-theatre .vswitch .vtg { gap: 2px; margin: 0; padding: 3px; }
+.shell.dv-theatre .vswitch .vseg { gap: 2px; padding: 3px; }
+.shell.dv-theatre .vswitch .ic { width: 18px; height: 18px; }
+.shell.dv-theatre .vtg .vsx { justify-content: center; width: 34px; height: 32px; padding: 0; border-radius: var(--r-9); color: var(--g-t55); }
+.shell.dv-theatre .vtg .vsx:hover { background: var(--g-hover); color: var(--g-t55); }
+.shell.dv-theatre .vtg .vsx[aria-pressed="true"], .shell.dv-theatre .vtg .vsx[aria-pressed="true"]:hover { background: var(--g-on); color: var(--g-text); }
+.shell.dv-theatre .vseg button { height: 32px; padding: 0 9px; border-radius: var(--r-9); color: var(--g-t70); font-weight: 600; }
+.shell.dv-theatre .vseg button:hover { background: var(--g-hover); color: var(--g-t70); }
+.shell.dv-theatre .vseg button.on, .shell.dv-theatre .vseg button.on:hover { background: var(--g-chosen); color: var(--g-chosen-text); }
+.shell.dv-theatre .vseg button.on .vname { margin-left: 7px; font-weight: 600; }
+
+/* Share: an icon and the word. The … menu: its own 40 px icon chip after it. The agent's chips, while it has a run, are glass too. */
+.shell.dv-theatre > .top .sharebtn { gap: 8px; margin: 0; padding: 0 12px; font-weight: 600; }
+.shell.dv-theatre > .top .more > .ibtn { justify-content: center; width: 40px; padding: 0; color: var(--g-t80); }
+.shell.dv-theatre > .top .more > .ibtn .ic { width: 18px; height: 18px; }
+.shell.dv-theatre > .top .agentchip { margin: 0; }
+.shell.dv-theatre > .top .achip { gap: 8px; padding: 0 12px; font-weight: 500; }
+
+/* Review's flyout (§2, the tabs round). */
+.rvfly {
+  top: calc(100% + 10px); border-radius: var(--r-14); background-color: var(--g-flyout) !important; box-shadow: var(--g-shadow-flyout);
+  -webkit-backdrop-filter: var(--g-blur-fly); backdrop-filter: var(--g-blur-fly);
+}
+.rvfly::before { top: -12px; height: 12px; }
+.rvfly { color: var(--g-t65); font-weight: 500; }
+.rvfly .tab { height: 30px; border-radius: var(--r-9); color: var(--g-t70); }
+.rvfly .tab .ic { width: 14px; height: 14px; }
+.rvfly .tab:hover, .rvfly .tab:focus-visible { background: var(--g-hover-fly); color: var(--g-t70); }
+.rvfly .tab[data-locked="true"] { color: var(--g-t45); }
+/* A tab's dot sits after its name, as the mockup's; "2 new" is quiet sans, not mono. */
+.rvfly .tab .dot { position: static; flex: none; }
+.rvfly .tab .tcount { color: var(--g-t55); font: 500 var(--t-chip) var(--sans); }
+
+/* The tool strip: 42 px tools in a 56 px strip, 20 px in; the picked tool a white pill. */
+.shell.dv-theatre .monitor .tools { left: 20px; width: 56px; gap: 4px; padding: 6px; border-radius: var(--r-16); }
+.shell.dv-theatre .tools .tool { width: 42px; height: 42px; border-radius: var(--r-11); color: var(--g-t80); }
+.shell.dv-theatre .tools .tool .ic { width: 18px; height: 18px; }
+.shell.dv-theatre .tools .tool:hover { background: var(--g-hover); color: var(--g-t80); }
+.shell.dv-theatre .tools .tool:not(.proxytoggle)[aria-pressed="true"] { background: var(--g-chosen); color: var(--g-chosen-text); }
+.shell.dv-theatre .tools .tool:disabled, .shell.dv-theatre .tools .tool[aria-disabled="true"] { background: transparent; color: var(--g-t45); }
+.shell.dv-theatre .tools .toolgap { height: 6px; }
+
+/* The notes panel's glass box (its inside is task N's) and the folded notes' tab: 20 px from the edges, under the top bar. */
+.shell.dv-theatre .body .deskcols > .npanel { top: 72px; right: 20px; bottom: 20px; border-radius: var(--r-20); box-shadow: var(--g-shadow-panel); }
+.shell.dv-theatre .nedge { right: 20px; }
+
+/* The dock: 20 px from the tool strip, the notes and the foot; the transport, the timeline and the legend 10 px apart. */
+.shell.dv-theatre .tl > .dock { left: 96px; right: calc(var(--notes-w, 360px) + 40px); bottom: 20px; gap: 10px; height: clamp(200px, 32%, 266px); padding: 12px 16px; border-radius: var(--r-20); box-shadow: var(--g-shadow-panel); }
+.shell.dv-theatre.nhidden .tl > .dock { right: 20px; }
+.shell.dv-theatre .tl > .dock.slim, .shell.dv-theatre .sview > .dock { height: auto; }
+.shell.dv-theatre .dock > .transport { gap: 12px; height: 38px; min-height: 0; padding: 0; }
+
+/* Play is a white circle; the notes either side of it are round, unfilled. */
+.shell.dv-theatre .dock > .transport .tmid { gap: 4px; }
+.shell.dv-theatre .dock > .transport .tmid .btn.ib { width: 34px; height: 34px; border-radius: var(--r-pill); background: transparent; color: var(--g-text); }
+.shell.dv-theatre .dock > .transport .tmid .btn.ib:hover { background: var(--g-hover); }
+.shell.dv-theatre .dock > .transport .tmid .btn.tplay, .shell.dv-theatre .dock > .transport .tmid .btn.tplay:hover { background: var(--g-text); color: var(--g-chosen-text); }
+.shell.dv-theatre .dock > .transport .tmid .btn .ic { width: 16px; height: 16px; }
+.shell.dv-theatre .dock > .transport .tc { padding: 0; color: var(--g-text); font: 400 var(--t-tc)/1.4 var(--mono); letter-spacing: 0; }
+.shell.dv-theatre .dock > .transport .tc small { margin-left: 1ch; color: var(--g-t50); font-size: inherit; }
+
+/* The note field: the mockup's 38 px pill, its buttons 28 px squares on a lighter fill; the target picker dim at its left. */
+.shell.dv-theatre .dcomp .dfield { gap: 8px; min-height: 38px; padding: 0 5px 0 6px; border-radius: var(--r-12); color: var(--g-t60); }
+.shell.dv-theatre .dcomp .dfield > .input { color: var(--g-text); font-size: var(--t-ui); }
+.shell.dv-theatre .dcomp .dfield > .input::placeholder { color: var(--g-t60); }
+.shell.dv-theatre .dcomp .ntsel { background: transparent; color: var(--g-t60); }
+.shell.dv-theatre .dcomp .ntsel:hover { background: var(--g-hover); }
+.shell.dv-theatre .dcomp :is(.dtool, .send) { width: 28px; height: 28px; border-radius: var(--r-8); background: var(--g-chip); color: var(--g-text); }
+.shell.dv-theatre .dcomp :is(.dtool, .send):hover { background: var(--g-line-2); }
+.shell.dv-theatre .dcomp :is(.dtool, .send) .ic { width: 15px; height: 15px; }
+.shell.dv-theatre .dcomp .dtool[aria-pressed="true"] { background: var(--g-chosen); color: var(--g-chosen-text); }
+
+/* The sound: the speaker, its level on hover (or while it has focus), and full screen as a small icon at the far right. */
+.shell.dv-theatre .dock > .transport .tright { gap: 2px; }
+.shell.dv-theatre .dock > .transport .tright .btn.ib { width: 26px; height: 26px; border-radius: var(--r-6); background: transparent; color: var(--g-text); }
+.shell.dv-theatre .dock > .transport .tright .btn.ib:hover { background: var(--g-hover); }
+.shell.dv-theatre .dock > .transport .tright .btn.ib .ic { width: 18px; height: 18px; }
+.shell.dv-theatre .dock > .transport .tright .btn.ib:last-child:not(:first-child) { width: 22px; height: 22px; color: var(--g-t60); }
+.shell.dv-theatre .dock > .transport .tright .btn.ib:last-child:not(:first-child) .ic { width: 14px; height: 14px; }
+.shell.dv-theatre .dock > .transport .vol { width: 0; margin: 0; opacity: 0; transition: width 0.2s, opacity 0.2s; }
+.shell.dv-theatre .dock > .transport .tright:is(:hover, :focus-within) .vol { width: 84px; opacity: 1; }
+
+/* The ruler: 18 px, a line and a label per whole step, the notes' marks as 14 px dots and a range as a slim bar, the white
+   playhead with its pointed head. The notes band is still there to click and scrub; it only shows on hover. */
+.shell.dv-theatre .tl > .dock .ruler { height: 18px; margin: 0; border-bottom: 0; }
+.shell.dv-theatre .tl > .dock .ruler .rband { top: 0; bottom: 0; height: auto; border-radius: var(--r-4); background: transparent; box-shadow: none; }
+.shell.dv-theatre .tl > .dock .ruler:hover .rband { background: var(--g-hover); }
+.shell.dv-theatre .tl > .dock .ruler .rtick { display: none; }
+.shell.dv-theatre .tl > .dock .ruler .rtick.major { display: block; top: 0; bottom: 0; width: 0; height: auto; border-left: 1px solid var(--g-tick); background: none; }
+.shell.dv-theatre .tl > .dock .ruler .rlbl { top: 0; left: 4px; color: var(--g-t50); font: var(--t-tick-glass)/1.4 var(--mono); }
+.shell.dv-theatre .tl > .dock .ruler .mk { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+.shell.dv-theatre .tl > .dock .ruler .mk:not(.ring) { width: 14px; height: 14px; box-shadow: none; }
+.shell.dv-theatre .tl > .dock .ruler .span { top: 70%; bottom: auto; height: 6px; margin-top: -3px; border-radius: var(--r-3); background: var(--mark-new); box-shadow: none; }
+.shell.dv-theatre .tl > .dock .ruler .span.live { background: var(--g-accent); }
+.shell.dv-theatre .tl > .dock .ruler .playhead::before {
+  top: -1px; left: -5px; width: 0; height: 0; border: 6px solid transparent; border-top: 7px solid var(--g-text); border-bottom: 0; border-radius: 0; background: none;
+}
+.shell.dv-theatre .tl > .dock .playhead { border-radius: 0; }
+.shell.dv-theatre .tl > .dock .tlane { margin: 0; }
+
+/* The slim lanes: the shots' frames, then a thin line per sound in its Theatre colour, 4 px apart. */
+.shell.dv-theatre .dock.slim .tracks { gap: 4px; padding: 4px 0 0; }
+.shell.dv-theatre .dock.slim .tracks > .ptrack { margin-bottom: 0; }
+.shell.dv-theatre .dock.slim .pblock.pthumb { border: 1.5px solid var(--scrim); border-radius: var(--r-6); }
+
+/* The legend: 12 px at .62, Open tracks at .8, 500. */
+.shell.dv-theatre .dock > .dlegend { gap: 14px; height: 18px; padding: 0; color: var(--g-t62); font-size: var(--t-small); }
+.shell.dv-theatre .dock .dltog { height: 18px; margin-right: -4px; padding: 0 4px; color: var(--g-t80); font-weight: 500; }
+.shell.dv-theatre .dock .dltog:hover { background: var(--g-hover); }
+/* The version stays at the window's foot in Theatre, readable on the dark ground in either theme. */
+.shell.dv-theatre > .ver { color: var(--g-text-2); }

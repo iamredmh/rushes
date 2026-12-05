@@ -75,7 +75,7 @@ export interface ReviewMenuProps {
 }
 
 /**
- * Theatre's Review button (Red, 4 Dec 2026). It names the tab you're on when that isn't the Timeline ("Review · Voice"),
+ * Theatre's Review button (Red, 4 Dec 2026). It names the tab you're on ("Review · Timeline", "Review · Voice"),
  * and the Review tabs open in a flyout under it while the pointer is over it or it has focus. A click (or ↓) opens the
  * flyout as a menu, with the keys of the top bar's other menus; a second click, Escape or picking a tab closes it.
  */
@@ -108,7 +108,8 @@ export function ReviewMenu({ rows, selected, onPick }: ReviewMenuProps) {
   }, [peek, menu.open]);
   const inside = (el: EventTarget | null) => el instanceof Node && !!menu.wrap.current?.contains(el);
   const current = rows[at];
-  const named = current && current.view !== "picture" ? current.label : null;
+  // Task T (design package): the mockup names the Timeline too ("Review · Timeline").
+  const named = current ? current.label : null;
   return (
     <span
       class={`rv${shown ? " open" : ""}`}
