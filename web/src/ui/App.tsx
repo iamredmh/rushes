@@ -26,6 +26,7 @@ import { AskAgent } from "./AskAgent.js";
 import { Picture } from "./Picture.js";
 import { Storyboard } from "./Storyboard.js";
 import { References } from "./References.js";
+import { Settings } from "./Settings.js";
 import { refsFor } from "../../../src/core/referenceText.js";
 import { PLAN_PANEL_ID, PlanEmpty, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
 import { Script } from "./Script.js";
@@ -277,6 +278,8 @@ export function App() {
   const [foundSeen, setFoundSeen] = useState<string | null>(null);
   // §46.3: a request to open Assets › Brand (the toast's Change when the agent set the brand).
   const [brandRequest, setBrandRequest] = useState(false);
+  // §45.2, §46.6: Settings, from the gear.
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // The agent may set the project's brand (Red, 6 Dec 2026); the desk says so, with Change. Not on the first state read.
   const lastBrandAt = useRef<string | null | undefined>(undefined);
   useEffect(() => {
@@ -1186,6 +1189,11 @@ export function App() {
         // Rushes Cloud it opens the set-up line.
         share={<ShareMenu video={video} toast={(m) => toast(m)} always={!!dv} />}
         notesToggle={panelHere && !dv ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} /> : null}
+        settings={
+          <button type="button" class="ibtn tgear" aria-label="Settings" data-tip="Settings" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+            <Icon name="gear" />
+          </button>
+        }
         more={
           <MoreMenu
             found={chip}
@@ -1203,6 +1211,7 @@ export function App() {
             }}
             toast={toast}
             onChanged={() => void refresh()}
+            onSettings={() => setSettingsOpen(true)}
           />
         }
       />
@@ -1223,6 +1232,7 @@ export function App() {
           </div>
         </div>
       )}
+      {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} toast={toast} hasRules={(state.rules ?? []).some((r) => r.status === "on")} />}
       {keysOpen && (
         <div class="pop" role="dialog" aria-label="Keyboard shortcuts" style={{ width: "680px" }}>
           <div style={{ display: "flex", alignItems: "center" }}>

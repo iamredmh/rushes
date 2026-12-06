@@ -51,10 +51,12 @@ export interface TopBarProps {
   agent?: ComponentChildren;
   /** §27, 5.7: hides and shows the notes panel, in the workspaces that have one. */
   notesToggle?: ComponentChildren;
+  /** §45.2, §46.6: the Settings gear, before More. */
+  settings?: ComponentChildren;
   more: ComponentChildren;
 }
 
-export function TopBar({ barRef, project, projectId, film, cut, workspaces, view, share, agent, notesToggle, more }: TopBarProps) {
+export function TopBar({ barRef, project, projectId, film, cut, workspaces, view, share, agent, notesToggle, settings = null, more }: TopBarProps) {
   const left = useRef<HTMLDivElement>(null);
   useTight(left, barRef);
   return (
@@ -71,7 +73,7 @@ export function TopBar({ barRef, project, projectId, film, cut, workspaces, view
         {cut}
       </div>
       {workspaces}
-      <div class="tright">{view}{share}{agent}{notesToggle}{more}</div>
+      <div class="tright">{view}{share}{agent}{notesToggle}{settings}{more}</div>
     </header>
   );
 }
