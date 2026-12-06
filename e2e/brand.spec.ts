@@ -71,7 +71,7 @@ test("with no brand, the packs on this computer are offered as cards", async ({ 
   await workspaceTab(page, "Assets").click();
   await page.locator(".afolder-btn.abrand").click();
   await expect(page.getByText("Give this project a brand")).toBeVisible();
-  await page.locator(".bcard").getByRole("button", { name: "Demo video" }).click();
+  await page.locator(".bpackcard").getByRole("button", { name: "Demo video" }).click();
   await expect(page.locator(".afolder-btn.abrand")).toContainText("Lumen");
   await expect(page.locator(".blt iframe, .bstage")).not.toHaveCount(0);
 });

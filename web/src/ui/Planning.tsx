@@ -39,7 +39,7 @@ export function useDebounced(fn: () => void, ms: number) {
 
 /** One step on the Plan row: Brief, Script or Storyboard. */
 export interface PlanTabRow {
-  page: Exclude<PlanPage, "rules">;
+  page: Exclude<PlanPage, "rules" | "references">;
   name: string;
   /** Where the step stands, in a few words: "Approved", "2 of 4 approved", "Draft", "After the script". */
   note: string;
@@ -55,6 +55,12 @@ export interface RulesButton {
   offers: number;
 }
 
+/** §47: the References button beside House rules: how many the film has, and whether a study is being written. */
+export interface RefsButton {
+  count: number;
+  studying: boolean;
+}
+
 /** The Plan page on show is the switch's tab panel: its id, and each tab's. */
 export const PLAN_PANEL_ID = "plan-page";
 export const planTabId = (page: PlanPage) => `ptab-${page}`;
@@ -66,7 +72,7 @@ export const planTabId = (page: PlanPage) => `ptab-${page}`;
  * steps without opening anything, the way a tab list does; Enter or a click opens the page. The keys it handles stop here,
  * so nothing behind it hears them. `children` sit between the steps and House rules (Ready to build).
  */
-export function PlanSwitch({ rows, rules, selected, onPick, children }: { rows: PlanTabRow[]; rules: RulesButton; selected: PlanPage | null; onPick(page: PlanPage): void; children?: ComponentChildren }) {
+export function PlanSwitch({ rows, rules, refs = null, selected, onPick, children }: { rows: PlanTabRow[]; rules: RulesButton; refs?: RefsButton | null; selected: PlanPage | null; onPick(page: PlanPage): void; children?: ComponentChildren }) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const at = Math.max(0, rows.findIndex((r) => r.page === selected));
   const onKey = (e: KeyboardEvent) => {
@@ -111,6 +117,24 @@ export function PlanSwitch({ rows, rules, selected, onPick, children }: { rows: 
         ))}
       </nav>
       {children}
+      {refs && (
+        // §47.2: References sits between Storyboard and House rules. Like House rules it is not a step: the film's
+        // references, with a dot while the agent is writing a study.
+        <button
+          type="button"
+          class={`btn prules prefs${selected === "references" ? " on" : ""}`}
+          id={planTabId("references")}
+          aria-current={selected === "references" ? "page" : undefined}
+          aria-label={`References, ${refs.count}`}
+          data-tip={refs.count ? `${refs.count} ${refs.count === 1 ? "reference" : "references"} for this film` : "Films to learn from"}
+          onClick={() => onPick("references")}
+        >
+          <Icon name="eye" />
+          References
+          <b class="pcount" aria-hidden="true">{refs.count}</b>
+          {refs.studying && <span class="dot" title="A study is being written" />}
+        </button>
+      )}
       <button
         type="button"
         class={`btn prules${rulesOn ? " on" : ""}`}

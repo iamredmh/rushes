@@ -6,6 +6,7 @@ export type { Asset, AssetKind } from "../../src/server/assets.js";
 export type { ProxyEvent, ProxyJob } from "../../src/server/proxy.js";
 export type { FoundCounts, FoundSummary } from "../../src/server/found.js";
 export type { FoundKind } from "../../src/core/found.js";
+export type { Measured, Pin, Reference, Study } from "../../src/core/references.js";
 export type { LogLine, UndatedLine } from "../../src/core/logText.js";
 export type { LogView } from "../../src/core/log.js";
 export type { LogHead } from "../../src/server/logbook.js";
@@ -19,6 +20,7 @@ export type { AskChoice, PendingAsk } from "../../src/server/agent/broker.js";
 export type { SendHandOver } from "../../src/server/app.js";
 
 import type { BatchesFile, NotesFile, Picks, Project as StoredProject, Rule, Script, Version as StoredVersion, Video as StoredVideo, VisualsFile } from "../../src/core/schema.js";
+import type { Reference } from "../../src/core/references.js";
 import type { TabState } from "../../src/core/tabs.js";
 import type { ProxyJob } from "../../src/server/proxy.js";
 import type { FoundKind } from "../../src/core/found.js";
@@ -71,6 +73,8 @@ export interface State {
   rules?: Rule[];
   /** §46: the brand pack and style the project uses. Absent from an older server; null when brand.json can't be read. */
   brand?: BrandState | null;
+  /** §47: every reference in the project. Absent from an older server; null when references.json can't be read. */
+  references?: Reference[] | null;
 }
 
 /** §46.3: the project's brand as the desk shows it. `rev` is the pack's, so the Brand page knows to fetch it again. */

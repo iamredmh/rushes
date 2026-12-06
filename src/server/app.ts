@@ -1190,6 +1190,15 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   // loads Caffeine); the desk says so and the Activity line names who.
   // What the desk shows of the brand in every state: the names, who set it, and the pack's rev (the Brand page refetches
   // the pack when it moves). A brand.json that can't be read is no brand.
+  // §47: every reference in the project (the desk shows the selected film's and the project-wide ones). Null when
+  // references.json can't be read, so the rest of the state still arrives.
+  const refsState = async () => {
+    try {
+      return (await store.read("references")).refs;
+    } catch {
+      return null;
+    }
+  };
   const brandState = async () => {
     const b = await projectBrand(store).catch(() => null);
     if (!b) return null;
@@ -1334,7 +1343,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         versions: await Promise.all(v.versions.map(async (ver) => ({ ...ver, proxyNeed: await jobs.needNow(fromManifestPath(store.root, ver.file)) }))),
       })),
     );
-    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes), brand: await brandState() });
+    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes), brand: await brandState(), references: await refsState() });
   });
 
   // ---- found: the project's other files (§20) ----

@@ -8,9 +8,9 @@ const tabs = (unlocked: Partial<Record<TabState["stage"], boolean>>): TabState[]
   (["script", "picture", "voice", "music", "sfx", "mix"] as const).map((stage) => ({ stage, unlocked: !!unlocked[stage], todo: 0, sent: 0 }));
 
 describe("planning pages", () => {
-  it("are Brief, Script, Storyboard and House rules, and only those are planning pages", () => {
-    expect([...PLAN_PAGES]).toEqual(["brief", "script", "storyboard", "rules"]);
-    for (const p of ["brief", "script", "storyboard", "rules"]) expect(isPlanPage(p)).toBe(true);
+  it("are Brief, Script, Storyboard, References (§47) and House rules, and only those are planning pages", () => {
+    expect([...PLAN_PAGES]).toEqual(["brief", "script", "storyboard", "references", "rules"]);
+    for (const p of ["brief", "script", "storyboard", "references", "rules"]) expect(isPlanPage(p)).toBe(true);
     expect(isPlanPage("picture")).toBe(false);
     expect(isPlanPage(null)).toBe(false);
   });

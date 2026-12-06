@@ -271,12 +271,12 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
           {packs === null ? <p class="sub">Looking…</p> : packs.length === 0 ? (
             <p class="bnopacks">No brand packs on this computer yet. Make one from a brand folder: run <code>rushes brand import &lt;folder&gt;</code>, or ask your agent to.</p>
           ) : (
-            <div class="bcards">
+            <div class="bpacks">
               {packs.map((p) => (
-                <div class="bcard" key={p.slug}>
-                  <div class="bcard-sw">{p.colours.slice(0, 5).map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</div>
+                <div class="bpackcard" key={p.slug}>
+                  <div class="bpackcard-sw">{p.colours.slice(0, 5).map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</div>
                   <b>{p.name}</b>
-                  <div class="bcard-styles">
+                  <div class="bpackcard-styles">
                     {p.styles.length === 0 ? (
                       <button type="button" class="btn" onClick={() => void use(p.slug, null)}>Use it</button>
                     ) : p.styles.map((s) => (

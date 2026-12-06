@@ -25,6 +25,8 @@ import { Icon, STAGE_ICONS } from "./Icon.js";
 import { AskAgent } from "./AskAgent.js";
 import { Picture } from "./Picture.js";
 import { Storyboard } from "./Storyboard.js";
+import { References } from "./References.js";
+import { refsFor } from "../../../src/core/referenceText.js";
 import { PLAN_PANEL_ID, PlanEmpty, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
 import { Script } from "./Script.js";
 import { VariantTab } from "./VariantTab.js";
@@ -308,7 +310,7 @@ export function App() {
   /** The view in force, or null where there is none (no cut on screen, another tab, a narrow window). Read by the keys. */
   const dvRef = useRef<CutView | null>(null);
   // House rules has no notes panel (Red, 4 Dec 2026): it is full width.
-  const panelHere = !!stage && stage !== "rules" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
+  const panelHere = !!stage && stage !== "rules" && stage !== "references" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
   // §31.5: the "new" dot is the film's: its newest line among those its Activity shows, seen per film.
   const filmOnScreen = state?.project.videos.find((v) => v.id === videoId) ?? state?.project.videos.find(inPlay);
   const filmHead = filmOnScreen && state?.films?.[filmOnScreen.id] ? state.films[filmOnScreen.id].log : state?.log;
@@ -559,8 +561,8 @@ export function App() {
   // Leaving a view unmounts it, so a note in the making there (the same `pending` that holds the
   // film and New take) would be lost: refuse the switch instead, by click or by number key. A locked
   // tab always opens (§19.1): it shows its own page rather than a toast.
-  const show = (asked: Stage | "brief" | "storyboard" | "rules") => {
-    const s = deskView(asked) as Stage | "brief" | "storyboard" | "rules";
+  const show = (asked: Stage | "brief" | "storyboard" | "references" | "rules") => {
+    const s = deskView(asked) as Stage | "brief" | "storyboard" | "references" | "rules";
     if (pending && s !== stage) return toast("Add or clear your note first");
     setStage(s);
     setSent(null);
@@ -570,7 +572,7 @@ export function App() {
   /** Shift 1: the planning page last used if it has something in it, else the first that does. */
   const planKey = () => {
     // §41: House rules is never the fallback: Shift 1 opens it only when it was the last Plan page used.
-    const open = { brief: !!(filmPlan ?? state)?.brief.exists, script: !!tab("script")?.unlocked, storyboard: !!(filmPlan ?? state)?.storyboard.exists, rules: planLast === "rules" };
+    const open = { brief: !!(filmPlan ?? state)?.brief.exists, script: !!tab("script")?.unlocked, storyboard: !!(filmPlan ?? state)?.storyboard.exists, rules: planLast === "rules", references: planLast === "references" };
     show(planTarget(planLast, open));
   };
   const showAssets = () => {
@@ -808,7 +810,7 @@ export function App() {
   const soundOnly = !version && (!!(filmUse?.voice || filmUse?.music || filmUse?.sfx) || mixNotes.length > 0) && (!!video || state.project.videos.length === 0);
   const timelineOpen = !!tab("picture")?.unlocked || soundOnly;
   const briefOpen = fstate.brief.exists || !!fstate.projectBrief?.exists;
-  const unlocked = stage === "rules" ? true : stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : (tab(stage)?.unlocked ?? false);
+  const unlocked = stage === "rules" || stage === "references" ? true : stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : (tab(stage)?.unlocked ?? false);
   // §27: the Plan switch's pages, each with its tick and its dot, and the Plan workspace's tick (all three approved) and dot.
   const hasCut = !!tab("picture")?.unlocked;
   const progress = planProgress(fstate.brief, fstate.script.sections, fstate.storyboard);
@@ -850,6 +852,8 @@ export function App() {
   ];
   // §41: the project's house rules: the count is the rules on; the dot is an offer waiting.
   const rulesButton = { on: rules.filter((r) => r.status === "on").length, offers: rules.filter((r) => r.status === "offered").length };
+  // §47: the film's references and the project-wide ones (none from an older server).
+  const filmRefs = refsFor(state.references ?? [], video?.id ?? null);
   const planOpen = fstate.brief.changed + fstate.storyboard.changed + scriptTodo;
 
   // §27: where the view sits on the desk, and each sound's takes on this film.
@@ -874,7 +878,7 @@ export function App() {
   // edits wait, else Review.
   const planOnly = fstate.notes.notes.every((n) => n.stage === "script" || n.status !== "todo" || n.batch !== null || (!!n.video && !inPlayIds.has(n.video)));
   const sendTo: View = planOnly && unsent > 0 && (fstate.brief.changed + fstate.storyboard.changed + (tab("script")?.todo ?? 0)) > 0
-    ? (isPlanPage(stage) && stage !== "rules" ? stage : planLast !== "rules" ? planLast : "script")
+    ? (isPlanPage(stage) && stage !== "rules" && stage !== "references" ? stage : planLast !== "rules" && planLast !== "references" ? planLast : "script")
     : reviewLast;
   // Red, round 2: the status bar no longer says what is next. It keeps one thing: on a page with no notes panel, a way to
   // Send what waits, since Send lives in the panel.
@@ -942,7 +946,7 @@ export function App() {
       film: video?.id ?? null,
       notes: state.notes.notes,
       // The Change Log has no Brief or Storyboard area: a line added from either goes under Script, its neighbour in Plan.
-      stage: stage === "brief" || stage === "storyboard" || stage === "rules" ? "script" : stage,
+      stage: stage === "brief" || stage === "storyboard" || stage === "references" || stage === "rules" ? "script" : stage,
       toast,
       onJump: (to) => {
         jump(to);
@@ -1281,7 +1285,7 @@ export function App() {
 
         {place.workspace === "plan" && (
           <div class="rtabrow planrow">
-            <PlanSwitch rows={planRows} rules={rulesButton} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
+            <PlanSwitch rows={planRows} rules={rulesButton} refs={state.references === undefined ? null : { count: filmRefs.length, studying: false }} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
               {planning && fstate.build.ready && (
                 <div class="planready">
                   <span class="rd">
@@ -1307,6 +1311,10 @@ export function App() {
             // Red, 4 Dec 2026: House rules applies to every film and has no notes of its own, so it opens full width.
             <div class="wsmain hrwide">
               <HouseRules rules={rules} toast={toast} onChanged={() => void refresh()} />
+            </div>
+          ) : stage === "references" ? (
+            <div class="wsmain hrwide">
+              <References refs={filmRefs} film={video ?? null} films={state.project.videos} branded={!!state.brand?.pack} toast={toast} />
             </div>
           ) : stage === "assets" ? (
             unlocked ? (

@@ -222,9 +222,10 @@ export function agentPrompt(stage: Stage | "assets", projectName: string, filmNa
 }
 
 /** §24: Brief, Script and Storyboard share the Plan workspace. Brief and Storyboard are dashboard pages over files, not review stages. §41: so do the project's House rules. */
-export type PlanPage = "brief" | "script" | "storyboard" | "rules";
-export const PLAN_PAGES: readonly PlanPage[] = ["brief", "script", "storyboard", "rules"];
-export const isPlanPage = (view: string | null): view is PlanPage => view === "brief" || view === "script" || view === "storyboard" || view === "rules";
+// §47: References sits between Storyboard and House rules. Like House rules it is not a numbered step.
+export type PlanPage = "brief" | "script" | "storyboard" | "references" | "rules";
+export const PLAN_PAGES: readonly PlanPage[] = ["brief", "script", "storyboard", "references", "rules"];
+export const isPlanPage = (view: string | null): view is PlanPage => view === "brief" || view === "script" || view === "storyboard" || view === "references" || view === "rules";
 
 /** How far one planning step has got, for the ticks on the Plan switch. */
 export type Progress = "none" | "part" | "ok";
@@ -314,7 +315,7 @@ export function firstView(tabs: TabState[], brief: Pick<BriefView, "exists">): S
 }
 
 /** Which planning page Key 1 opens: the one last used if it has something in it, else the first that does. */
-export function planTarget(last: PlanPage, open: Record<PlanPage, boolean>): PlanPage {
+export function planTarget(last: PlanPage, open: Partial<Record<PlanPage, boolean>>): PlanPage {
   if (open[last]) return last;
   return PLAN_PAGES.find((p) => open[p]) ?? last;
 }
