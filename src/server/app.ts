@@ -23,6 +23,8 @@ import { shotNoteLabel, shotNoteWhere } from "../core/shotNotes.js";
 import { filmKey, recordVersion, shownVersions } from "../core/scriptVersions.js";
 import { fromManifestPath, toManifestPath } from "../core/paths.js";
 import { cloudBase, registerShareRoutes } from "./shares.js";
+import { forgetComputer, linkIsOn, linkOff, linkOn, linkState, openRemoteDesk, otherComputers, removeHelper, serviceOff, setLinkService, stopRemoteDesk } from "./link.js";
+import type { Runner } from "./linkService.js";
 import { AUDIO_FORMATS, PROBE_TIMEOUT_MS, VIDEO_EXT, giveUpAfter, probe, probeVideo, videoGaveUp, type VideoProbe, type VideoProber } from "../core/media.js";
 import { PROXY_PATH, ProxyJobs, type FfmpegRunner, type ProxyEvent, type ProxyJob } from "./proxy.js";
 import { ladderOrder, missingPresets, proxyList } from "../core/proxyPresets.js";
@@ -445,6 +447,8 @@ export interface AppOptions {
   onShutdown?: () => void;
   /** §45.1: starts another project's desk and gives its address. Defaults to a background server, as MCP starts one. */
   startDesk?: (root: string) => Promise<string>;
+  /** §45.2: runs launchctl or systemctl for the login service (tests stand in). */
+  serviceRunner?: Runner;
   /**
    * The project's id, already ensured. `startServer` sets this on the same options object it
    * passed in, as soon as it has won the project's lock and ensured the id, so every request
@@ -1399,9 +1403,17 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   const deskUser = (c: Context, what: string) => {
     if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a desk.`, 403, "user_only");
   };
-  app.get("/api/desks", async (c) => c.json({ here: await getProjectId(), desks: await listDesks() }));
+  // §45.3: with Other computers on, the other computers and their desks come too (online ones asked now).
+  app.get("/api/desks", async (c) => {
+    const [desks, computers, linkOn] = await Promise.all([listDesks(), otherComputers().catch(() => []), linkIsOn()]);
+    return c.json({ here: await getProjectId(), desks, computers, link: { on: linkOn } });
+  });
+  const DeskOnBody = z.object({ computer: z.string().min(1).max(100).optional() }).passthrough();
+  const deskOn = async (c: Context) => DeskOnBody.parse(await c.req.json().catch(() => ({}))).computer;
   app.post("/api/desks/:id/start", async (c) => {
     deskUser(c, "start");
+    const computer = await deskOn(c);
+    if (computer) return c.json(await openRemoteDesk(process.env, computer, c.req.param("id") ?? ""));
     const d = await deskOf(c.req.param("id") ?? "");
     if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
     if (d.missing) throw new RushesError(`The project folder isn't there any more: ${d.root}`, 409, "missing");
@@ -1410,6 +1422,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   });
   app.post("/api/desks/:id/stop", async (c) => {
     deskUser(c, "stop");
+    const computer = await deskOn(c);
+    if (computer) return c.json(await stopRemoteDesk(process.env, computer, c.req.param("id") ?? ""));
     const d = await deskOf(c.req.param("id") ?? "");
     if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
     if (d.id === (await getProjectId())) throw new RushesError("This is the desk you're on. Stop it with rushes stop.", 409, "here");
@@ -1422,6 +1436,37 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const id = c.req.param("id") ?? "";
     if (id === (await getProjectId())) throw new RushesError("This is the desk you're on, so it stays on the list.", 409, "here");
     return c.json({ id, forgotten: await forgetDesk(id) });
+  });
+
+  // §45.2: the Other computers add-on. All of it is the user's (R8): agents never turn it on or off.
+  const linkUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user can change Other computers.", 403, "user_only");
+  };
+  app.get("/api/link", async (c) => {
+    linkUser(c);
+    return c.json(await linkState());
+  });
+  app.post("/api/link/on", async (c) => {
+    linkUser(c);
+    return c.json(await linkOn());
+  });
+  app.post("/api/link/off", async (c) => {
+    linkUser(c);
+    return c.json(await linkOff(process.env, serviceOff(process.env)));
+  });
+  app.post("/api/link/remove", async (c) => {
+    linkUser(c);
+    return c.json(await removeHelper(process.env, serviceOff(process.env)));
+  });
+  app.post("/api/link/service", async (c) => {
+    linkUser(c);
+    const { on } = z.object({ on: z.boolean() }).parse(await c.req.json());
+    return c.json(await setLinkService(process.env, on, opts.serviceRunner));
+  });
+  app.post("/api/link/forget/:computer", async (c) => {
+    linkUser(c);
+    await forgetComputer(process.env, c.req.param("computer") ?? "");
+    return c.json({ ok: true });
   });
 
   app.get("/api/state", async (c) => {

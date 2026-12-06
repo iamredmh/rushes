@@ -87,6 +87,9 @@ const PATHS: Record<string, string> = {
   spin: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>',
   // Task T (design package): Share, an arrow up out of a tray, as the mockup's.
   share: '<path d="M5 12v7h14v-7M12 4v11M8 8l4-4 4 4"/>',
+  // §45.3: the other computers in the Desks menu and Settings.
+  laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
+  desktop: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
 };
 
 // Design package, details pass (Red, 5 Dec 2026): play, the note steps, the volume and the tools are the mockup's own drawings.

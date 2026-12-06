@@ -5,6 +5,7 @@ import { VERSION } from "../version.js";
 import { FileKindSchema, StageSchema } from "../core/schema.js";
 import { withHere } from "../server/lock.js";
 import { listDesks } from "../server/desks.js";
+import { otherComputers } from "../server/link.js";
 import { BRING_IN_MAX } from "../server/found.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import { LOG_AREAS } from "../core/logText.js";
@@ -257,10 +258,10 @@ export function createMcpServer(ctx: ToolContext): McpServer {
     "rushes_desks",
     {
       title: "Rushes desks on this computer",
-      description: "Every Rushes project this computer has opened (§45.1), from the user's own list: `name`, `root` (the project folder), `films`, `running` (checked now: its server answers) with its `port`, `missing` (the folder has gone) and `changedAt`. Read-only: use it to find a project's folder instead of guessing ports. To start one, call any other tool with its folder as `project`.",
+      description: "Every Rushes project this computer has opened (§45.1), from the user's own list: `name`, `root` (the project folder), `films`, `running` (checked now: its server answers) with its `port`, `missing` (the folder has gone) and `changedAt`. Read-only: use it to find a project's folder instead of guessing ports. To start one, call any other tool with its folder as `project`. With Other computers on (§45, the user's choice in Settings), `computers` lists the user's other computers (`name`, `online`, `lastSeen`) and their projects, without folders: those are opened by the user, from the Desks menu, and their agent work happens on that computer.",
       inputSchema: {},
     },
-    safe(async () => ({ desks: await listDesks() })),
+    safe(async () => ({ desks: await listDesks(), computers: await otherComputers().catch(() => []) })),
   );
 
   server.registerTool(

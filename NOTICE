@@ -1,0 +1,8 @@
+Rushes
+Copyright (c) 2026 Red Morley Hewitt
+
+link/ (rushes-link, the helper for Other computers) is built on Tailscale's tsnet library
+(https://github.com/tailscale/tailscale, BSD-3-Clause), fetched as a Go module at build time.
+
+Its design was modelled on Scarlet's linked computers (apps/desktop/net/main.go,
+https://github.com/Forward-Future/scarlet, MIT License). No Scarlet code is included.

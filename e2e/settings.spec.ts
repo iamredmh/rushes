@@ -17,6 +17,7 @@ test("make a kit, import it with a clash, and undo an import", async ({ page, ru
   await page.goto(rushes.url);
   await page.getByRole("button", { name: "Settings" }).click();
   const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Brand packs" }).click();
   await expect(dialog.getByRole("heading", { name: "Brand packs" })).toBeVisible();
   await expect(dialog.locator(".setpacks")).toContainText("Lumen");
 

@@ -1,5 +1,6 @@
-// §45.2, §46.6, §46.7: Settings, from the gear in the top bar. Machine-wide choices, not this project's: the brand packs on
-// this computer, with kits (make one, import one after seeing every item, undo an import). Other computers (§45) joins it.
+// §45.2, §46.6, §46.7: Settings, from the gear in the top bar. Machine-wide choices, not this project's: Other computers
+// (the Tailscale add-on, one question per step), and the brand packs on this computer, with kits (make one, import one
+// after seeing every item, undo an import).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, projectId } from "../api.js";
 import { Icon } from "./Icon.js";
@@ -56,10 +57,10 @@ function pieceBase64(blob: Blob): Promise<string> {
   });
 }
 
-export type SettingsPage = "brands";
+export type SettingsPage = "computers" | "brands";
 
 export function Settings({ onClose, toast, hasRules }: { onClose(): void; toast(m: string, ms?: number): void; hasRules: boolean }) {
-  const [page, setPage] = useState<SettingsPage>("brands");
+  const [page, setPage] = useState<SettingsPage>("computers");
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.focus();
@@ -78,6 +79,9 @@ export function Settings({ onClose, toast, hasRules }: { onClose(): void; toast(
         <nav class="setnav" aria-label="Settings pages">
           <h3>Settings</h3>
           <p class="sub">For this computer, every project.</p>
+          <button type="button" class={`setpage${page === "computers" ? " on" : ""}`} aria-current={page === "computers" ? "page" : undefined} onClick={() => setPage("computers")}>
+            Other computers
+          </button>
           <button type="button" class={`setpage${page === "brands" ? " on" : ""}`} aria-current={page === "brands" ? "page" : undefined} onClick={() => setPage("brands")}>
             Brand packs
           </button>
@@ -86,9 +90,211 @@ export function Settings({ onClose, toast, hasRules }: { onClose(): void; toast(
           <button class="btn ghost ib sm setclose" aria-label="Close" data-tip="Close" onClick={onClose}>
             <Icon name="x" />
           </button>
+          {page === "computers" && <OtherComputers toast={toast} onClose={onClose} />}
           {page === "brands" && <BrandPacks toast={toast} hasRules={hasRules} />}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ---- §45.2: Other computers ----
+
+interface LinkState {
+  on: boolean;
+  service: boolean;
+  helper: "missing" | "fetching" | "ready" | "unsupported";
+  progress: { bytes: number; total: number | null } | null;
+  error: string | null;
+  running: boolean;
+  state: string | null;
+  authURL: string | null;
+  self: { host: string; dns?: string; login?: string; user?: string } | null;
+  computer: { name: string; kind: string };
+}
+interface LinkedComputer {
+  id: string;
+  name: string;
+  kind: "laptop" | "desktop" | "unknown";
+  online: boolean;
+  lastSeen: string | null;
+  desks: unknown[];
+}
+
+const MB = (n: number) => Math.max(1, Math.round(n / 1_000_000));
+const thisMac = () => (/Mac/.test(navigator.platform) ? "Mac" : "computer");
+
+function OtherComputers({ toast, onClose }: { toast(m: string, ms?: number): void; onClose(): void }) {
+  const [st, setSt] = useState<LinkState | null>(null);
+  const [computers, setComputers] = useState<LinkedComputer[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const linked = !!st?.on && st.state === "Running";
+  const load = () => api.get<LinkState>("/api/link").then(setSt, (e) => setErr(why(e, "Couldn't read Other computers.")));
+  useEffect(() => void load(), []);
+  // Until it's linked (fetching, starting, waiting for the sign-in in the browser) it's asked again every second, so
+  // each step moves on by itself.
+  useEffect(() => {
+    if (!st?.on || linked || st.error) return;
+    const t = setInterval(() => void load(), 1000);
+    return () => clearInterval(t);
+  }, [st?.on, linked, st?.error]);
+  const loadComputers = () => api.get<{ computers?: LinkedComputer[] }>("/api/desks").then((r) => setComputers(r.computers ?? []), () => setComputers([]));
+  useEffect(() => {
+    if (linked) void loadComputers();
+  }, [linked]);
+  const act = async (what: string, path: string, body: unknown = {}, done?: string) => {
+    setBusy(what);
+    setErr(null);
+    try {
+      setSt(await api.post<LinkState>(path, body));
+      if (done) toast(done);
+    } catch (e) {
+      setErr(why(e, "That didn't work. Try again."));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const mac = thisMac();
+  const forget = async (c: LinkedComputer) => {
+    setBusy(`forget-${c.id}`);
+    try {
+      await api.post(`/api/link/forget/${encodeURIComponent(c.id)}`);
+      toast(`Forgot ${c.name}`);
+      await loadComputers();
+    } catch (e) {
+      setErr(why(e, `Couldn't forget ${c.name}.`));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  let step;
+  if (!st) step = <p class="sub">Looking…</p>;
+  else if (st.helper === "unsupported") step = <p class="sub">Rushes has no link helper for this {mac} yet.</p>;
+  else if (!st.on)
+    step = (
+      <section class="setcard linkstep" aria-label="Turn on">
+        <h3>Link this {mac} with your other computers?</h3>
+        <p class="sub">
+          Open a project on your Mac mini from your MacBook, and Send to AI runs on the computer that has the files. Uses your own Tailscale account.
+        </p>
+        <div class="setactions">
+          <button type="button" class="btn primary" disabled={busy !== null} onClick={() => void act("on", "/api/link/on")}>
+            Turn on
+          </button>
+          <button type="button" class="btn ghost" onClick={onClose}>
+            Not now
+          </button>
+        </div>
+      </section>
+    );
+  else if (st.error)
+    step = (
+      <section class="setcard linkstep" aria-label="Couldn't get the link helper">
+        <h3>{st.error}</h3>
+        <div class="setactions">
+          <button type="button" class="btn primary" disabled={busy !== null} onClick={() => void act("on", "/api/link/on")}>
+            Try again
+          </button>
+          <button type="button" class="btn ghost" disabled={busy !== null} onClick={() => void act("off", "/api/link/off")}>
+            Turn off
+          </button>
+        </div>
+      </section>
+    );
+  else if (st.helper === "fetching" || st.helper === "missing" || !st.running) {
+    const p = st.progress;
+    step = (
+      <section class="setcard linkstep" aria-label="Getting the link helper">
+        <h3>{st.helper === "ready" ? "Starting the link helper…" : `Getting the link helper…${p?.total ? ` ${MB(p.total)} MB` : ""}`}</h3>
+        {st.helper !== "ready" && (
+          <div class="linkbar" role="progressbar" aria-label="Getting the link helper" aria-valuemin={0} aria-valuemax={p?.total ?? 100} aria-valuenow={p?.bytes ?? 0}>
+            <i style={{ width: p?.total ? `${Math.min(100, (p.bytes / p.total) * 100)}%` : "8%" }} />
+          </div>
+        )}
+        <p class="sub">Only this once. It's kept in this {mac}'s cache, not in any project.</p>
+      </section>
+    );
+  } else if (!linked)
+    step = (
+      <section class="setcard linkstep" aria-label="Sign in to Tailscale">
+        <h3>{st.state === "NeedsLogin" ? "Sign in to Tailscale" : st.state === "NeedsMachineAuth" ? "Approve this computer in Tailscale" : "Waiting for Tailscale…"}</h3>
+        <p class="sub">
+          {st.state === "NeedsMachineAuth"
+            ? "Your Tailscale account asks for new computers to be approved in its admin console. This step moves on by itself once it is."
+            : "Sign in with the account your other computers use. This step moves on by itself once you have."}
+        </p>
+        <div class="setactions">
+          <button type="button" class="btn primary" disabled={!st.authURL} onClick={() => st.authURL && window.open(st.authURL, "_blank", "noopener")}>
+            Open sign-in
+          </button>
+          <button type="button" class="btn ghost" disabled={busy !== null} onClick={() => void act("off", "/api/link/off")}>
+            Turn off
+          </button>
+        </div>
+      </section>
+    );
+  else
+    step = (
+      <>
+        <section class="setcard linkstep" aria-label="Linked">
+          <h3>
+            Linked as <b>{st.self?.host}</b>
+          </h3>
+          {st.self?.login && <p class="sub">Tailscale account: {st.self.login}</p>}
+          <label class="setcheck">
+            <input
+              type="checkbox"
+              checked={st.service}
+              disabled={busy !== null}
+              onChange={(e) => void act("service", "/api/link/service", { on: (e.target as HTMLInputElement).checked }, (e.target as HTMLInputElement).checked ? "The link helper now starts at login" : "The link helper no longer starts at login")}
+            />
+            <span>
+              Keep it running at login
+              <small>So your other computers can start desks here while you're away. macOS may ask once to let it reach your Documents folder: say yes.</small>
+            </span>
+          </label>
+        </section>
+        <section class="setcard" aria-label="Your other computers">
+          <h3>Your other computers</h3>
+          {computers === null ? (
+            <p class="sub">Looking…</p>
+          ) : computers.length === 0 ? (
+            <p class="sub">None yet. Turn on Other computers in Rushes on another computer, signed in to the same Tailscale account.</p>
+          ) : (
+            <ul class="linkcomps">
+              {computers.map((c) => (
+                <li key={c.id}>
+                  <Icon name={c.kind === "laptop" ? "laptop" : "desktop"} />
+                  <b dir="auto">{c.name}</b>
+                  <span class={`sub${c.online ? " on" : ""}`}>{c.online ? "Online" : c.lastSeen ? `Last seen ${new Date(c.lastSeen).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : "Offline"}</span>
+                  <span class="sub">{c.desks.length} {c.desks.length === 1 ? "project" : "projects"}</span>
+                  <button type="button" class="btn ghost sm" disabled={busy !== null} aria-label={`Forget ${c.name}`} onClick={() => void forget(c)}>
+                    Forget
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p class="sub">They're in the Desks menu too: click the project's name at the top left.</p>
+        </section>
+        <div class="setactions">
+          <button type="button" class="btn" disabled={busy !== null} onClick={() => void act("off", "/api/link/off", {}, `Signed this ${mac} out of Tailscale`)}>
+            Turn off
+          </button>
+          <button type="button" class="btn ghost" disabled={busy !== null} onClick={() => void act("remove", "/api/link/remove", {}, "Removed the link helper")}>
+            Remove helper
+          </button>
+        </div>
+      </>
+    );
+
+  return (
+    <div class="setsec">
+      <h2>Other computers</h2>
+      {err && <p class="sub err" role="alert">{err}</p>}
+      {step}
     </div>
   );
 }

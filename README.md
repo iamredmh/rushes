@@ -280,6 +280,18 @@ npx -y rushes doctor --json   # the same checks as data
 
 Each check prints ✓ or ✗ with a plain fix, e.g. `✗ Claude Code — the Rushes MCP server isn't registered. Fix: rushes setup --only claude-code`. Doctor also lists ffmpeg, ffprobe and the browser Rushes renders pages with (Chrome, Edge or its own headless Chromium), each with where it comes from, or what went wrong fetching it. Only the Node version (and, inside a project, its files) has to pass; ffmpeg is recommended (proxies and loudness need it) but not required, and doctor warns when your ffmpeg was built without libx264, which proxies and the demo encode with. Run it from inside a project folder to add file, server and disk checks. Agents get the same checks from the `rushes_doctor` tool.
 
+### Your desks, and your other computers
+
+The project's name at the top left opens the Desks menu: every project this computer has opened, running or not. Open one, start one, stop one. `rushes desks` lists the same in a terminal.
+
+To reach the projects on your other computers (open the Mac mini's from your MacBook, with Send to AI running where the files are), turn on **Settings › Other computers**. It uses your own Tailscale account: Rushes fetches a small link helper once (about 20 MB, checked against the release's SHA-256 list), you sign in to Tailscale in the browser, and each of your computers with it turned on shows up in the Desks menu. Only computers signed in as you are let in; a shared tailnet's other people aren't. Tick **Keep it running at login** on a computer you want to start desks on while you're away from it.
+
+```bash
+npx -y rushes link on         # the same from a terminal: fetch, start, and print the sign-in link
+npx -y rushes link status     # linked as what, and your other computers
+npx -y rushes link off        # sign this computer out and stop the helper
+```
+
 ## Shortcuts
 
 On the Timeline tab:

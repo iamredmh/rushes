@@ -1,0 +1,68 @@
+name: Link helper
+
+# §45.2: rushes-link, the Tailscale helper for Other computers. Every push tests it (the WhoIs rule and two computers on
+# Tailscale's test control server). A published release builds it for each platform and attaches the files and a
+# SHA-256 list to that release; Rushes fetches the one matching its version and checks it against the list. The
+# helper is never in the npm package.
+on:
+  push:
+    paths: ["link/**", ".github/workflows/link.yml"]
+  pull_request:
+    paths: ["link/**", ".github/workflows/link.yml"]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: link · go test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: link
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: link/go.mod
+          cache-dependency-path: link/go.sum
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+
+  release:
+    name: link · build for the release
+    if: github.event_name == 'release'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: link
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: link/go.mod
+          cache-dependency-path: link/go.sum
+      - name: Build each platform
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          mkdir -p out
+          build() { CGO_ENABLED=0 GOOS="$1" GOARCH="$2" go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "out/$3" .; }
+          build darwin arm64 rushes-link-darwin-arm64
+          build darwin amd64 rushes-link-darwin-x64
+          build windows amd64 rushes-link-win-x64.exe
+          build linux amd64 rushes-link-linux-x64
+          build linux arm64 rushes-link-linux-arm64
+          (cd out && sha256sum rushes-link-* > rushes-link-SHA256SUMS && cat rushes-link-SHA256SUMS)
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" out/* --clobber --repo "${{ github.repository }}"

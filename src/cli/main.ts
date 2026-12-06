@@ -7,6 +7,7 @@ import { ffmpegRunner, makeDemo, sayAvailable, sayRunner } from "./demo.js";
 import { makeProject } from "./new.js";
 import { startServer, DEFAULT_PORT, type Running } from "../server/start.js";
 import { ensureServer, findServer, type EnsureOptions } from "../mcp/ensure.js";
+import { hostDesks, hostStart, hostStop, linkOff, linkOn, linkState, otherComputers, serviceOff, setLinkService } from "../server/link.js";
 import { AlreadyRunningError, canonicalRoot, hereKey, withHere } from "../server/lock.js";
 import { listDesks } from "../server/desks.js";
 import { importBrandFolder } from "../server/brands.js";
@@ -63,6 +64,8 @@ Usage
                                                     start the server without a browser (stops after N idle minutes)
   rushes stop [dir]                                 stop the project's running server
   rushes desks [--json]                             every project on this computer, and which are running
+  rushes link on|off|status [--json]                Other computers: link this computer with your others over Tailscale
+  rushes link service on|off                        keep the link helper running at login, so others can start desks here
   rushes init [dir] [--name NAME]                  create the .rushes folder
   rushes demo [dir] [--no-browser]                  create an example project with generated media (default ./rushes-demo), then open it
   rushes new <folder> [--name NAME] [--no-browser]  start a film: the folders and a brief.md to fill in, then open it
@@ -380,6 +383,50 @@ export async function main(argv: string[], io: Io): Promise<number> {
           io.out(`${d.name}  (${d.films} film${d.films === 1 ? "" : "s"}, ${state})\n  ${d.root}`);
         }
         return 0;
+      }
+      case "link": {
+        // §45.2. host-desks, host-start and host-stop are the link helper's: it asks this computer's Rushes for them,
+        // in JSON on stdout, when another of the user's computers wants this one's desks.
+        const sub = rest[0];
+        const say = (v: unknown) => io.out(JSON.stringify(v));
+        try {
+          if (sub === "host-desks") return say(await hostDesks()), 0;
+          if (sub === "host-start" && rest[1]) return say(await hostStart(rest[1])), 0;
+          if (sub === "host-stop" && rest[1]) return say(await hostStop(rest[1])), 0;
+          if (sub === "service" && (rest[1] === "on" || rest[1] === "off")) {
+            const st = await setLinkService(process.env, rest[1] === "on");
+            io.out(st.service ? "The link helper now starts at login." : "The link helper no longer starts at login.");
+            return 0;
+          }
+          if (sub === "on" || sub === "off" || sub === "status") {
+            let st = sub === "on" ? await linkOn() : sub === "off" ? await linkOff(process.env, serviceOff(process.env)) : await linkState();
+            if (sub === "on") {
+              // Wait for the helper (fetching it first), then say what's next.
+              for (let i = 0; i < 600 && st.helper !== "ready" && !st.error; i++) {
+                await new Promise((r) => setTimeout(r, 500));
+                st = await linkState();
+              }
+              for (let i = 0; i < 40 && !st.running && !st.error; i++) {
+                await new Promise((r) => setTimeout(r, 250));
+                st = await linkState();
+              }
+            }
+            if (o.json) return say(st), 0;
+            if (st.error) return io.err(st.error), 1;
+            if (!st.on) io.out("Other computers is off.");
+            else if (st.state === "Running" && st.self) io.out(`Linked as ${st.self.host}${st.self.login ? ` (${st.self.login})` : ""}.`);
+            else if (st.authURL) io.out(`Sign in to Tailscale to finish: ${st.authURL}`);
+            else io.out(st.running ? "The link helper is starting." : "The link helper isn't running.");
+            if (sub === "status" && st.on) {
+              for (const c of await otherComputers()) io.out(`  ${c.name}  ${c.online ? "online" : c.lastSeen ? `last seen ${c.lastSeen}` : "offline"}, ${c.desks.length} project${c.desks.length === 1 ? "" : "s"}`);
+            }
+            return 0;
+          }
+        } catch (e) {
+          if (sub?.startsWith("host-")) return io.err((e as Error).message), 1;
+          throw e;
+        }
+        return usage(io, "rushes link on|off|status [--json] | rushes link service on|off");
       }
       case "init": {
         const root = rest[0] ? resolve(io.cwd, rest[0]) : dir;

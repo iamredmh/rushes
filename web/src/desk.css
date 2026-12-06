@@ -1836,3 +1836,13 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .desksmenu .drow .c.run { color: var(--done-ink); }
 .desksmenu .dnote { padding: 6px 8px; color: var(--text-3); font-size: var(--t-small); }
 .desksmenu .dnote.err { color: var(--over); }
+/* §45.3: the other computers under this one's desks: a header with the computer's glyph, name and whether it's online;
+   an offline computer's projects stay, greyed. "on Mac mini" beside the project when the desk is on another computer. */
+.desksmenu .dcomputer { display: grid; gap: 1px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.desksmenu .dchd { display: flex; align-items: center; gap: 6px; }
+.desksmenu .dchd .ic { width: 14px; height: 14px; color: var(--text-3); }
+.desksmenu .dchd .dcname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.desksmenu .dchd .dcstate { flex: none; font-weight: 400; }
+.desksmenu .dcomputer:not(.off) .dcstate { color: var(--done-ink); }
+.desksmenu .dcomputer.off .drow .nm { color: var(--text-3); }
+.proj .pon { flex: none; margin-left: 6px; color: var(--text-3); font-weight: 400; white-space: nowrap; }
