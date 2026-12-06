@@ -121,6 +121,12 @@ Every part is optional. A style with only rules is fine.
   recognises: logos (SVG and PNG with logo, mark or wordmark in the name), fonts (.ttf, .otf, .woff2), Markdown and PDF
   guidelines. Then **Fill it in with the agent**: the agent reads the guidelines and proposes colours, type and a first
   style; the user keeps or edits each before it's saved. No brand-specific parsing in Rushes.
+- **Make a brand pack** (built 6 Dec, Red: "they should have the ability to add brands that they work with or
+  represent"): in Settings › Brand packs and on Assets › Brand (where it also gives the pack to that project). One
+  question a step: the brand's name; then "Have a folder with its logos, fonts or guidelines?" with **Choose folder…**
+  (the browser's own folder picker, so no path is typed and only the files Rushes recognises are sent, 25 MB each at
+  most; bigger ones are named and left for `rushes brand import`) or **Start it empty**. Nothing is made until the last
+  step. User only (`POST /api/brands`, then `POST /api/brands/:pack/add` per file); the agent uses the folder import.
 
 ## §46.7 Kits
 

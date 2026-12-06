@@ -148,3 +148,33 @@ export function brandLine(b: ResolvedBrand): string {
   const use = parts.length ? ` Use its ${listed(parts)}.` : "";
   return `Brand: ${label}.${use} Read it with rushes_get_brand before changing anything visual or adding sound.`;
 }
+
+// §46.6 Make from a folder: what Rushes recognises in a brand folder. The same rule for a folder named on the command
+// line and one chosen in the desk: logos (SVG or PNG with logo, mark, wordmark or lockup in the name), fonts, and
+// Markdown or PDF guidelines. No brand-specific reading.
+export type BrandFileKind = "logo" | "font" | "doc";
+/** Folders a brand folder's walk never goes into, at any depth. */
+export const BRAND_SKIP_DIRS = ["node_modules", ".git", ".rushes", "renders", "out", "dist"];
+/** How deep the walk goes below the chosen folder. */
+export const BRAND_FOLDER_DEPTH = 3;
+/** The most files one pack takes from a folder. */
+export const BRAND_FOLDER_MAX_FILES = 200;
+/** A file the desk sends, at most: bigger ones are left out (the command line reads files up to 50 MB). */
+export const BRAND_DESK_FILE_MAX = 25 * 1024 * 1024;
+/** How many of each a pack holds. */
+export const BRAND_PACK_LIMITS: Record<BrandFileKind, number> = { logo: 40, font: 20, doc: 40 };
+
+export function brandFileKind(fileName: string): BrandFileKind | null {
+  const name = fileName.split(/[\\/]/).pop() ?? "";
+  if (/\.(ttf|otf|woff2?)$/i.test(name)) return "font";
+  if (/\.(md|pdf)$/i.test(name)) return "doc";
+  if (/\.(svg|png)$/i.test(name) && /(logo|mark|wordmark|lockup)/i.test(name)) return "logo";
+  return null;
+}
+
+/** Whether a path inside the chosen folder (folder/a/b.svg as a/b.svg) is one the walk would reach. */
+export function brandPathReached(rel: string): boolean {
+  const parts = rel.split(/[\\/]/).filter(Boolean);
+  if (!parts.length || parts.length - 1 > BRAND_FOLDER_DEPTH) return false;
+  return parts.every((p, i) => !p.startsWith(".") && (i === parts.length - 1 || !BRAND_SKIP_DIRS.includes(p)));
+}

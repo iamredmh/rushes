@@ -112,3 +112,61 @@ test("a save offer waits with Keep, Look first and No thanks; Keep puts it in th
   expect(JSON.parse(await readFile(join(dir, "pack.json"), "utf8")).styles[0].rules).toEqual(["End card holds 2.5 s."]);
 });
 
+
+test("with no packs at all, Make a brand pack asks the name, takes a folder's logos, fonts and guidelines, and uses it", async ({ page, rushes }, info) => {
+  // A brand folder as someone keeps one: two logos, a font, a guideline, and things Rushes leaves alone.
+  const folder = join(info.outputDir, "Aster brand");
+  await mkdir(join(folder, "logos", "dark"), { recursive: true });
+  await mkdir(join(folder, "node_modules"), { recursive: true });
+  await writeFile(join(folder, "logos", "aster-wordmark.svg"), `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>`);
+  await writeFile(join(folder, "logos", "dark", "aster-mark.png"), "png");
+  await writeFile(join(folder, "Sans-Regular.woff2"), "font");
+  await writeFile(join(folder, "guidelines.md"), "# Aster");
+  await writeFile(join(folder, "team-photo.png"), "not a logo");
+  await writeFile(join(folder, "node_modules", "logo.svg"), "skipped");
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await workspaceTab(page, "Assets").click();
+  await page.locator(".afolder-btn.abrand").click();
+  await expect(page.locator(".bnopacks")).toHaveText("No brand packs on this computer yet. Make one for a brand you work with or represent.");
+  await page.getByRole("button", { name: "Make a brand pack" }).click();
+
+  const form = page.locator(".makepack");
+  await expect(form.getByRole("heading", { name: "What's the brand called?" })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Next" })).toBeDisabled();
+  await form.getByLabel("Brand name").fill("Aster");
+  await form.getByLabel("Brand name").press("Enter");
+  await expect(form.getByRole("heading", { name: "Have a folder with Aster's logos, fonts or guidelines?" })).toBeVisible();
+  await form.getByLabel("Brand folder").setInputFiles(folder);
+  await expect(form.getByRole("status")).toHaveText("Found 2 logos, 1 font and 1 guideline in Aster brand.");
+  await form.getByRole("button", { name: "Make Aster" }).click();
+
+  await expect(page.locator(".toast").last()).toContainText("Made Aster with 2 logos, 1 font and 1 guideline. This project uses it now.");
+  await expect(page.locator(".afolder-btn.abrand")).toContainText("Aster");
+  const pack = JSON.parse(await readFile(join(dirname(rushes.root), "config", "rushes", "brands", "aster", "pack.json"), "utf8"));
+  expect(pack.logos.map((l: { file: string }) => l.file).sort()).toEqual(["files/logos-aster-wordmark.svg", "files/logos-dark-aster-mark.png"]);
+  expect(pack.type.map((t: { family: string }) => t.family)).toEqual(["Sans"]);
+  expect(pack.guidelines.map((g: { name: string }) => g.name)).toEqual(["guidelines.md"]);
+});
+
+test("Settings › Brand packs: Make a brand pack with no folder starts it empty; a name already taken is said so", async ({ page, rushes }) => {
+  await page.goto(rushes.url);
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Brand packs" }).click();
+  await expect(dialog).toContainText("None on this computer yet. Make one for a brand you work with or represent, or import a kit below.");
+  for (const attempt of [1, 2]) {
+    await dialog.getByRole("button", { name: "Make a brand pack" }).click();
+    await dialog.getByLabel("Brand name").fill("Lumen");
+    await dialog.getByRole("button", { name: "Next" }).click();
+    await dialog.getByRole("button", { name: "Start it empty" }).click();
+    if (attempt === 1) {
+      await expect(page.locator(".toast").last()).toContainText("Made Lumen. Use it on a project and your agent can save its lower third, end card and rules to it.");
+      await expect(dialog.locator(".setpacks")).toContainText("Lumen");
+    } else {
+      await expect(dialog.getByRole("alert")).toHaveText("There's already a brand pack called Lumen. Choose another name.");
+      await expect(dialog.getByRole("heading", { name: "What's the brand called?" })).toBeVisible();
+    }
+  }
+});

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, projectId } from "../api.js";
 import { Icon } from "./Icon.js";
+import { MakePack } from "./MakePack.js";
 
 interface PackSummary {
   slug: string;
@@ -302,6 +303,7 @@ function OtherComputers({ toast, onClose }: { toast(m: string, ms?: number): voi
 function BrandPacks({ toast, hasRules }: { toast(m: string, ms?: number): void; hasRules: boolean }) {
   const [packs, setPacks] = useState<PackSummary[] | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [making, setMaking] = useState(false);
   const load = () => {
     api.get<{ packs: PackSummary[] }>("/api/brands").then((r) => setPacks(r.packs)).catch(() => setPacks([]));
     api.get<{ history: HistoryEntry[] }>("/api/kits/history").then((r) => setHistory(r.history)).catch(() => setHistory([]));
@@ -314,9 +316,7 @@ function BrandPacks({ toast, hasRules }: { toast(m: string, ms?: number): void; 
       {packs === null ? (
         <p class="sub">Looking…</p>
       ) : packs.length === 0 ? (
-        <p class="sub">
-          None on this computer yet. Make one from a brand folder with <code>rushes brand import &lt;folder&gt;</code>, or import a kit below.
-        </p>
+        <p class="sub">None on this computer yet. Make one for a brand you work with or represent, or import a kit below.</p>
       ) : (
         <ul class="setpacks">
           {packs.map((p) => (
@@ -327,6 +327,13 @@ function BrandPacks({ toast, hasRules }: { toast(m: string, ms?: number): void; 
             </li>
           ))}
         </ul>
+      )}
+      {making ? (
+        <MakePack toast={toast} onCancel={() => setMaking(false)} onMade={() => { setMaking(false); load(); }} />
+      ) : (
+        <button type="button" class={`btn bmake${packs?.length === 0 ? " primary" : ""}`} onClick={() => setMaking(true)}>
+          Make a brand pack
+        </button>
       )}
       <MakeKit packs={packs ?? []} hasRules={hasRules} toast={toast} />
       <ImportKit toast={toast} onDone={load} />

@@ -4,6 +4,7 @@
 // R8); files come with the pack. Templates are someone's HTML, so they only ever show in a sandboxed frame with an opaque
 // origin, no script and no network (§46.2).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { MakePack } from "./MakePack.js";
 import type { BrandPack, BrandStyle } from "../../../src/core/brand.js";
 import { api, mediaUrl, projectId } from "../api.js";
 import { latest } from "../lib.js";
@@ -245,6 +246,7 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
   const [packs, setPacks] = useState<PackSummary[] | null>(null);
   const [pack, setPack] = useState<BrandPack | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [making, setMaking] = useState(false);
   const slug = brand?.pack ?? null;
   useEffect(() => {
     api.get<{ packs: PackSummary[] }>("/api/brands").then((r) => setPacks(r.packs)).catch(() => setPacks([]));
@@ -330,8 +332,13 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
         <div class="bpick">
           <h3>Give this project a brand</h3>
           <p class="sub">Its lower third, end card, captions, sound effects and rules go to the agent with every request. Or tell your agent which brand this is.</p>
-          {packs === null ? <p class="sub">Looking…</p> : packs.length === 0 ? (
-            <p class="bnopacks">No brand packs on this computer yet. Make one from a brand folder: run <code>rushes brand import &lt;folder&gt;</code>, or ask your agent to.</p>
+          {making ? (
+            <MakePack forProject toast={toast} onCancel={() => setMaking(false)} onMade={(p) => { setMaking(false); void use(p.slug, null); }} />
+          ) : packs === null ? <p class="sub">Looking…</p> : packs.length === 0 ? (
+            <>
+              <p class="bnopacks">No brand packs on this computer yet. Make one for a brand you work with or represent.</p>
+              <button type="button" class="btn primary bmake" onClick={() => setMaking(true)}>Make a brand pack</button>
+            </>
           ) : (
             <div class="bpacks">
               {packs.map((p) => (
@@ -347,6 +354,10 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
                   </div>
                 </div>
               ))}
+              <button type="button" class="bpackcard bpacknew" onClick={() => setMaking(true)}>
+                <b>Make a brand pack</b>
+                <span class="sub">For another brand you work with</span>
+              </button>
             </div>
           )}
         </div>

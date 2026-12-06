@@ -3,7 +3,7 @@
 import { mkdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { BrandPackSchema, type BrandPack } from "../../src/core/brand.js";
+import { BrandPackSchema, brandFileKind, brandPathReached, type BrandPack } from "../../src/core/brand.js";
 import { createApp } from "../../src/server/app.js";
 import { brandsDir, importBrandFolder, listPacks, packDir, readPack, realPackFile, resolveBrand, setProjectBrand, slugOf, writePack } from "../../src/server/brands.js";
 import { tmpProject } from "../helpers/tmp.js";
@@ -257,5 +257,49 @@ describe("make a pack from a folder", () => {
     await expect(importBrandFolder(src, { name: "Aster Labs" })).rejects.toThrow(/already a brand pack/);
     expect(slugOf("Ünïcode & Co!")).toBe("unicode-co");
     await rm(src, { recursive: true, force: true });
+  });
+});
+
+describe("make a pack in the desk (§46.6)", () => {
+  const b64 = (s: string) => Buffer.from(s).toString("base64");
+  it("the file rule: logos by name, fonts, guidelines; hidden and build folders and deep paths are never reached", () => {
+    expect(brandFileKind("logos/Lumen-wordmark.SVG")).toBe("logo");
+    expect(brandFileKind("photo.png")).toBeNull();
+    expect(brandFileKind("Inter.woff2")).toBe("font");
+    expect(brandFileKind("guide.pdf")).toBe("doc");
+    expect(brandFileKind("notes.txt")).toBeNull();
+    expect(brandPathReached("logos/dark/mark.svg")).toBe(true);
+    expect(brandPathReached("a/b/c/mark.svg")).toBe(true);
+    expect(brandPathReached("a/b/c/d/mark.svg")).toBe(false);
+    expect(brandPathReached(".hidden/mark.svg")).toBe(false);
+    expect(brandPathReached("node_modules/x/logo.svg")).toBe(false);
+  });
+
+  it("the user names it, then adds a folder's files one at a time; same names stay apart; the agent can't", async () => {
+    const { user, agent } = await setup();
+    expect((await agent("POST", "/api/brands", { name: "Lumen" })).status).toBe(403);
+    expect((await user("POST", "/api/brands", { name: "   " })).status).toBe(400);
+    const made = await user("POST", "/api/brands", { name: "Lumen" });
+    expect(made.status).toBe(201);
+    expect(made.json.pack).toMatchObject({ slug: "lumen", name: "Lumen", logos: 0, styles: [] });
+    expect((await user("POST", "/api/brands", { name: "lumen" })).json.message).toMatch(/already a brand pack called Lumen/);
+
+    expect((await user("POST", "/api/brands/lumen/add", { path: "light/logo.svg", data: b64("<svg/>") })).json).toEqual({ kind: "logo", name: "logo" });
+    expect((await user("POST", "/api/brands/lumen/add", { path: "dark/logo.svg", data: b64("<svg/>") })).status).toBe(200);
+    expect((await user("POST", "/api/brands/lumen/add", { path: "Inter-Bold.ttf", data: b64("font") })).json.kind).toBe("font");
+    expect((await user("POST", "/api/brands/lumen/add", { path: "Brand book.pdf", data: b64("%PDF") })).json.kind).toBe("doc");
+    expect((await user("POST", "/api/brands/lumen/add", { path: "photo.jpg", data: b64("x") })).status).toBe(400);
+    expect((await user("POST", "/api/brands/lumen/add", { path: "../../logo.svg", data: b64("x") })).status).toBe(400);
+    expect((await agent("POST", "/api/brands/lumen/add", { path: "mark.svg", data: b64("x") })).status).toBe(403);
+    expect((await user("POST", "/api/brands/nope/add", { path: "mark.svg", data: b64("x") })).status).toBe(404);
+
+    const pack = await readPack("lumen");
+    expect(pack!.logos.map((l) => [l.file, l.on])).toEqual([["files/light-logo.svg", "light"], ["files/dark-logo.svg", "dark"]]);
+    expect(pack!.type[0]).toMatchObject({ family: "Inter", file: "files/Inter-Bold.ttf" });
+    expect(pack!.guidelines[0]).toEqual({ name: "Brand book.pdf", file: "files/Brand_book.pdf" });
+    expect(await realPackFile("lumen", "files/Brand_book.pdf")).toMatch(/Brand_book\.pdf$/);
+    // The same path twice keeps both.
+    await user("POST", "/api/brands/lumen/add", { path: "light/logo.svg", data: b64("<svg v2/>") });
+    expect((await readPack("lumen"))!.logos.map((l) => l.file)).toContain("files/light-logo-2.svg");
   });
 });

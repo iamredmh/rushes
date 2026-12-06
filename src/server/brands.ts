@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, resolve, sep } from "node:path";
-import { BRAND_OFFERS_MAX, BRAND_OFFER_EXT, BRAND_SLUG_RE, BrandPackSchema, brandLabel, brandLine, brandRules, offerLabel, type BrandOffer, type BrandOfferKind, type BrandPack, type BrandStyle, type ProjectBrand, type ResolvedBrand } from "../core/brand.js";
+import { BRAND_DESK_FILE_MAX, BRAND_FOLDER_DEPTH, BRAND_FOLDER_MAX_FILES, BRAND_OFFERS_MAX, BRAND_OFFER_EXT, BRAND_PACK_LIMITS, BRAND_SKIP_DIRS, BRAND_SLUG_RE, brandFileKind, brandPathReached, type BrandFileKind, BrandPackSchema, brandLabel, brandLine, brandRules, offerLabel, type BrandOffer, type BrandOfferKind, type BrandPack, type BrandStyle, type ProjectBrand, type ResolvedBrand } from "../core/brand.js";
 import { fromManifestPath } from "../core/paths.js";
 import { RUSHES_DIR } from "../core/store.js";
 import { NotFoundError, RushesError } from "../core/errors.js";
@@ -188,16 +188,51 @@ export function packSummary(p: BrandPack) {
 // §46.6: Make from a folder. Copies in what it recognises from a brand folder (anyone's): logos (SVG or PNG with logo,
 // mark or wordmark in the name), fonts, and Markdown or PDF guidelines. No brand-specific reading: colours, type and a
 // first style are left for the user, or for the agent, which reads the guidelines and offers them.
-const LOGO = /(logo|mark|wordmark|lockup)/i;
-const FONT_EXT = /\.(ttf|otf|woff2?)$/i;
-const DOC_EXT = /\.(md|pdf)$/i;
-const IMPORT_MAX_FILES = 200;
+const IMPORT_MAX_FILES = BRAND_FOLDER_MAX_FILES;
 const IMPORT_MAX_BYTES = 50 * 1024 * 1024;
-const SKIP_DIRS = new Set(["node_modules", ".git", ".rushes", "renders", "out", "dist"]);
+const SKIP_DIRS = new Set(BRAND_SKIP_DIRS);
 
 export function slugOf(name: string): string {
   const s = name.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
   return BRAND_SLUG_RE.test(s) ? s : "brand";
+}
+
+/** Lists a recognised file in the pack: a logo (which ground it suits, from its path), a font (its family), a guideline. */
+function addEntry(pack: BrandPack, rel: string, kind: BrandFileKind, file: string): string {
+  const label = basename(rel, extname(rel));
+  if (kind === "logo") pack.logos.push({ name: label.slice(0, 120), file, on: /dark|white|reverse|knock/i.test(rel) ? "dark" : /light|black|ink/i.test(rel) ? "light" : "any" });
+  else if (kind === "font") pack.type.push({ role: label.slice(0, 120), family: label.replace(/[-_](regular|bold|medium|light|italic|semibold|black|thin|variable|vf).*$/i, "").replace(/[-_]/g, " ").slice(0, 120) || label, file });
+  else pack.guidelines.push({ name: basename(rel).slice(0, 120), file });
+  return label;
+}
+
+/** §46.6 from the desk: a new, empty pack with just its name. Its files come one at a time (addPackFile). */
+export async function makePack(name: string, env?: NodeJS.ProcessEnv): Promise<BrandPack> {
+  const clean = name.trim().slice(0, 120);
+  if (!clean) throw new RushesError("Give the brand a name.", 400, "invalid");
+  const slug = slugOf(clean);
+  const old = await readPack(slug, env);
+  if (old) throw new RushesError(`There's already a brand pack called ${old.name}. Choose another name.`, 409, "exists");
+  return writePack(BrandPackSchema.parse({ schema: 1, slug, name: clean }), {}, env);
+}
+
+/** One file from a folder chosen in the desk, by its path inside that folder: a logo, a font or a guideline, or refused. */
+export async function addPackFile(slug: string, rel: string, data: Uint8Array, env?: NodeJS.ProcessEnv): Promise<{ kind: BrandFileKind; name: string }> {
+  const pack = await readPack(slug, env);
+  if (!pack) throw new NotFoundError("brand pack", slug);
+  const kind = brandFileKind(rel);
+  if (!kind || !brandPathReached(rel)) throw new RushesError(`"${rel}" isn't a logo, font or guideline Rushes takes.`, 400, "invalid");
+  if (data.length > BRAND_DESK_FILE_MAX) throw new RushesError(`"${rel}" is over ${BRAND_DESK_FILE_MAX / 1024 / 1024} MB.`, 413, "too_big");
+  const held = kind === "logo" ? pack.logos : kind === "font" ? pack.type : pack.guidelines;
+  if (held.length >= BRAND_PACK_LIMITS[kind]) throw new RushesError(`${pack.name} already has ${BRAND_PACK_LIMITS[kind]} of those.`, 409, "full");
+  // Flat under files/, unique against what the pack already has: logos/dark/mark.svg and logos/light/mark.svg both stay.
+  const have = new Set([...pack.logos, ...pack.type, ...pack.guidelines].map((x) => x.file?.slice("files/".length)));
+  const base = rel.split(/[\\/]/).filter(Boolean).join("-").replace(/[^\w.-]/g, "_");
+  let n = base;
+  for (let i = 2; have.has(n) || existsSync(join(packDir(slug, env), "files", n)); i++) n = base.replace(/(\.\w+)?$/, `-${i}$1`);
+  const name = addEntry(pack, rel, kind, `files/${n}`);
+  await writePack(pack, { [n]: data }, env);
+  return { kind, name };
 }
 
 export interface ImportResult {
@@ -214,7 +249,7 @@ export async function importBrandFolder(folder: string, opts: { name?: string; s
   const found: { abs: string; rel: string; kind: "logo" | "font" | "doc" }[] = [];
   const skipped: string[] = [];
   const walk = async (dir: string, depth: number): Promise<void> => {
-    if (depth > 3 || found.length >= IMPORT_MAX_FILES) return;
+    if (depth > BRAND_FOLDER_DEPTH || found.length >= IMPORT_MAX_FILES) return;
     let entries;
     try {
       entries = await readdir(dir, { withFileTypes: true });
@@ -229,8 +264,7 @@ export async function importBrandFolder(folder: string, opts: { name?: string; s
         continue;
       }
       if (!e.isFile()) continue;
-      const ext = extname(e.name).toLowerCase();
-      const kind = FONT_EXT.test(ext) ? "font" : DOC_EXT.test(ext) ? "doc" : (ext === ".svg" || ext === ".png") && LOGO.test(e.name) ? "logo" : null;
+      const kind = brandFileKind(e.name);
       if (!kind) continue;
       if ((await lstat(abs)).size > IMPORT_MAX_BYTES) {
         skipped.push(relative(folder, abs));
@@ -259,15 +293,11 @@ export async function importBrandFolder(folder: string, opts: { name?: string; s
   for (const f of found) {
     const n = flat(f.rel);
     files[n] = await read(f.abs);
-    const file = `files/${n}`;
-    const label = basename(f.rel, extname(f.rel));
-    if (f.kind === "logo") pack.logos.push({ name: label.slice(0, 120), file, on: /dark|white|reverse|knock/i.test(f.rel) ? "dark" : /light|black|ink/i.test(f.rel) ? "light" : "any" });
-    else if (f.kind === "font") pack.type.push({ role: label.slice(0, 120), family: label.replace(/[-_](regular|bold|medium|light|italic|semibold|black|thin|variable|vf).*$/i, "").replace(/[-_]/g, " ").slice(0, 120) || label, file });
-    else pack.guidelines.push({ name: basename(f.rel).slice(0, 120), file });
+    addEntry(pack, f.rel, f.kind, `files/${n}`);
   }
-  pack.logos = pack.logos.slice(0, 40);
-  pack.type = pack.type.slice(0, 20);
-  pack.guidelines = pack.guidelines.slice(0, 40);
+  pack.logos = pack.logos.slice(0, BRAND_PACK_LIMITS.logo);
+  pack.type = pack.type.slice(0, BRAND_PACK_LIMITS.font);
+  pack.guidelines = pack.guidelines.slice(0, BRAND_PACK_LIMITS.doc);
   const keep = new Set([...pack.logos, ...pack.type, ...pack.guidelines].map((x) => x.file?.slice("files/".length)));
   for (const k of Object.keys(files)) if (!keep.has(k)) delete files[k];
   const saved = await writePack(pack, files, env);

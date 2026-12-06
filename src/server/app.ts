@@ -76,8 +76,8 @@ import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js"
 import { VERSION } from "../version.js";
 import { deskRunning, forgetDesk, listDesks } from "./desks.js";
 import { KIT_EXT, importKit, makeKit, planKit, readHistory, undoKitChanges } from "./kits.js";
-import { brandForAgent, brandForPrompt, declineOffer, slugOf, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
-import { BRAND_OFFER_KINDS, brandLabel, brandRules, offerLabel } from "../core/brand.js";
+import { addPackFile, brandForAgent, brandForPrompt, declineOffer, makePack, slugOf, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
+import { BRAND_DESK_FILE_MAX, BRAND_OFFER_KINDS, brandLabel, brandRules, offerLabel } from "../core/brand.js";
 import { PIN_TEXT_MAX, cleanLink, measuredLine, referencesLine, refsFor, studyPrompt, type Reference } from "../core/references.js";
 import { CHUNK_MAX_BYTES, RefMeasurer, allShotFrames, copyInReference, newPinId, refFilePath, removeRefFiles, shotFrame, startUpload, usage as refsUsage, writeChunk } from "./references.js";
 import { ensureServer } from "../mcp/ensure.js";
@@ -1298,6 +1298,21 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   // For the agent: the pack and style with every file as an absolute path (rushes_get_brand).
   app.get("/api/brand/agent", async (c) => c.json(brandForAgent(await projectBrand(store))));
   app.get("/api/brands", async (c) => c.json({ packs: (await listPacks()).map(packSummary) }));
+  // §46.6 from the desk: Make a brand pack. The user names it, then the desk sends the logos, fonts and guidelines it
+  // recognised in a folder they chose, one file per request. The agent makes packs with the CLI's folder import instead.
+  const packUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user makes a brand pack here. Use rushes brand import <folder> instead.", 403, "user_only");
+  };
+  app.post("/api/brands", async (c) => {
+    packUser(c);
+    const b = await body(c, z.object({ name: z.string().max(200) }));
+    return c.json({ pack: packSummary(await makePack(b.name)) }, 201);
+  });
+  app.post("/api/brands/:pack/add", async (c) => {
+    packUser(c);
+    const b = await body(c, z.object({ path: z.string().min(1).max(300), data: z.string().max(Math.ceil(BRAND_DESK_FILE_MAX / 3) * 4 + 4) }));
+    return c.json(await addPackFile(c.req.param("pack"), b.path, Buffer.from(b.data, "base64")));
+  });
   app.get("/api/brands/:pack", async (c) => {
     const pack = await readPack(c.req.param("pack"));
     if (!pack) throw new NotFoundError("brand pack", c.req.param("pack"));
