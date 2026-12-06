@@ -16,6 +16,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -50,6 +51,9 @@ const LinkPort = 46580
 // ControlFile, in --dir, tells this computer's Rushes where the helper listens and the token it wants.
 const ControlFile = "control.json"
 
+// CommandFile, in --dir, is how to run Rushes (a JSON list: the program, then its arguments). Rushes writes it.
+const CommandFile = "command.json"
+
 type control struct {
 	PID     int    `json:"pid"`
 	Port    int    `json:"port"`
@@ -74,7 +78,7 @@ type helper struct {
 func main() {
 	dir := flag.String("dir", "", "folder for the helper's Tailscale identity and control.json (0700)")
 	name := flag.String("name", "", "name to join the account under; must start rushes-")
-	rushes := flag.String("rushes", "", `the command that runs Rushes, as a JSON array, e.g. ["/usr/bin/node","/…/cli/index.js"]`)
+	rushes := flag.String("rushes", "", `the command that runs Rushes, as a JSON array (default: <dir>/command.json, which Rushes writes)`)
 	controlURL := flag.String("control-url", "", "Tailscale control server (tests only)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
@@ -82,13 +86,15 @@ func main() {
 		fmt.Println(version)
 		return
 	}
-	if *dir == "" || !strings.HasPrefix(*name, NodePrefix) || *rushes == "" {
-		fmt.Fprintln(os.Stderr, "usage: rushes-link --dir DIR --name rushes-NAME --rushes '[\"node\",\"cli.js\"]'")
+	if *dir == "" || !strings.HasPrefix(*name, NodePrefix) {
+		fmt.Fprintln(os.Stderr, "usage: rushes-link --dir DIR --name rushes-NAME [--rushes '[\"node\",\"cli.js\"]']")
 		os.Exit(2)
 	}
 	var cmd []string
-	if err := json.Unmarshal([]byte(*rushes), &cmd); err != nil || len(cmd) == 0 {
-		log.Fatalf("--rushes must be a JSON array of strings: %v", err)
+	if *rushes != "" {
+		if err := json.Unmarshal([]byte(*rushes), &cmd); err != nil || len(cmd) == 0 {
+			log.Fatalf("--rushes must be a JSON array of strings: %v", err)
+		}
 	}
 	if err := os.MkdirAll(*dir, 0o700); err != nil {
 		log.Fatal(err)
@@ -213,6 +219,10 @@ func (h *helper) serveTailnet(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/host/desks":
 		h.runRushes(w, ctx, "host-desks")
 	case r.Method == http.MethodPost && len(parts) == 4 && parts[0] == "host" && parts[1] == "desks" && (parts[3] == "start" || parts[3] == "stop"):
+		if !deskID(parts[2]) {
+			fail(w, http.StatusBadRequest, "not a desk id")
+			return
+		}
 		h.runRushes(w, ctx, "host-"+parts[3], parts[2])
 	case r.Method == http.MethodGet && len(parts) == 2 && parts[0] == "desk":
 		h.streamIn(w, r, parts[1])
@@ -232,11 +242,32 @@ func (h *helper) runRushes(w http.ResponseWriter, ctx context.Context, what stri
 	_, _ = w.Write(out)
 }
 
+// command is how to run Rushes: --rushes when given, else <dir>/command.json, read each time, so a Rushes that has
+// moved (an npx cache cleared, an upgrade) is found again as soon as any Rushes on this computer rewrites the file.
+func (h *helper) command() ([]string, error) {
+	if len(h.rushes) > 0 {
+		return h.rushes, nil
+	}
+	b, err := os.ReadFile(filepath.Join(h.dir, CommandFile))
+	if err != nil {
+		return nil, errors.New("Rushes hasn't said how to run it here yet: open any Rushes desk on this computer")
+	}
+	var cmd []string
+	if err := json.Unmarshal(b, &cmd); err != nil || len(cmd) == 0 {
+		return nil, errors.New(CommandFile + " isn't a list of strings")
+	}
+	return cmd, nil
+}
+
 func (h *helper) rushesJSON(ctx context.Context, what string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	argv := append(append(append([]string{}, h.rushes[1:]...), "link", what), args...)
-	cmd := exec.CommandContext(ctx, h.rushes[0], argv...)
+	rushes, err := h.command()
+	if err != nil {
+		return nil, err
+	}
+	argv := append(append(append([]string{}, rushes[1:]...), "link", what), args...)
+	cmd := exec.CommandContext(ctx, rushes[0], argv...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -341,7 +372,7 @@ func closeWrite(c net.Conn) {
 // ---- the local side: this computer's Rushes, with the token ----
 
 func (h *helper) serveControl(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Authorization") != "Bearer "+h.token {
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+h.token)) != 1 {
 		fail(w, http.StatusUnauthorized, "wrong token")
 		return
 	}
@@ -355,6 +386,10 @@ func (h *helper) serveControl(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "remote" && parts[2] == "desks":
 		h.remote(w, ctx, parts[1], http.MethodGet, "/host/desks")
 	case r.Method == http.MethodPost && len(parts) == 5 && parts[0] == "remote" && parts[2] == "desks" && (parts[4] == "start" || parts[4] == "stop"):
+		if !deskID(parts[3]) {
+			fail(w, http.StatusBadRequest, "not a desk id")
+			return
+		}
 		h.remote(w, ctx, parts[1], http.MethodPost, "/host/desks/"+parts[3]+"/"+parts[4])
 	case r.Method == http.MethodPost && r.URL.Path == "/forward":
 		h.forward(w, r)

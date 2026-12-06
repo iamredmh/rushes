@@ -20,6 +20,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { RushesError } from "../core/errors.js";
+import { ProjectIdSchema } from "../core/schema.js";
 import { renameRetry } from "../core/fsRetry.js";
 import { ensureServer } from "../mcp/ensure.js";
 import { buildFolder, cacheDir, FETCH_MS, finishBuild, isReady, READY, removeTree, sweepBuilds, withFetchLock } from "../tools/cache.js";
@@ -40,7 +41,7 @@ export const linkFile = (env: NodeJS.ProcessEnv = process.env) => join(userConfi
 // ---- the settings file ----
 
 const RemoteDeskSchema = z.object({
-  id: z.string().min(1).max(64),
+  id: ProjectIdSchema,
   name: z.string().min(1).max(300),
   films: z.number().int().nonnegative().default(0),
   running: z.boolean().default(false),
@@ -273,10 +274,29 @@ export async function helperUp(env: NodeJS.ProcessEnv = process.env): Promise<Co
   }
 }
 
-/** The arguments the helper runs with, here or from the login service. */
+/** The arguments the helper runs with, here or from the login service. How to run Rushes isn't one: it's in command.json. */
 export function helperArgs(env: NodeJS.ProcessEnv = process.env): string[] {
+  return ["--dir", linkDir(env), "--name", nodeName(thisComputer().name)];
+}
+
+/**
+ * Tells the helper how to run this Rushes (<link dir>/command.json, read each time it asks). Written when the helper is
+ * started and whenever a desk starts with the add-on on, so a Rushes that moved (an npx cache cleared, an upgrade) is
+ * found again, by the login service's helper too.
+ */
+export async function writeLinkCommand(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const dir = linkDir(env);
+  await mkdir(dir, { recursive: true, mode: 0o700 });
   const cli = fileURLToPath(new URL("../cli/index.js", import.meta.url));
-  return ["--dir", linkDir(env), "--name", nodeName(thisComputer().name), "--rushes", JSON.stringify([process.execPath, cli])];
+  const path = join(dir, "command.json");
+  const tmp = `${path}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify([process.execPath, cli]), { encoding: "utf8", mode: 0o600 });
+  await renameRetry(tmp, path);
+}
+
+/** A desk started: with the add-on on, refresh command.json. Never throws. */
+export async function linkDeskStarted(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  if ((await readLinkFile(env)).on) await writeLinkCommand(env).catch(() => undefined);
 }
 
 /** Starts the helper (fetching it first if need be) unless one is running. Resolves once it answers. */
@@ -287,6 +307,7 @@ export async function startHelper(env: NodeJS.ProcessEnv = process.env): Promise
   const dir = linkDir(env);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await chmod(dir, 0o700).catch(() => undefined);
+  await writeLinkCommand(env);
   const log = openSync(join(dir, "helper.log"), "a");
   try {
     const child = spawn(bin, helperArgs(env), { detached: true, stdio: ["ignore", log, log], windowsHide: true, env });
@@ -398,7 +419,7 @@ export async function setLinkService(env: NodeJS.ProcessEnv, on: boolean, runner
   if (on) {
     if (!(await readLinkFile(env)).on) throw new RushesError("Turn Other computers on first.", 409, "link_off");
     await fetchHelper(env);
-    await mkdir(linkDir(env), { recursive: true, mode: 0o700 });
+    await writeLinkCommand(env);
     const ctl = await helperUp(env);
     if (ctl && s.start.length) {
       await call(ctl, "POST", "/quit", {}).catch(() => undefined);
@@ -497,8 +518,15 @@ export async function forgetComputer(env: NodeJS.ProcessEnv, id: string): Promis
   });
 }
 
+/** A desk id as Rushes makes them; anything else (an option, a path) is refused before it reaches a command line or URL. */
+function deskId(id: string): string {
+  if (!ProjectIdSchema.safeParse(id).success) throw new RushesError("That isn't a desk id.", 400, "invalid");
+  return id;
+}
+
 /** Opens a desk on another computer: starts it there if need be, then a local port streams to it. */
 export async function openRemoteDesk(env: NodeJS.ProcessEnv, computer: string, id: string): Promise<{ id: string; url: string; on: string }> {
+  deskId(id);
   const ctl = await helperUp(env);
   if (!ctl) throw new RushesError("Other computers isn't running here. Turn it on in Settings.", 409, "link_off");
   const c = encodeURIComponent(computer);
@@ -510,6 +538,7 @@ export async function openRemoteDesk(env: NodeJS.ProcessEnv, computer: string, i
 }
 
 export async function stopRemoteDesk(env: NodeJS.ProcessEnv, computer: string, id: string): Promise<{ id: string; stopped: boolean }> {
+  deskId(id);
   const ctl = await helperUp(env);
   if (!ctl) throw new RushesError("Other computers isn't running here. Turn it on in Settings.", 409, "link_off");
   const r = await call<{ stopped?: boolean }>(ctl, "POST", `/remote/${encodeURIComponent(computer)}/desks/${encodeURIComponent(id)}/stop`, {}, 30_000);
@@ -528,6 +557,7 @@ export async function hostDesks(env: NodeJS.ProcessEnv = process.env): Promise<{
 
 /** Starts a desk here for another computer, with no idle shutdown, and says its port. */
 export async function hostStart(id: string, env: NodeJS.ProcessEnv = process.env): Promise<{ id: string; port: number }> {
+  deskId(id);
   const d = (await listDesks({ env })).find((x) => x.id === id);
   if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
   if (d.missing) throw new RushesError(`The project folder isn't there any more: ${d.root}`, 409, "missing");
@@ -537,6 +567,7 @@ export async function hostStart(id: string, env: NodeJS.ProcessEnv = process.env
 }
 
 export async function hostStop(id: string, env: NodeJS.ProcessEnv = process.env): Promise<{ id: string; stopped: boolean }> {
+  deskId(id);
   const d = (await listDesks({ env })).find((x) => x.id === id);
   if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
   const port = await deskRunning(d.root);

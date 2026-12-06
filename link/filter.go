@@ -37,6 +37,20 @@ func allowed(self tailcfg.UserID, w *apitype.WhoIsResponse) (bool, string) {
 	return true, ""
 }
 
+// deskID says whether s can be a desk's id: what Rushes makes (letters, digits, _ and -), never something the Rushes
+// command line would read as an option.
+func deskID(s string) bool {
+	if s == "" || len(s) > 64 || s[0] == '-' {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
 // peerListed says whether a peer shows under Your other computers: the same rule, read from status instead of WhoIs.
 func peerListed(self tailcfg.UserID, p *ipnstate.PeerStatus) bool {
 	if self == 0 || p == nil || p.UserID != self || !strings.HasPrefix(p.HostName, NodePrefix) {

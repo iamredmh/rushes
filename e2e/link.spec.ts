@@ -76,7 +76,7 @@ test("Settings › Other computers: turn on, sign in, see and forget a computer,
 
   await writeFile(join(linkDir(opened), "fake.json"), JSON.stringify({
     peers: [{ id: "n1", host: "rushes-studio-mac", online: true }],
-    desks: { n1: { computer: { name: "Studio Mac", kind: "desktop" }, desks: [{ id: "aa11bb22", name: "Teaser", films: 1, running: true, port: 4590, changedAt: new Date().toISOString() }] } },
+    desks: { n1: { computer: { name: "Studio Mac", kind: "desktop" }, desks: [{ id: "aa22bb33", name: "Teaser", films: 1, running: true, port: 4590, changedAt: new Date().toISOString() }] } },
   }));
   // The list is read when the page shows; going away and back reads it again.
   await dialog.getByRole("button", { name: "Brand packs" }).click();
@@ -124,6 +124,12 @@ test("the Desks menu lists the other computers; a desk opened from one names it"
   await expect(page).toHaveURL(rushes.url);
   await expect(page.locator(".proj .pon")).toHaveText("on Red's MacBook Pro");
   await expect(page.getByRole("button", { name: /, on Red's MacBook Pro\. Desks on this computer$/ })).toBeVisible();
+  // Its menu now lists that computer's projects, headed with its name, and offers no other computers from there.
+  await page.getByRole("button", { name: /Desks on this computer$/ }).click();
+  const there = page.getByRole("menu", { name: "Desks on this computer" });
+  await expect(there.locator(".hd").first()).toHaveText("Red's MacBook Pro");
+  await expect(there.getByRole("group")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const calls = await readFile(join(linkDir(opened), "fake-calls.log"), "utf8");
   expect(calls).toContain(`POST /remote/n1/desks/${projectOf(opened)}/start`);
 });

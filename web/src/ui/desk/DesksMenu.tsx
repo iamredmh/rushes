@@ -3,7 +3,8 @@
 // Each row's second button stops a running desk or forgets a stopped one. This desk's own row is ticked and has neither.
 // §45.3: with Other computers on, each linked computer follows as a group: online ones open their desks here through
 // the link (started there first if need be), offline ones keep their last projects, greyed, with when they were seen.
-// A desk opened from another computer names it beside the project ("on Mac mini").
+// A desk opened from another computer names it beside the project ("on Mac mini"); its menu then lists that computer's
+// projects to read only, since their ports are that computer's, not this one's.
 import { useState } from "preact/hooks";
 import { api, ApiError } from "../../api.js";
 import { Icon } from "../Icon.js";
@@ -77,9 +78,10 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
   const [error, setError] = useState<string | null>(null);
   const rows = desks ?? [];
   // Every focusable button in order: each desk's open button, then its second button where it has one.
+  const shown = ON ? [] : computers;
   const items: Item[] = [
-    ...rows.map((d): Item => ({ kind: "here", d, second: d.id !== projectId })),
-    ...computers.flatMap((c) => c.desks.map((d): Item => ({ kind: "remote", c, d, second: c.online && d.running }))),
+    ...rows.map((d): Item => ({ kind: "here", d, second: !ON && d.id !== projectId })),
+    ...shown.flatMap((c) => c.desks.map((d): Item => ({ kind: "remote", c, d, second: c.online && d.running }))),
   ];
   const slots: number[] = [];
   let n = 0;
@@ -107,11 +109,11 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
     else location.assign(url);
   };
   const open = async (d: DeskRow, newTab: boolean) => {
-    if (d.id === projectId || d.missing) return;
+    if (d.id === projectId || d.missing || ON) return;
     if (d.running && d.port) return go(deskUrl(d.port), newTab);
     setBusy(d.id);
     try {
-      const r = await api.post<{ url: string }>(`/api/desks/${d.id}/start`);
+      const r = await api.post<{ url: string }>(`/api/desks/${encodeURIComponent(d.id)}/start`);
       go(r.url.endsWith("/") ? r.url : `${r.url}/`, newTab);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't start that desk.");
@@ -123,7 +125,7 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
     if (!c.online || d.missing) return;
     setBusy(`${c.id}/${d.id}`);
     try {
-      const r = await api.post<{ url: string }>(`/api/desks/${d.id}/start`, { computer: c.id });
+      const r = await api.post<{ url: string }>(`/api/desks/${encodeURIComponent(d.id)}/start`, { computer: c.id });
       go(r.url, newTab);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : `Couldn't open that desk on ${c.name}.`);
@@ -134,7 +136,7 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
   const stopRemote = async (c: ComputerRow, d: RemoteDeskRow) => {
     setBusy(`${c.id}/${d.id}`);
     try {
-      await api.post(`/api/desks/${d.id}/stop`, { computer: c.id });
+      await api.post(`/api/desks/${encodeURIComponent(d.id)}/stop`, { computer: c.id });
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -145,7 +147,7 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
   const second = async (d: DeskRow) => {
     setBusy(d.id);
     try {
-      await api.post(`/api/desks/${d.id}/${d.running ? "stop" : "forget"}`);
+      await api.post(`/api/desks/${encodeURIComponent(d.id)}/${d.running ? "stop" : "forget"}`);
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -180,6 +182,7 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
           {desks === null && <div class="dnote">Looking…</div>}
           {error && <div class="dnote err" role="alert">{error}</div>}
           {desks !== null && rows.length === 0 && !error && <div class="dnote">Only this project so far.</div>}
+          {ON && desks !== null && rows.length > 1 && <div class="dnote">To open another of these, use the Desks menu in a desk on your own computer.</div>}
           {rows.map((d, i) => {
             const at = slots[i];
             const here = d.id === projectId;
@@ -193,7 +196,7 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
                   class="mi"
                   tabIndex={-1}
                   aria-current={here ? "true" : undefined}
-                  disabled={d.missing}
+                  disabled={d.missing || (!!ON && !here)}
                   title={d.root}
                   onClick={(e) => void open(d, e.metaKey || e.ctrlKey)}
                 >
@@ -204,7 +207,7 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
                   </span>
                   <span class={`c fn${d.running && !here ? " run" : ""}`}>{here ? "This desk" : state}</span>
                 </button>
-                {!here && (
+                {!here && !ON && (
                   <button
                     ref={menu.row(at + 1)}
                     type="button"
@@ -222,7 +225,7 @@ export function DesksMenu({ project, projectId }: { project: string; projectId: 
               </div>
             );
           })}
-          {computers.map((c) => (
+          {shown.map((c) => (
             <div class={`dcomputer${c.online ? "" : " off"}`} key={c.id} role="group" aria-label={c.name}>
               <div class="hd dchd">
                 <Icon name={c.kind === "laptop" ? "laptop" : "desktop"} />

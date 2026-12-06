@@ -194,31 +194,31 @@ describe("Other computers over HTTP, with a stand-in helper", () => {
         { id: "n1", host: "rushes-reds-macbook-pro", online: true },
         { id: "n2", host: "rushes-old-imac", online: false, lastSeen: "2026-12-01T10:00:00Z" },
       ],
-      desks: { n1: { computer: { name: "Red's MacBook Pro", kind: "laptop" }, desks: [{ id: "abc12345", name: "Launch", films: 2, running: false, port: null, changedAt: "2026-12-06T09:00:00Z", root: "/Users/x/launch" }] } },
+      desks: { n1: { computer: { name: "Red's MacBook Pro", kind: "laptop" }, desks: [{ id: "abcd2345", name: "Launch", films: 2, running: false, port: null, changedAt: "2026-12-06T09:00:00Z", root: "/Users/x/launch" }] } },
       startPort: 4598,
       forwardTo: 4581,
     }));
     const desks = (await user("GET", "/api/desks")).json;
     expect(desks.link).toEqual({ on: true });
     expect(desks.computers).toMatchObject([
-      { id: "n1", name: "Red's MacBook Pro", kind: "laptop", online: true, desks: [{ id: "abc12345", name: "Launch", films: 2 }] },
+      { id: "n1", name: "Red's MacBook Pro", kind: "laptop", online: true, desks: [{ id: "abcd2345", name: "Launch", films: 2 }] },
       { id: "n2", name: "old-imac", online: false, lastSeen: "2026-12-01T10:00:00Z", desks: [] },
     ]);
     // Where a project lives on the other computer isn't kept here.
     expect(desks.computers[0].desks[0].root).toBeUndefined();
 
-    expect((await agent("POST", "/api/desks/abc12345/start", { computer: "n1" })).status).toBe(403);
-    const opened = await user("POST", "/api/desks/abc12345/start", { computer: "n1" });
-    expect(opened.json).toEqual({ id: "abc12345", url: "http://127.0.0.1:4581/p/abc12345/?on=Red's%20MacBook%20Pro", on: "Red's MacBook Pro" });
-    expect((await user("POST", "/api/desks/abc12345/stop", { computer: "n1" })).json).toEqual({ id: "abc12345", stopped: true });
+    expect((await agent("POST", "/api/desks/abcd2345/start", { computer: "n1" })).status).toBe(403);
+    const opened = await user("POST", "/api/desks/abcd2345/start", { computer: "n1" });
+    expect(opened.json).toEqual({ id: "abcd2345", url: "http://127.0.0.1:4581/p/abcd2345/?on=Red's%20MacBook%20Pro", on: "Red's MacBook Pro" });
+    expect((await user("POST", "/api/desks/abcd2345/stop", { computer: "n1" })).json).toEqual({ id: "abcd2345", stopped: true });
     const calls = await readFile(join(linkDir(), "fake-calls.log"), "utf8");
-    expect(calls).toContain("POST /remote/n1/desks/abc12345/start");
+    expect(calls).toContain("POST /remote/n1/desks/abcd2345/start");
     expect(calls).toContain('POST /forward {"peer":"n1","port":4598}');
 
     // n1 goes offline: it keeps its projects, greyed (not running), with when it was last seen.
     await writeFile(join(linkDir(), "fake.json"), JSON.stringify({ peers: [{ id: "n1", host: "rushes-reds-macbook-pro", online: false, lastSeen: "2026-12-06T11:00:00Z" }] }));
     const later = (await user("GET", "/api/desks")).json.computers;
-    expect(later.find((c: { id: string }) => c.id === "n1")).toMatchObject({ id: "n1", online: false, lastSeen: "2026-12-06T11:00:00Z", desks: [{ id: "abc12345", running: false }] });
+    expect(later.find((c: { id: string }) => c.id === "n1")).toMatchObject({ id: "n1", online: false, lastSeen: "2026-12-06T11:00:00Z", desks: [{ id: "abcd2345", running: false }] });
 
     await user("POST", "/api/link/forget/n2", {});
     expect((await user("GET", "/api/desks")).json.computers.map((c: { id: string }) => c.id)).toEqual(["n1"]);
@@ -251,10 +251,10 @@ describe("Other computers over HTTP, with a stand-in helper", () => {
 
   it("what the helper asks of this computer: its name and its desks, with no paths", async () => {
     const { root } = await tmpProject("film");
-    await recordDesk({ id: "zz112233", name: "Teaser", root, films: 1, port: 4590 });
+    await recordDesk({ id: "zz223344", name: "Teaser", root, films: 1, port: 4590 });
     const got = await hostDesks();
     expect(got.computer.name.length).toBeGreaterThan(0);
-    const d = got.desks.find((x) => x.id === "zz112233");
+    const d = got.desks.find((x) => x.id === "zz223344");
     expect(d).toMatchObject({ name: "Teaser", films: 1, running: false, port: null });
     expect(d).not.toHaveProperty("root");
 
@@ -263,8 +263,10 @@ describe("Other computers over HTTP, with a stand-in helper", () => {
     const err: string[] = [];
     const io: Io = { out: (l) => out.push(l), err: (l) => err.push(l), cwd: root, openBrowser: () => undefined };
     expect(await main(["link", "host-desks"], io)).toBe(0);
-    expect(JSON.parse(out.join("")).desks.some((x: { id: string }) => x.id === "zz112233")).toBe(true);
-    expect(await main(["link", "host-start", "nope"], io)).toBe(1);
+    expect(JSON.parse(out.join("")).desks.some((x: { id: string }) => x.id === "zz223344")).toBe(true);
+    expect(await main(["link", "host-start", "../x"], io)).toBe(1);
+    expect(err.join("\n")).toContain("That isn't a desk id.");
+    expect(await main(["link", "host-start", "nnnn2222"], io)).toBe(1);
     expect(err.join("\n")).toContain("isn't on this computer's list");
   });
 });

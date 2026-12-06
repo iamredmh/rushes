@@ -13,6 +13,7 @@ import { createApp, type AppOptions } from "./app.js";
 import { RenderBoard } from "./renders.js";
 import { removeLock, writeLock } from "./lock.js";
 import { recordDesk, touchDesk } from "./desks.js";
+import { linkDeskStarted } from "./link.js";
 import { watchStore } from "./watch.js";
 import { briefRecords, storyboardRecords } from "./plans.js";
 import { moveToFirstFilmOnce } from "./films.js";
@@ -251,6 +252,8 @@ export async function startServer(rootDir: string, opts: StartOptions = {}): Pro
   const stopWatching = await watchStore(store);
   // §45.1: this computer's list of desks hears about this one, and (at most once a minute) when something in it changes.
   void store.read("project").then((p) => recordDesk({ id, name: p.name, root, films: p.videos.length, port })).catch(() => undefined);
+  // §45.2: with Other computers on, the link helper learns how to run this Rushes (it may have moved since).
+  void linkDeskStarted().catch(() => undefined);
   let lastTouch = Date.now();
   const onChange = (e: ChangeEvent) => {
     if (Date.now() - lastTouch < 60_000) return;

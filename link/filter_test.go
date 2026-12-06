@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	"tailscale.com/client/tailscale/apitype"
@@ -54,6 +55,19 @@ func TestPeerListed(t *testing.T) {
 	} {
 		if peerListed(me, p) {
 			t.Errorf("%s should not be listed", name)
+		}
+	}
+}
+
+func TestDeskID(t *testing.T) {
+	for _, ok := range []string{"nyx7ne2n", "abc_12-3"} {
+		if !deskID(ok) {
+			t.Errorf("%q should be a desk id", ok)
+		}
+	}
+	for _, bad := range []string{"", "--dir", "-x", "a/b", "..", "a b", "a;b", strings.Repeat("a", 65)} {
+		if deskID(bad) {
+			t.Errorf("%q should not be a desk id", bad)
 		}
 	}
 }
