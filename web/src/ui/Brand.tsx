@@ -4,6 +4,7 @@
 // R8); files come with the pack. Templates are someone's HTML, so they only ever show in a sandboxed frame with an opaque
 // origin, no script and no network (§46.2).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { FillAsk, FillReview } from "./BrandFill.js";
 import { MakePack } from "./MakePack.js";
 import type { BrandPack, BrandStyle } from "../../../src/core/brand.js";
 import { api, mediaUrl, projectId } from "../api.js";
@@ -256,7 +257,8 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
     if (!slug || brand?.missing) return;
     api.get<{ pack: BrandPack }>(`/api/brands/${encodeURIComponent(slug)}`).then((r) => setPack(r.pack)).catch((e) => setError((e as Error).message));
   }, [slug, brand?.rev, brand?.missing]);
-  const style = pack?.styles.find((s) => s.slug === brand?.style) ?? null;
+  // A pack with one style needs no style named (as the server reads it, §46.3).
+  const style = pack?.styles.find((s) => s.slug === brand?.style) ?? (pack?.styles.length === 1 && !brand?.style ? pack.styles[0] : null);
   const filmVideo = videos.find((v) => v.id === film) ?? videos[0];
   const cut = latest(filmVideo);
   const still = cut ? mediaUrl(cut.file) : null;
@@ -400,6 +402,11 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
       </header>
 
       <Offers offers={brand?.offers ?? []} toast={toast} />
+      {brand?.fill ? (
+        <FillReview key={brand.fill.at} pack={pack} fill={brand.fill} toast={toast} onDone={(k) => (k?.styleSlug && !style ? void use(pack.slug, k.styleSlug) : onChanged())} />
+      ) : (pack.colours.length === 0 || pack.type.length === 0 || pack.styles.length === 0) ? (
+        <FillAsk pack={{ slug: pack.slug, name: pack.name, guidelines: pack.guidelines.length }} toast={toast} />
+      ) : null}
 
       {style ? (
         <div class="bstagerow">

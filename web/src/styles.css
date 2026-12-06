@@ -1591,7 +1591,9 @@ a.rchip:hover { border-color: var(--accent); color: var(--text); }
 .setsec h2 { margin: 0; font-size: 17px; }
 .setsec .sub { color: var(--text-3); font-size: 13px; margin: 0; }
 .setpacks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.setpacks li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); }
+.setpacks li { display: grid; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); }
+.setpackrow { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.setpackrow .grow { flex: 1; }
 .setpacks .sw { display: inline-flex; gap: 3px; }
 .setpacks .sw i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line-2); }
 .setcard { display: grid; gap: 10px; justify-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--app); }
@@ -1631,3 +1633,21 @@ a.rchip:hover { border-color: var(--accent); color: var(--text); }
 .linkcomps b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .linkcomps .sub.on { color: var(--done-ink); }
 .setsec .sub.err { color: var(--over); }
+
+/* §46.6 Fill it in with the agent */
+.bfill { display: grid; gap: 10px; justify-items: start; }
+.bfill .askagent { justify-self: start; }
+.breview { width: 100%; justify-items: stretch; border-color: var(--accent); }
+.bfillnote { margin: 0; font-size: 13px; color: var(--text-2); }
+.bfillset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bfillset legend { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+.bfillrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bfillrow .input { width: 180px; }
+.bfillrow .input.mono { width: 96px; font-family: var(--mono, ui-monospace, monospace); }
+.bfillrow .input.bad { border-color: var(--over); }
+.bfillrow .why { color: var(--text-3); font-size: 12px; flex: 1 1 200px; }
+.bfillrow.off .bfillsw, .bfillset.off .bfilllines { opacity: .45; }
+.bfillsw { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--line-2); flex: none; }
+.bfilllines { display: grid; gap: 4px; font-size: 12px; color: var(--text-3); }
+.bfilllines textarea { width: min(100%, 560px); font: inherit; font-size: 13px; resize: vertical; }
+.breview .setactions { justify-self: start; }

@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chmod, copyFile, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, resolve, sep } from "node:path";
-import { BRAND_DESK_FILE_MAX, BRAND_FOLDER_DEPTH, BRAND_FOLDER_MAX_FILES, BRAND_OFFERS_MAX, BRAND_OFFER_EXT, BRAND_PACK_LIMITS, BRAND_SKIP_DIRS, BRAND_SLUG_RE, brandFileKind, brandPathReached, type BrandFileKind, BrandPackSchema, brandLabel, brandLine, brandRules, offerLabel, type BrandOffer, type BrandOfferKind, type BrandPack, type BrandStyle, type ProjectBrand, type ResolvedBrand } from "../core/brand.js";
+import { BRAND_DESK_FILE_MAX, BRAND_FOLDER_DEPTH, BRAND_FOLDER_MAX_FILES, BRAND_OFFERS_MAX, BRAND_OFFER_EXT, BRAND_PACK_LIMITS, BRAND_SKIP_DIRS, BRAND_SLUG_RE, BrandFillSchema, BrandStyleSchema, brandFileKind, brandPathReached, type BrandFileKind, type BrandFill, type BrandFillInput, type BrandFillKeep, BrandPackSchema, brandLabel, brandLine, brandRules, offerLabel, type BrandOffer, type BrandOfferKind, type BrandPack, type BrandStyle, type ProjectBrand, type ResolvedBrand } from "../core/brand.js";
 import { fromManifestPath } from "../core/paths.js";
 import { RUSHES_DIR } from "../core/store.js";
 import { NotFoundError, RushesError } from "../core/errors.js";
@@ -181,8 +181,8 @@ export function brandForAgent(b: ResolvedBrand, env?: NodeJS.ProcessEnv) {
 }
 
 /** A pack as the lists show it: its name, styles and how much it holds. */
-export function packSummary(p: BrandPack) {
-  return { slug: p.slug, name: p.name, rev: p.rev, styles: p.styles.map((s) => ({ slug: s.slug, name: s.name })), colours: p.colours, logos: p.logos.length, guidelines: p.guidelines.length };
+export function packSummary(p: BrandPack, env?: NodeJS.ProcessEnv) {
+  return { slug: p.slug, name: p.name, rev: p.rev, styles: p.styles.map((s) => ({ slug: s.slug, name: s.name })), colours: p.colours, type: p.type.length, logos: p.logos.length, guidelines: p.guidelines.length, fill: hasFill(p.slug, env) };
 }
 
 // §46.6: Make from a folder. Copies in what it recognises from a brand folder (anyone's): logos (SVG or PNG with logo,
@@ -462,3 +462,84 @@ export async function declineOffer(store: Store, id: string, env?: NodeJS.Proces
   return { label: offerLabel(offer, pack ? `${pack.name} · ${style?.name ?? offer.style}` : offer.pack) };
 }
 
+
+// §46.6 Fill it in with the agent: the proposal waits in the pack's folder as fill.json, one at a time (a new one
+// replaces it). The user keeps what they want, edited; only then does the pack change.
+const FILL_FILE = "fill.json";
+const fillPath = (slug: string, env?: NodeJS.ProcessEnv) => join(packDir(slug, env), FILL_FILE);
+
+export function hasFill(slug: string, env?: NodeJS.ProcessEnv): boolean {
+  return existsSync(fillPath(slug, env));
+}
+
+export async function readFill(slug: string, env?: NodeJS.ProcessEnv): Promise<BrandFill | null> {
+  try {
+    return BrandFillSchema.parse(JSON.parse(await readFile(fillPath(slug, env), "utf8")));
+  } catch {
+    return null;
+  }
+}
+
+/** A pack for the agent to fill in: what it has, with every file as an absolute path to read. */
+export async function packForAgent(slug: string, env?: NodeJS.ProcessEnv) {
+  const pack = await readPack(slug, env);
+  if (!pack) throw new NotFoundError("brand pack", slug);
+  return {
+    pack: pack.slug,
+    name: pack.name,
+    folder: packDir(pack.slug, env),
+    colours: pack.colours,
+    type: pack.type.map((t) => ({ ...t, path: t.file ? abs(pack, t.file, env) : null })),
+    logos: pack.logos.map((l) => ({ ...l, path: abs(pack, l.file, env) })),
+    guidelines: pack.guidelines.map((g) => ({ ...g, path: abs(pack, g.file, env) })),
+    styles: pack.styles.map((s) => ({ slug: s.slug, name: s.name })),
+    waiting: await readFill(slug, env),
+  };
+}
+
+export async function proposeFill(slug: string, input: BrandFillInput, env?: NodeJS.ProcessEnv): Promise<BrandFill> {
+  const pack = await readPack(slug, env);
+  if (!pack) throw new NotFoundError("brand pack", slug);
+  // A typeface may name one of the pack's own font files, never anything else.
+  for (const t of input.type) if (t.file && !pack.type.some((x) => x.file === t.file)) throw new RushesError(`"${t.file}" isn't one of ${pack.name}'s fonts. Leave file out, or use a file from rushes_get_brand.`, 400, "invalid");
+  const fill = BrandFillSchema.parse({ ...input, pack: slug, at: new Date().toISOString() });
+  await writeAtomic(fillPath(slug, env), `${JSON.stringify(fill, null, 2)}\n`);
+  return fill;
+}
+
+export async function declineFill(slug: string, env?: NodeJS.ProcessEnv): Promise<void> {
+  if (!hasFill(slug, env)) throw new NotFoundError("proposal for", slug);
+  await rm(fillPath(slug, env), { force: true });
+}
+
+/** Saves what the user kept: colours (same hex is the same colour), typefaces (by font file, else by role), a new style. */
+export async function keepFill(slug: string, kept: BrandFillKeep, env?: NodeJS.ProcessEnv): Promise<{ pack: BrandPack; colours: number; type: number; style: string | null; styleSlug: string | null }> {
+  const pack = await readPack(slug, env);
+  if (!pack) throw new NotFoundError("brand pack", slug);
+  if (!hasFill(slug, env)) throw new NotFoundError("proposal for", slug);
+  for (const c of kept.colours) {
+    const same = pack.colours.find((x) => x.hex.toLowerCase() === c.hex.toLowerCase());
+    if (same) same.name = c.name;
+    else pack.colours.push({ name: c.name, hex: c.hex.toUpperCase() });
+  }
+  for (const t of kept.type) {
+    if (t.file && !pack.type.some((x) => x.file === t.file)) throw new RushesError(`"${t.file}" isn't one of ${pack.name}'s fonts.`, 400, "invalid");
+    const same = t.file ? pack.type.find((x) => x.file === t.file) : pack.type.find((x) => x.role.toLowerCase() === t.role.toLowerCase());
+    if (same) Object.assign(same, { role: t.role, family: t.family });
+    else pack.type.push({ role: t.role, family: t.family, ...(t.file ? { file: t.file } : {}) });
+  }
+  let style: string | null = null;
+  let styleSlug: string | null = null;
+  if (kept.style) {
+    const taken = new Set(pack.styles.map((s) => s.slug));
+    const base = slugOf(kept.style.name);
+    let s = base;
+    for (let i = 2; taken.has(s); i++) s = `${base.slice(0, 60)}-${i}`;
+    pack.styles.push(BrandStyleSchema.parse({ slug: s, name: kept.style.name, rules: kept.style.rules, motion: kept.style.motion }));
+    style = kept.style.name;
+    styleSlug = s;
+  }
+  const saved = await writePack(BrandPackSchema.parse(pack), {}, env);
+  await rm(fillPath(slug, env), { force: true });
+  return { pack: saved, colours: kept.colours.length, type: kept.type.length, style, styleSlug };
+}

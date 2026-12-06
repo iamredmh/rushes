@@ -170,3 +170,75 @@ test("Settings › Brand packs: Make a brand pack with no folder starts it empty
     }
   }
 });
+
+test("Fill it in with your agent: the proposal arrives on the Brand page, is edited, and only what's ticked is saved", async ({ page, rushes, context, browserName }) => {
+  const project = new URL(rushes.url).pathname.split("/")[2];
+  const asUser = { "x-rushes-project": project };
+  await rushes.api("POST", "/api/brands", { name: "Lumen" }, asUser);
+  await rushes.api("POST", "/api/brands/lumen/add", { path: "guidelines.md", data: Buffer.from("# Lumen").toString("base64") }, asUser);
+  await rushes.api("PUT", "/api/brand", { pack: "lumen" }, asUser);
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await workspaceTab(page, "Assets").click();
+  await page.locator(".afolder-btn.abrand").click();
+
+  const ask = page.getByRole("region", { name: "Fill it in with your agent" });
+  await expect(ask).toContainText("Your agent reads Lumen's guidelines and proposes its colours, type and a first style.");
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await ask.getByRole("button", { name: "Copy prompt for your agent" }).click();
+    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    expect(prompt).toContain('Fill in the Lumen brand pack in Rushes. Read it with rushes_get_brand (pack "lumen")');
+    expect(prompt).toContain("rushes_propose_brand");
+  }
+
+  // The agent proposes (no project header: it's the agent).
+  await rushes.api("POST", "/api/brands/lumen/fill", {
+    colours: [{ name: "Ink", hex: "#1C1917", why: "Colour page" }, { name: "Signal", hex: "#2B69F6" }],
+    type: [{ role: "Headings", family: "Sans Display" }],
+    style: { name: "Demo video", rules: ["One idea per shot."], motion: ["Ease out."] },
+    note: "Nothing on captions.",
+  });
+  const review = page.getByRole("region", { name: "Your agent's proposal for Lumen" });
+  await expect(review.getByRole("heading")).toHaveText("Your agent proposes 2 colours, 1 typeface and a Demo video style for Lumen");
+  await expect(review).toContainText("Not in the guidelines: Nothing on captions.");
+  await expect(ask).toHaveCount(0);
+
+  await review.getByLabel("Keep Signal").uncheck();
+  await review.getByLabel("Ink hex").fill("#1C19");
+  await expect(review.getByRole("button", { name: "Save what's ticked" })).toBeDisabled();
+  await review.getByLabel("Ink hex").fill("#111111");
+  await review.getByLabel("Style name").fill("Product demo");
+  await review.getByRole("button", { name: "Save what's ticked" }).click();
+  await expect(page.locator(".toast").last()).toContainText("Saved to Lumen: 1 colour, 1 typeface and a Product demo style");
+  await expect(review).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ink, #111111. Copy" })).toBeVisible();
+  // The project named only the pack: the style kept here becomes its style, and the page shows it working.
+  await expect(page.locator(".bstagerow")).toBeVisible();
+  expect((await rushes.api("GET", "/api/brand", undefined, asUser)).style).toBe("product-demo");
+
+  const pack = JSON.parse(await readFile(join(dirname(rushes.root), "config", "rushes", "brands", "lumen", "pack.json"), "utf8"));
+  expect(pack.colours).toEqual([{ name: "Ink", hex: "#111111" }]);
+  expect(pack.type).toEqual([{ role: "Headings", family: "Sans Display" }]);
+  expect(pack.styles.map((s: { name: string; rules: string[] }) => [s.name, s.rules])).toEqual([["Product demo", ["One idea per shot."]]]);
+});
+
+test("Settings › Brand packs: Fill it in waits for the agent's proposal, shows it, and No thanks drops it", async ({ page, rushes }) => {
+  const asUser = { "x-rushes-project": new URL(rushes.url).pathname.split("/")[2] };
+  await rushes.api("POST", "/api/brands", { name: "Aster" }, asUser);
+  await page.goto(rushes.url);
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Brand packs" }).click();
+  await dialog.getByRole("button", { name: "Fill it in" }).click();
+  await expect(dialog.getByRole("region", { name: "Fill it in with your agent" })).toContainText("Aster has no guidelines yet, so your agent will ask you where they are");
+  await rushes.api("POST", "/api/brands/aster/fill", { colours: [{ name: "Night", hex: "#0B0B10" }] });
+  const review = dialog.getByRole("region", { name: "Your agent's proposal for Aster" });
+  await expect(review).toContainText("Your agent proposes 1 colour for Aster", { timeout: 10_000 });
+  await review.getByRole("button", { name: "No thanks" }).click();
+  await expect(page.locator(".toast").last()).toContainText("Not saved");
+  await expect(dialog.getByRole("button", { name: "Fill it in" })).toBeVisible();
+  const pack = JSON.parse(await readFile(join(dirname(rushes.root), "config", "rushes", "brands", "aster", "pack.json"), "utf8"));
+  expect(pack.colours).toEqual([]);
+});

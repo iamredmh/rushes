@@ -303,3 +303,57 @@ describe("make a pack in the desk (§46.6)", () => {
     expect((await readPack("lumen"))!.logos.map((l) => l.file)).toContain("files/light-logo-2.svg");
   });
 });
+
+describe("fill it in with the agent (§46.6)", () => {
+  it("the agent reads any pack with its guidelines' paths, proposes; nothing changes until the user keeps what they want", async () => {
+    const { user, agent } = await setup();
+    await user("POST", "/api/brands", { name: "Lumen" });
+    await user("POST", "/api/brands/lumen/add", { path: "guidelines.md", data: Buffer.from("# Lumen\nInk #1C1917").toString("base64") });
+    await user("POST", "/api/brands/lumen/add", { path: "Sans-Bold.woff2", data: Buffer.from("font").toString("base64") });
+    const read = await agent("GET", "/api/brands/lumen/agent");
+    expect(read.json.guidelines[0].path).toMatch(/lumen[\\/]files[\\/]guidelines\.md$/);
+    expect(read.json.waiting).toBeNull();
+
+    expect((await agent("POST", "/api/brands/lumen/fill", {})).status).toBe(400);
+    expect((await agent("POST", "/api/brands/lumen/fill", { colours: [{ name: "Ink", hex: "1C1917" }] })).status).toBe(400);
+    expect((await agent("POST", "/api/brands/lumen/fill", { type: [{ role: "Body", family: "X", file: "files/other.woff2" }] })).json.message).toMatch(/isn't one of Lumen's fonts/);
+    const proposal = {
+      colours: [{ name: "Ink", hex: "#1c1917", why: "Colour page" }, { name: "Signal", hex: "#2B69F6" }],
+      type: [{ role: "Headings", family: "Sans", file: "files/Sans-Bold.woff2" }, { role: "Body", family: "Serif Text" }],
+      style: { name: "Demo video", rules: ["One idea per shot."], motion: ["Ease out, never bounce."] },
+      note: "The guidelines don't cover captions.",
+    };
+    const p = await agent("POST", "/api/brands/lumen/fill", proposal);
+    expect(p.status).toBe(201);
+    expect(p.json.note).toMatch(/Nothing in the pack changes/);
+    expect((await readPack("lumen"))!.colours).toEqual([]);
+    expect((await user("GET", "/api/brands")).json.packs[0].fill).toBe(true);
+    expect((await user("GET", "/api/brand")).status).toBe(200);
+    expect(JSON.stringify((await agent("GET", "/api/log")).json)).toContain("Proposed 2 colours, 2 typefaces and a Demo video style for the Lumen brand pack");
+
+    // The agent can't keep its own proposal; the user keeps some of it, edited.
+    expect((await agent("POST", "/api/brands/lumen/fill/keep", { colours: proposal.colours })).status).toBe(403);
+    const kept = await user("POST", "/api/brands/lumen/fill/keep", {
+      colours: [{ name: "Ink black", hex: "#1c1917" }],
+      type: [{ role: "Headings", family: "Sans", file: "files/Sans-Bold.woff2" }],
+      style: { name: "Demo video", rules: ["One idea per shot.", "Logo only on the end card."], motion: [] },
+    });
+    expect(kept.status).toBe(200);
+    expect(kept.json).toMatchObject({ colours: 1, type: 1, style: "Demo video" });
+    const pack = (await readPack("lumen"))!;
+    expect(pack.colours).toEqual([{ name: "Ink black", hex: "#1C1917" }]);
+    expect(pack.type.filter((t) => t.file === "files/Sans-Bold.woff2")).toEqual([{ role: "Headings", family: "Sans", file: "files/Sans-Bold.woff2" }]);
+    expect(pack.styles.map((s) => [s.slug, s.name, s.rules])).toEqual([["demo-video", "Demo video", ["One idea per shot.", "Logo only on the end card."]]]);
+    expect((await user("GET", "/api/brands/lumen/fill")).json.fill).toBeNull();
+    expect((await user("POST", "/api/brands/lumen/fill/keep", { colours: [] })).status).toBe(404);
+
+    // A second proposal with the same style name gets its own; No thanks leaves the pack as it was.
+    await agent("POST", "/api/brands/lumen/fill", { style: { name: "Demo video" } });
+    await user("POST", "/api/brands/lumen/fill/keep", { style: { name: "Demo video" } });
+    expect((await readPack("lumen"))!.styles.map((s) => s.slug)).toEqual(["demo-video", "demo-video-2"]);
+    await agent("POST", "/api/brands/lumen/fill", { colours: [{ name: "Red", hex: "#FF0000" }] });
+    expect((await agent("POST", "/api/brands/lumen/fill/decline", {})).status).toBe(403);
+    expect((await user("POST", "/api/brands/lumen/fill/decline", {})).status).toBe(200);
+    expect((await readPack("lumen"))!.colours).toHaveLength(1);
+  });
+});

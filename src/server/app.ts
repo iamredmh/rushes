@@ -76,8 +76,8 @@ import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js"
 import { VERSION } from "../version.js";
 import { deskRunning, forgetDesk, listDesks } from "./desks.js";
 import { KIT_EXT, importKit, makeKit, planKit, readHistory, undoKitChanges } from "./kits.js";
-import { addPackFile, brandForAgent, brandForPrompt, declineOffer, makePack, slugOf, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
-import { BRAND_DESK_FILE_MAX, BRAND_OFFER_KINDS, brandLabel, brandRules, offerLabel } from "../core/brand.js";
+import { addPackFile, brandForAgent, brandForPrompt, declineFill, declineOffer, keepFill, makePack, packForAgent, proposeFill, readFill, slugOf, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
+import { BRAND_DESK_FILE_MAX, BRAND_OFFER_KINDS, BrandFillInputSchema, BrandFillKeepSchema, fillWords, brandLabel, brandRules, offerLabel } from "../core/brand.js";
 import { PIN_TEXT_MAX, cleanLink, measuredLine, referencesLine, refsFor, studyPrompt, type Reference } from "../core/references.js";
 import { CHUNK_MAX_BYTES, RefMeasurer, allShotFrames, copyInReference, newPinId, refFilePath, removeRefFiles, shotFrame, startUpload, usage as refsUsage, writeChunk } from "./references.js";
 import { ensureServer } from "../mcp/ensure.js";
@@ -1210,7 +1210,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const b = await projectBrand(store).catch(() => null);
     if (!b) return null;
     const offers = ((await store.read("brand").catch(() => null))?.offers ?? []).map((o) => ({ ...o, label: offerLabel(o, b.found ? brandLabel({ pack: b.found.pack, style: b.found.pack.styles.find((x) => x.slug === o.style) ?? null }) : o.pack) }));
-    return { pack: b.pack, style: b.style, setBy: b.setBy, setAt: b.setAt, missing: b.missing, label: b.found ? brandLabel(b.found) : null, rev: b.found?.pack.rev ?? null, offers };
+    const fill = b.found ? await readFill(b.found.pack.slug) : null;
+    return { pack: b.pack, style: b.style, setBy: b.setBy, setAt: b.setAt, missing: b.missing, label: b.found ? brandLabel(b.found) : null, rev: b.found?.pack.rev ?? null, offers, fill };
   };
   // §46.4: save offers. The agent offers (rushes_save_to_brand); the desk keeps or declines, the user's alone (R8).
   app.post("/api/brand/offers", async (c) => {
@@ -1297,7 +1298,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   });
   // For the agent: the pack and style with every file as an absolute path (rushes_get_brand).
   app.get("/api/brand/agent", async (c) => c.json(brandForAgent(await projectBrand(store))));
-  app.get("/api/brands", async (c) => c.json({ packs: (await listPacks()).map(packSummary) }));
+  app.get("/api/brands", async (c) => c.json({ packs: (await listPacks()).map((p) => packSummary(p)) }));
   // §46.6 from the desk: Make a brand pack. The user names it, then the desk sends the logos, fonts and guidelines it
   // recognised in a folder they chose, one file per request. The agent makes packs with the CLI's folder import instead.
   const packUser = (c: Context) => {
@@ -1307,6 +1308,34 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     packUser(c);
     const b = await body(c, z.object({ name: z.string().max(200) }));
     return c.json({ pack: packSummary(await makePack(b.name)) }, 201);
+  });
+  // §46.6 Fill it in with the agent. The agent reads any pack (rushes_get_brand with pack) and proposes its colours, type
+  // and a first style; it waits until the user keeps what they want, edited (R8: the pack is the user's own).
+  app.get("/api/brands/:pack/agent", async (c) => c.json(await packForAgent(c.req.param("pack"))));
+  app.get("/api/brands/:pack/fill", async (c) => c.json({ fill: await readFill(c.req.param("pack")) }));
+  app.post("/api/brands/:pack/fill", async (c) => {
+    let input;
+    try {
+      input = BrandFillInputSchema.parse(await c.req.json());
+    } catch (e) {
+      throw new InvalidError("The proposal is invalid", e instanceof z.ZodError ? e.issues : undefined);
+    }
+    const fill = await proposeFill(c.req.param("pack"), input);
+    const pack = await readPack(fill.pack);
+    await log.add(() => lineEvent(`Proposed ${fillWords(fill)} for the ${pack?.name ?? fill.pack} brand pack`, "project"), by(c) === "user" ? "user" : "agent");
+    return c.json({ fill, note: "It waits on the desk until the user keeps what they want or says no. Nothing in the pack changes before that." }, 201);
+  });
+  app.post("/api/brands/:pack/fill/keep", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the user keeps a proposal for a brand pack.", 403, "user_only");
+    const b = await body(c, BrandFillKeepSchema);
+    const r = await keepFill(c.req.param("pack"), b);
+    await log.add(() => lineEvent(`Brand pack ${r.pack.name} filled in: ${fillWords(b) || "nothing kept"}`, "project"), "user");
+    return c.json({ pack: packSummary(r.pack), colours: r.colours, type: r.type, style: r.style, styleSlug: r.styleSlug });
+  });
+  app.post("/api/brands/:pack/fill/decline", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the user declines a proposal for a brand pack.", 403, "user_only");
+    await declineFill(c.req.param("pack"));
+    return c.json({ ok: true });
   });
   app.post("/api/brands/:pack/add", async (c) => {
     packUser(c);

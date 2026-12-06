@@ -178,3 +178,36 @@ export function brandPathReached(rel: string): boolean {
   if (!parts.length || parts.length - 1 > BRAND_FOLDER_DEPTH) return false;
   return parts.every((p, i) => !p.startsWith(".") && (i === parts.length - 1 || !BRAND_SKIP_DIRS.includes(p)));
 }
+
+// §46.6 Fill it in with the agent. The agent reads a pack's guidelines and proposes its colours, type and a first style
+// (rushes_propose_brand); the proposal waits beside the pack until the user keeps what they want, edited, or says no.
+// Nothing in the pack changes before that, and Rushes reads no brand's guidelines itself.
+const why = z.string().trim().max(200).optional();
+const BrandFillFields = z.object({
+  colours: z.array(z.object({ name, hex, why })).max(20).default([]),
+  type: z.array(z.object({ role: name, family: z.string().trim().min(1).max(120), file: PackFileSchema.optional(), why })).max(10).default([]),
+  style: z.object({ name, rules: z.array(line).max(20).default([]), motion: z.array(line).max(20).default([]), why }).nullable().default(null),
+  /** What the guidelines didn't say, so the user knows what's left to fill in. */
+  note: z.string().trim().max(400).optional(),
+});
+export const BrandFillInputSchema = BrandFillFields.refine((f) => f.colours.length || f.type.length || f.style, "propose at least one colour, typeface or a style");
+export type BrandFillInput = z.infer<typeof BrandFillInputSchema>;
+export const BrandFillSchema = BrandFillFields.extend({ pack: slug, at: z.string() });
+export type BrandFill = z.infer<typeof BrandFillSchema>;
+/** What the user keeps: the same items, edited, without the reasons. */
+export const BrandFillKeepSchema = z.object({
+  colours: z.array(z.object({ name, hex })).max(20).default([]),
+  type: z.array(z.object({ role: name, family: z.string().trim().min(1).max(120), file: PackFileSchema.optional() })).max(10).default([]),
+  style: z.object({ name, rules: z.array(line).max(20).default([]), motion: z.array(line).max(20).default([]) }).nullable().default(null),
+});
+export type BrandFillKeep = z.infer<typeof BrandFillKeepSchema>;
+
+/** "2 colours, 1 typeface and a Demo video style" for a proposal or what was kept. */
+export function fillWords(f: { colours: unknown[]; type: unknown[]; style: { name: string } | null }): string {
+  const parts = [
+    f.colours.length ? `${f.colours.length} ${f.colours.length === 1 ? "colour" : "colours"}` : "",
+    f.type.length ? `${f.type.length} ${f.type.length === 1 ? "typeface" : "typefaces"}` : "",
+    f.style ? `a ${f.style.name} style` : "",
+  ].filter(Boolean);
+  return parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}

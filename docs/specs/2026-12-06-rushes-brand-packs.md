@@ -127,6 +127,16 @@ Every part is optional. A style with only rules is fine.
   (the browser's own folder picker, so no path is typed and only the files Rushes recognises are sent, 25 MB each at
   most; bigger ones are named and left for `rushes brand import`) or **Start it empty**. Nothing is made until the last
   step. User only (`POST /api/brands`, then `POST /api/brands/:pack/add` per file); the agent uses the folder import.
+- **Fill it in with your agent** (built 6 Dec, Red asked for it): a card on Assets › Brand while the project's pack lacks
+  colours, type or a style, and **Fill it in** on each pack in Settings › Brand packs. It sends the agent a prompt (or
+  copies it, with Send to AI off): read the pack with `rushes_get_brand` and its `pack` (each guideline's absolute
+  path), then propose with **`rushes_propose_brand`** colours (name, hex), type (role, family, and a font file only if
+  it's one of the pack's), a first style (name, rules, motion rules), each with a short why, and a note of what the
+  guidelines don't cover. With no guidelines, the agent asks the user where they are first. The proposal waits in the
+  pack folder as `fill.json` (one at a time; a new one replaces it) and shows on the desk by itself: every item ticked
+  and editable, then **Save what's ticked** or **No thanks**. Saving merges colours by hex and typefaces by font file
+  or role, adds the style (a unique slug), and an Activity line says what was kept. From the Brand page, a style kept
+  for a project that named no style becomes its style. Keep and No thanks are the user's alone.
 
 ## §46.7 Kits
 

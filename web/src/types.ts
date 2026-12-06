@@ -20,6 +20,7 @@ export type { AskChoice, PendingAsk } from "../../src/server/agent/broker.js";
 export type { SendHandOver } from "../../src/server/app.js";
 
 import type { BatchesFile, NotesFile, Picks, Project as StoredProject, Rule, Script, Version as StoredVersion, Video as StoredVideo, VisualsFile } from "../../src/core/schema.js";
+import type { BrandFill } from "../../src/core/brand.js";
 import type { Reference } from "../../src/core/references.js";
 import type { TabState } from "../../src/core/tabs.js";
 import type { ProxyJob } from "../../src/server/proxy.js";
@@ -89,6 +90,8 @@ export interface BrandState {
   rev: number | null;
   /** §46.4: pieces the agent offers to save to the pack, waiting on Keep or No thanks (absent from an older server). */
   offers?: BrandOfferView[];
+  /** §46.6: the agent's proposal of colours, type and a first style for the project's pack, waiting on the user. */
+  fill?: BrandFill | null;
 }
 
 /** One save offer as the desk shows it. */

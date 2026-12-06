@@ -610,10 +610,28 @@ export function createMcpServer(ctx: ToolContext): McpServer {
     {
       title: "Get the project's brand",
       description:
-        "The brand pack and style this project uses (§46): the pack's colours, type, logos and written guidelines, and the style's parts for this kind of film: lower third (an HTML template with {{name}} and {{role}} slots, its in, hold and out times), end card, captions, sound effects with their levels in dB, motion rules and rules. Every file is an absolute path in the user's own brand library: copy a template or sound into the film's project, never edit it in place. Read it before changing anything visual or adding sound. `brand` is null with a `why` when the project uses none or this computer hasn't got it. The style's rules also come with every batch, after the house rules.",
-      inputSchema: { project },
+        "The brand pack and style this project uses (§46): the pack's colours, type, logos and written guidelines, and the style's parts for this kind of film: lower third (an HTML template with {{name}} and {{role}} slots, its in, hold and out times), end card, captions, sound effects with their levels in dB, motion rules and rules. Every file is an absolute path in the user's own brand library: copy a template or sound into the film's project, never edit it in place. Read it before changing anything visual or adding sound. `brand` is null with a `why` when the project uses none or this computer hasn't got it. The style's rules also come with every batch, after the house rules. With `pack` (a slug from rushes_list_brands), reads that pack instead, whichever project uses it: what it has so far, each file's absolute `path` (its guidelines to read, for rushes_propose_brand), and any proposal of yours still `waiting`.",
+      inputSchema: { project, pack: z.string().max(64).optional() },
     },
-    safe(async ({ project }) => (await ctx.client(project)).get("/api/brand/agent")),
+    safe(async ({ project, pack }) => (await ctx.client(project)).get(pack ? `/api/brands/${encodeURIComponent(pack)}/agent` : "/api/brand/agent")),
+  );
+
+  server.registerTool(
+    "rushes_propose_brand",
+    {
+      title: "Propose a brand pack's colours, type and first style",
+      description:
+        "Fill in a brand pack (§46.6), when the user asks you to: read its guidelines first (rushes_get_brand with `pack`; they're files you can open), then propose what they say. `colours`: each with a `name` and `hex` (#RRGGBB). `type`: each `role` (Headings, Body, Captions…) with its `family`, and `file` only if it is one of the pack's own font files. `style`: a first style for one kind of film, with its `name` (Demo video, Announcement card…), `rules` and `motion` rules as short lines. Give each item a short `why` (where in the guidelines it comes from). Propose only what the guidelines say or show: leave out anything you'd be guessing, and say in `note` what they don't cover. It waits on the desk; the user keeps what they want, edited, or says no. A new proposal replaces one still waiting. Never write the pack's files yourself.",
+      inputSchema: {
+        project,
+        pack: z.string().max(64),
+        colours: z.array(z.object({ name: z.string().max(120), hex: z.string().max(7), why: z.string().max(200).optional() })).max(20).optional(),
+        type: z.array(z.object({ role: z.string().max(120), family: z.string().max(120), file: z.string().max(300).optional(), why: z.string().max(200).optional() })).max(10).optional(),
+        style: z.object({ name: z.string().max(120), rules: z.array(z.string().max(300)).max(20).optional(), motion: z.array(z.string().max(300)).max(20).optional(), why: z.string().max(200).optional() }).optional(),
+        note: z.string().max(400).optional(),
+      },
+    },
+    safe(async ({ project, pack, ...fill }) => (await ctx.client(project)).post(`/api/brands/${encodeURIComponent(pack)}/fill`, fill)),
   );
 
   server.registerTool(

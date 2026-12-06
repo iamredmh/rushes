@@ -66,10 +66,12 @@ export function MakePack({ onMade, onCancel, toast, forProject = false }: { onMa
   useEffect(() => {
     if (step === "name") input.current?.focus();
   }, [step]);
-  // The folder picker is the browser's own; webkitdirectory isn't in Preact's types.
-  useEffect(() => {
-    folderInput.current?.setAttribute("webkitdirectory", "");
-  }, [step]);
+  // The folder picker is the browser's own. webkitdirectory isn't in Preact's types, so it's set as the input is made,
+  // before anything can open it.
+  const folderRef = (el: HTMLInputElement | null) => {
+    folderInput.current = el;
+    el?.setAttribute("webkitdirectory", "");
+  };
 
   const make = async (files: Picked["files"]) => {
     setStep("making");
@@ -156,7 +158,7 @@ export function MakePack({ onMade, onCancel, toast, forProject = false }: { onMa
       <h3>Have a folder with {name.trim()}'s logos, fonts or guidelines?</h3>
       <p class="sub">Rushes copies in logos (SVG or PNG with logo, mark or wordmark in the name), fonts, and Markdown or PDF guidelines. It reads nothing else, and the files stay on this computer.</p>
       <input
-        ref={folderInput}
+        ref={folderRef}
         type="file"
         multiple
         hidden

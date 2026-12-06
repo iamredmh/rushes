@@ -5,12 +5,18 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, projectId } from "../api.js";
 import { Icon } from "./Icon.js";
 import { MakePack } from "./MakePack.js";
+import { FillAsk, FillReview } from "./BrandFill.js";
+import type { BrandFill } from "../../../src/core/brand.js";
 
 interface PackSummary {
   slug: string;
   name: string;
   styles: { slug: string; name: string }[];
   colours: { name: string; hex: string }[];
+  type?: number;
+  guidelines?: number;
+  /** §46.6: the agent's proposal waits for this pack (absent from an older server). */
+  fill?: boolean;
 }
 type Status = "new" | "same" | "update" | "clash";
 type Choice = "add" | "replace" | "skip";
@@ -304,6 +310,28 @@ function BrandPacks({ toast, hasRules }: { toast(m: string, ms?: number): void; 
   const [packs, setPacks] = useState<PackSummary[] | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [making, setMaking] = useState(false);
+  // §46.6: the pack being filled in, and the proposals read for review.
+  const [filling, setFilling] = useState<string | null>(null);
+  const [fills, setFills] = useState<Record<string, BrandFill | null>>({});
+  const review = async (slug: string) => {
+    if (filling === slug && fills[slug]) return setFilling(null);
+    const r = await api.get<{ fill: BrandFill | null }>(`/api/brands/${encodeURIComponent(slug)}/fill`).catch(() => ({ fill: null }));
+    setFills((f) => ({ ...f, [slug]: r.fill }));
+    setFilling(slug);
+  };
+  // While the ask is open, look for the agent's proposal so it shows here when it arrives.
+  useEffect(() => {
+    if (!filling || fills[filling]) return;
+    const t = setInterval(() => {
+      api.get<{ fill: BrandFill | null }>(`/api/brands/${encodeURIComponent(filling)}/fill`).then((r) => {
+        if (r.fill) {
+          setFills((f) => ({ ...f, [filling]: r.fill }));
+          load();
+        }
+      }, () => undefined);
+    }, 3000);
+    return () => clearInterval(t);
+  }, [filling, fills]);
   const load = () => {
     api.get<{ packs: PackSummary[] }>("/api/brands").then((r) => setPacks(r.packs)).catch(() => setPacks([]));
     api.get<{ history: HistoryEntry[] }>("/api/kits/history").then((r) => setHistory(r.history)).catch(() => setHistory([]));
@@ -321,9 +349,22 @@ function BrandPacks({ toast, hasRules }: { toast(m: string, ms?: number): void; 
         <ul class="setpacks">
           {packs.map((p) => (
             <li key={p.slug}>
-              <span class="sw">{p.colours.slice(0, 5).map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</span>
-              <b>{p.name}</b>
-              <span class="sub">{p.styles.map((s) => s.name).join(" · ") || "No styles yet"}</span>
+              <div class="setpackrow">
+                <span class="sw">{p.colours.slice(0, 5).map((c) => <i key={c.hex} style={{ background: c.hex }} />)}</span>
+                <b>{p.name}</b>
+                <span class="sub">{p.styles.map((s) => s.name).join(" · ") || "No styles yet"}</span>
+                <span class="grow" />
+                {p.fill ? (
+                  <button type="button" class="btn" aria-expanded={filling === p.slug} onClick={() => void review(p.slug)}>Review proposal</button>
+                ) : (
+                  <button type="button" class="btn ghost" aria-expanded={filling === p.slug} onClick={() => setFilling(filling === p.slug ? null : p.slug)}>Fill it in</button>
+                )}
+              </div>
+              {filling === p.slug && (fills[p.slug] ? (
+                <FillReview key={fills[p.slug]!.at} pack={p} fill={fills[p.slug]!} toast={toast} onDone={() => { setFilling(null); setFills((f) => ({ ...f, [p.slug]: null })); load(); }} />
+              ) : (
+                <FillAsk pack={{ slug: p.slug, name: p.name, guidelines: p.guidelines ?? 0 }} toast={toast} />
+              ))}
             </li>
           ))}
         </ul>
