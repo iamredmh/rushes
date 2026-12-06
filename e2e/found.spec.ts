@@ -35,7 +35,7 @@ const SOME: Parameters<Rushes["writeFiles"]>[0] = [
   { path: "old/draft.mp4", video: true },
 ];
 
-test("Found is first in the Assets sidebar with its count; groups, reasons, the card and the count on Assets show", async ({ page, rushes }) => {
+test("Found leads the Assets folders (after Brand, §46.5) with its count; groups, reasons, the card and the count on Assets show", async ({ page, rushes }) => {
   test.skip(!hasFfmpeg, "the card needs ffprobe: the read is picked by its length");
   await rushes.addCut();
   await rushes.writeFiles([
@@ -60,7 +60,9 @@ test("Found is first in the Assets sidebar with its count; groups, reasons, the 
 
   await openWorkspace(page, "Assets");
   const folders = page.getByRole("navigation", { name: "Folders" }).locator(".afolder-btn");
-  await expect(folders.first()).toHaveText(/^Found\s*5$/);
+  // §46.5: Brand sits above it, the project's brand pack named in place of a count.
+  await expect(folders.first()).toHaveText(/^Brand\s*None$/);
+  await expect(folders.nth(1)).toHaveText(/^Found\s*5$/);
   await foundButton(page).click();
 
   // The count has done its job once Found is open.

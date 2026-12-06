@@ -69,6 +69,20 @@ export interface State {
   films?: Record<string, FilmPlan>;
   /** §41: the project's house rules, offers included. Absent from a server older than house rules. */
   rules?: Rule[];
+  /** §46: the brand pack and style the project uses. Absent from an older server; null when brand.json can't be read. */
+  brand?: BrandState | null;
+}
+
+/** §46.3: the project's brand as the desk shows it. `rev` is the pack's, so the Brand page knows to fetch it again. */
+export interface BrandState {
+  pack: string | null;
+  style: string | null;
+  setBy: "user" | "agent" | null;
+  setAt: string | null;
+  /** Named, but this computer hasn't got the pack or style. */
+  missing: boolean;
+  label: string | null;
+  rev: number | null;
 }
 
 /** §31.5: what one film's desk shows of Plan and Review. */

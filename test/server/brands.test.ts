@@ -153,3 +153,20 @@ describe("brand over HTTP", () => {
     expect((await app.request("/api/brands/lumen/files/nope.wav")).status).toBe(404);
   });
 });
+
+describe("the Brand page's edits", () => {
+  it("only the user edits a style's words; the state carries the brand and the pack's rev", async () => {
+    await writePack(pack(), files);
+    const { user, agent } = await setup();
+    await agent("PUT", "/api/brand", { pack: "lumen", style: "demo-video" });
+    const before = (await user("GET", "/api/state")).json.brand;
+    expect(before).toMatchObject({ pack: "lumen", style: "demo-video", setBy: "agent", label: "Lumen · Demo video", missing: false });
+    expect((await agent("PATCH", "/api/brands/lumen/styles/demo-video", { rules: ["x"] })).status).toBe(403);
+    const r = await user("PATCH", "/api/brands/lumen/styles/demo-video", { rules: [" Hold 3 s. ", ""], motion: ["One focal point."], lowerThirdHoldSec: 4, sounds: [{ file: "files/whoosh.wav", db: -12 }] });
+    expect(r.status).toBe(200);
+    const style = (await readPack("lumen"))!.styles[0];
+    expect(style).toMatchObject({ rules: ["Hold 3 s."], motion: ["One focal point."], lowerThird: { holdSec: 4 }, sounds: [{ db: -12 }] });
+    expect((await user("GET", "/api/state")).json.brand.rev).toBe(before.rev + 1);
+    expect((await user("PATCH", "/api/brands/lumen/styles/nope", { rules: [] })).status).toBe(404);
+  });
+});

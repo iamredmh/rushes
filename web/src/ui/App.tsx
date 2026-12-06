@@ -273,6 +273,23 @@ export function App() {
   // §20.5: a request to open Assets › Found (the header chip), and what the chip last said while Found was open.
   const [foundRequest, setFoundRequest] = useState<FoundRequest>({ n: 0, pending: false });
   const [foundSeen, setFoundSeen] = useState<string | null>(null);
+  // §46.3: a request to open Assets › Brand (the toast's Change when the agent set the brand).
+  const [brandRequest, setBrandRequest] = useState(false);
+  // The agent may set the project's brand (Red, 6 Dec 2026); the desk says so, with Change. Not on the first state read.
+  const lastBrandAt = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const b = state?.brand;
+    if (!b) return;
+    if (lastBrandAt.current === undefined) return void (lastBrandAt.current = b.setAt);
+    if (b.setAt === lastBrandAt.current) return;
+    lastBrandAt.current = b.setAt;
+    if (b.setBy !== "agent") return;
+    const who = agent?.agent ? agentName(agent.agent) : "Your agent";
+    toast(b.label ? `${who} set this project's brand to ${b.label}` : b.pack ? `${who} set this project's brand to ${b.pack}, which isn't on this computer` : `${who} cleared this project's brand`, 6000, {
+      label: "Change",
+      run: () => { setBrandRequest(true); setStage("assets"); },
+    });
+  }, [state?.brand?.setAt]);
   // §27, 5.7: the notes panel, in Review and Plan: its width and whether it is shown, and its Activity tab (the Change Log),
   // whose dot says lines arrived since it was last on screen.
   const panel = usePanelPlace();
@@ -1301,6 +1318,8 @@ export function App() {
                 foundRequest={foundRequest}
                 onFoundRequestUsed={() => setFoundRequest((r) => (r.pending ? { n: r.n, pending: false } : r))}
                 onFoundSeen={setFoundSeen}
+                brandRequest={brandRequest}
+                onBrandRequestUsed={() => setBrandRequest(false)}
                 notes={state.notes.notes}
                 onOpen={jump}
                 toast={toast}

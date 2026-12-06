@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { BrandPage } from "./Brand.js";
 import { localStore, recall, remember } from "../changelog.js";
 import { api, mediaUrl } from "../api.js";
 import { claim, release } from "../audio/bus.js";
@@ -41,6 +42,9 @@ export interface AssetsProps {
   onFoundRequestUsed(): void;
   /** Reports what the server had found while Found was open (see Found's `onSeen`). */
   onFoundSeen(signature: string): void;
+  /** §46.3: open on Brand (the toast's Change when the agent set the brand); told once it has. */
+  brandRequest?: boolean;
+  onBrandRequestUsed?(): void;
   /** Every film's notes (`state` holds only the film on screen's): a cut card's chip and what it was made from. */
   notes: readonly Note[];
   /** Red, 4 Dec 2026: Open in Review on a cut, Open in Voice / Music / Effects on a take. */
@@ -54,7 +58,8 @@ export interface AssetsProps {
 type Sort = "newest" | "oldest" | "name";
 type View = "grid" | "list";
 
-type SelectedId = FolderId | "found";
+// §46.5: Brand is the first folder, above Found: the project's brand pack and style.
+type SelectedId = FolderId | "found" | "brand";
 const AUDIO_FOLDERS = new Set<FolderId>(["voiceover", "music", "sfx"]);
 const GRID_POSTER_FOLDERS = new Set<FolderId>(["cut", "delivery"]);
 const MAX_PREVIEW_BYTES = 1024 * 1024;
@@ -116,7 +121,7 @@ async function fetchPreview(path: string): Promise<{ text: string; truncated: bo
 /** The Assets library (§16): a folder sidebar, search/sort/film/grid-list controls, and a
  *  folder-specific view -- thumbnail grids, poster-frame grids, inline-audio lists or
  *  list+preview splits -- over every registered or auto-discovered project file. */
-export function Assets({ assets, videos, state, film: selectedFilm = null, foundRequest, onFoundRequestUsed, onFoundSeen, notes, onOpen, toast, onChanged }: AssetsProps) {
+export function Assets({ assets, videos, state, film: selectedFilm = null, foundRequest, onFoundRequestUsed, onFoundSeen, brandRequest = false, onBrandRequestUsed, notes, onOpen, toast, onChanged }: AssetsProps) {
   // §31.5: the film a folder opens on: the selected one, with several films; with one, every file (as it always was).
   const defaultFilm = videos.length > 1 ? selectedFilm : null;
   const visibleFolders = useMemo(
@@ -125,14 +130,14 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
   );
   // Lazily seeded from the very first render's folders, so the first paint already shows the
   // right folder instead of a one-frame flash of "nothing selected" while an effect catches up.
-  // Found (§20.5) is always there, first in the sidebar: it is what opens when asked for, and when
+  // Found (§20.5) is always there, first after Brand (§46.5): it is what opens when asked for, and when
   // nothing else is in Assets yet.
   // The folder a first look opens on: the first real one, else Found when it has something (Exports is
   // always listed, so it can't count), else whatever is first.
   const firstFolder = visibleFolders.find((f) => f.id !== "export")?.id;
   const foundHasSomething = foundChip(state.found) !== null;
   const [selectedId, setSelectedId] = useState<SelectedId | null>(() =>
-    foundRequest.pending ? "found" : (firstFolder ?? (foundHasSomething ? "found" : (visibleFolders[0]?.id ?? "found"))),
+    brandRequest ? "brand" : foundRequest.pending ? "found" : (firstFolder ?? (foundHasSomething ? "found" : (visibleFolders[0]?.id ?? "found"))),
   );
   // Whether selectedId was ever set by an explicit sidebar pick (click or arrow key), as opposed
   // to the default-following effect below. Until it has, the default must keep following
@@ -142,11 +147,17 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
   // only folder visible for a beat before Screenshots (which sorts first) joins it. Without this,
   // the effect below would see its previously-picked "cut" is still present and never promote
   // Screenshots to the front, leaving the folder stuck on the wrong one for the rest of the visit.
-  const pickedByHand = useRef(foundRequest.pending);
+  const pickedByHand = useRef(foundRequest.pending || brandRequest);
+  useEffect(() => {
+    if (!brandRequest) return;
+    pickedByHand.current = true;
+    setSelectedId("brand");
+    onBrandRequestUsed?.();
+  }, [brandRequest]);
   useEffect(() => {
     // Found is never moved off: bringing files in adds folders (Voiceover, say) mid-visit, and it
     // must not whisk you away from the list you are working through.
-    if (selectedId === "found") return;
+    if (selectedId === "found" || selectedId === "brand") return;
     const valid = !!selectedId && visibleFolders.some((f) => f.id === selectedId);
     if (pickedByHand.current && valid) return;
     const next = firstFolder ?? (valid ? selectedId : (visibleFolders[0]?.id ?? "found"));
@@ -466,6 +477,11 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
   return (
     <div class="assets-lib">
       <nav class="asidebar" aria-label="Folders" onKeyDown={onSidebarKeyDown}>
+        {/* §46.5: the project's brand pack, named in place of a count. */}
+        <button type="button" class="afolder-btn abrand" aria-current={selectedId === "brand" ? "true" : undefined} onClick={() => selectFolder("brand")}>
+          <span>Brand</span>
+          <span class="count bcount">{state.brand?.label ? state.brand.label.split(" · ")[0] : state.brand?.pack ? "Missing" : "None"}</span>
+        </button>
         {/* §20.5: first, with how many files are left to look at, in the accent colour. */}
         <button type="button" class="afolder-btn afound" aria-current={isFound ? "true" : undefined} onClick={() => { if (!isFound) setFoundView((v) => ({ key: v.key + 1 })); selectFolder("found"); }}>
           <span>Found</span>
@@ -489,7 +505,9 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
         </button>
       </nav>
 
-      {isFound ? (
+      {selectedId === "brand" ? (
+        <BrandPage brand={state.brand} videos={videos} film={selectedFilm} toast={toast} onChanged={onChanged} />
+      ) : isFound ? (
         <Found
           key={foundView.key}
           state={state}

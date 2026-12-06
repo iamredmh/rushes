@@ -73,7 +73,7 @@ import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js"
 
 import { VERSION } from "../version.js";
 import { deskRunning, forgetDesk, listDesks } from "./desks.js";
-import { brandForAgent, brandForPrompt, listPacks, packSummary, projectBrand, readPack, realPackFile, setProjectBrand } from "./brands.js";
+import { brandForAgent, brandForPrompt, listPacks, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
 import { brandLabel, brandRules } from "../core/brand.js";
 import { ensureServer } from "../mcp/ensure.js";
 
@@ -1012,6 +1012,42 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   // §46: the project's brand pack and style. The packs are the user's, outside the project; the project names one in
   // .rushes/brand.json. Setting it isn't a permission, so the agent may (Red, 6 Dec 2026: mention Caffeine and the project
   // loads Caffeine); the desk says so and the Activity line names who.
+  // What the desk shows of the brand in every state: the names, who set it, and the pack's rev (the Brand page refetches
+  // the pack when it moves). A brand.json that can't be read is no brand.
+  const brandState = async () => {
+    const b = await projectBrand(store).catch(() => null);
+    if (!b) return null;
+    return { pack: b.pack, style: b.style, setBy: b.setBy, setAt: b.setAt, missing: b.missing, label: b.found ? brandLabel(b.found) : null, rev: b.found?.pack.rev ?? null };
+  };
+  // §46.5: the user edits a style's words on the Brand page (rules, motion rules, hold times, levels). The user's alone
+  // (R8): a pack is the user's own file, outside every project; the agent offers changes instead (§46.4, later).
+  app.patch("/api/brands/:pack/styles/:style", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the user can change a brand pack.", 403, "user_only");
+    const b = await body(c, z.object({
+      rules: z.array(z.string().max(300)).max(50).optional(),
+      motion: z.array(z.string().max(300)).max(50).optional(),
+      lowerThirdHoldSec: z.number().positive().max(30).optional(),
+      endCardHoldSec: z.number().positive().max(30).optional(),
+      sounds: z.array(z.object({ file: z.string().max(300), db: z.number().min(-60).max(12) })).max(50).optional(),
+    }));
+    const pack = await readPack(c.req.param("pack"));
+    if (!pack) throw new NotFoundError("brand pack", c.req.param("pack"));
+    const style = pack.styles.find((x) => x.slug === c.req.param("style"));
+    if (!style) throw new NotFoundError(`style of ${pack.name}`, c.req.param("style"));
+    const clean = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
+    if (b.rules) style.rules = clean(b.rules);
+    if (b.motion) style.motion = clean(b.motion);
+    if (b.lowerThirdHoldSec !== undefined && style.lowerThird) style.lowerThird.holdSec = b.lowerThirdHoldSec;
+    if (b.endCardHoldSec !== undefined && style.endCard) style.endCard.holdSec = b.endCardHoldSec;
+    for (const s of b.sounds ?? []) {
+      const sound = style.sounds.find((x) => x.file === s.file);
+      if (sound) sound.db = s.db;
+    }
+    const saved = await writePack(pack);
+    // Every project on the pack hears of it when its desk next reads the state; this one says so now.
+    await log.add(() => lineEvent(`Brand pack ${saved.name} changed: ${style.name}`, "project"), "user");
+    return c.json({ pack: saved });
+  });
   app.get("/api/brand", async (c) => {
     const b = await projectBrand(store);
     return c.json({ ...b, label: b.found ? brandLabel(b.found) : null, rules: brandRules(b) });
@@ -1038,7 +1074,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const rel = decodeURIComponent(new URL(c.req.url).pathname.split(`/api/brands/${slug}/`)[1] ?? "");
     const file = await realPackFile(slug, rel);
     const type = contentType(file);
-    const inlineSafe = isInlineSafeType(type) || /^font\//.test(type);
+    // An SVG logo shows in an <img>, where it can't run; opened directly, the sandbox CSP below stops it.
+    const inlineSafe = isInlineSafeType(type) || /^(font\/|image\/svg\+xml)/.test(type);
     const res = await sendFile(file, c.req.header("range"), inlineSafe ? type : "application/octet-stream");
     res.headers.set("cross-origin-resource-policy", "same-origin");
     for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
@@ -1121,7 +1158,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         versions: await Promise.all(v.versions.map(async (ver) => ({ ...ver, proxyNeed: await jobs.needNow(fromManifestPath(store.root, ver.file)) }))),
       })),
     );
-    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes) });
+    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes), brand: await brandState() });
   });
 
   // ---- found: the project's other files (§20) ----
