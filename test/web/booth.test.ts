@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { bumpPace, clampSplit, encodeWav, followPos, isBluetooth, linesFrom, pacePos, startFor, stepLine, syncStartSample, takeSamples, wheelStepper, wordsAt } from "../../web/src/booth.js";
+import {
+  bumpPace, clampSplit, composeParts, encodeWav, followPos, isBluetooth, joinParts, linesFrom, markStep, pacePos, parseBlock, sameBlocks, sampleAt, sectionStep, startFor, syncStartSample, takeSamples,
+  timeAt, timeSections, toBlock, wheelStepper, wordsAt,
+} from "../../web/src/booth.js";
 
 const lines = linesFrom([
   { start: 1, end: 5, current: "one two three four five six seven eight nine ten" },
@@ -30,19 +33,87 @@ describe("the prompter's position", () => {
   });
 });
 
-describe("a scroll notch moves one line", () => {
-  it("goes back to the start of the line you're on when you're well into it", () => {
-    expect(stepLine(lines, 15, -1)).toBe(10);
+describe("moving around the script", () => {
+  it("turns a position back into film time", () => {
+    expect(timeAt(lines, 0)).toBe(1);
+    expect(timeAt(lines, 1.5)).toBeCloseTo(7.5);
+    expect(timeAt([], 2)).toBe(0);
   });
-  it("goes back a whole line near the start of one", () => {
-    expect(stepLine(lines, 11, -1)).toBe(0);
+  it("← goes to the start of the section once past a fifth of it, else the one before; → the next", () => {
+    expect(sectionStep(2, 0.5, -1, 3)).toBe(2);
+    expect(sectionStep(2, 0.1, -1, 3)).toBe(1);
+    expect(sectionStep(0, 0, -1, 3)).toBe(0);
+    expect(sectionStep(1, 0.9, 1, 3)).toBe(2);
+    expect(sectionStep(2, 0, 1, 3)).toBe(2);
   });
-  it("skips ahead to the next line's start", () => {
-    expect(stepLine(lines, 11, 1)).toBe(20);
+  it("a notch moves one line on screen, back to its start first when partway in", () => {
+    // Section 0 wraps onto three lines on screen, section 1 onto two.
+    const marks = [0, 0.33, 0.66, 1, 1.5];
+    expect(markStep(marks, 0.5, -1, 2)).toBe(0.33);
+    expect(markStep(marks, 0.35, -1, 2)).toBe(0);
+    expect(markStep(marks, 0.35, 1, 2)).toBe(0.66);
+    expect(markStep(marks, 1.6, 1, 2)).toBe(1.5);
+    expect(markStep(marks, 0, -1, 2)).toBe(0);
+    expect(markStep([], 1, 1, 2)).toBe(0);
   });
-  it("never goes before the first line or past the last", () => {
-    expect(stepLine(lines, 0, -1)).toBe(0);
-    expect(stepLine(lines, 25, 1)).toBe(20);
+});
+
+describe("the prompter text as one block", () => {
+  it("splits at blank lines, takes a [direction] line, and joins wrapped lines", () => {
+    expect(parseBlock("[Warm]\nEvery film starts\nas a page.\n\n  \nThen you watch it.\r\n\r\n\n")).toEqual([
+      { dir: "Warm", text: "Every film starts as a page." },
+      { dir: "", text: "Then you watch it." },
+    ]);
+  });
+  it("drops a direction with no words under it, and empty text", () => {
+    expect(parseBlock("[Just a note]\n\nWords.")).toEqual([{ dir: "", text: "Words." }]);
+    expect(parseBlock("   \n\n ")).toEqual([]);
+  });
+  it("round-trips through the editor", () => {
+    const b = [{ dir: "Lift here", text: "Press send." }, { dir: "", text: "And it's done." }];
+    expect(toBlock(b)).toBe("[Lift here]\nPress send.\n\nAnd it's done.");
+    expect(sameBlocks(parseBlock(toBlock(b)), b)).toBe(true);
+  });
+  it("reads a section's direction from the film's script", () => {
+    expect(linesFrom([{ start: 0, end: 1, current: "Hi", direction: "Bright" }])[0].dir).toBe("Bright");
+  });
+});
+
+describe("timing edited sections", () => {
+  it("keeps the place of sections that match the film's script, and shares the gap out by words", () => {
+    const t = timeSections([{ dir: "", text: lines[0].text }, { dir: "", text: "a new line of four" }, { dir: "", text: "and another one here plus" }, { dir: "", text: lines[2].text }], lines, 20);
+    expect([t[0].start, t[0].end, t[3].start, t[3].end]).toEqual([1, 5, 10, 14]);
+    expect(t[1].start).toBeCloseTo(5.4);
+    expect(t[1].end).toBeLessThan(t[2].start);
+    expect(t[2].end).toBeLessThanOrEqual(9.6);
+  });
+  it("spreads a script with nothing matching across the film", () => {
+    const t = timeSections([{ dir: "", text: "one two" }, { dir: "", text: "three four" }], [], 10);
+    expect(t[0].start).toBeCloseTo(0.4);
+    expect(t[1].end).toBeLessThanOrEqual(9.6);
+    expect(t[1].start).toBeGreaterThan(t[0].end);
+  });
+  it("keeps the order when a new section goes between two that sit close together, borrowing time from the one before", () => {
+    const film = linesFrom([
+      { start: 0.2, end: 1.2, current: "First." },
+      { start: 1.4, end: 2.4, current: "Second." },
+    ]);
+    const t = timeSections([{ dir: "", text: "First." }, { dir: "", text: "A new one." }, { dir: "", text: "Second." }], film, 4);
+    for (let i = 1; i < t.length; i++) {
+      expect(t[i].start).toBeGreaterThan(t[i - 1].start);
+      expect(t[i - 1].end).toBeLessThanOrEqual(t[i].start);
+    }
+    expect(t[0].start).toBe(0.2);
+    expect(t[0].end).toBeLessThan(1.2);
+    expect([t[2].start, t[2].end]).toEqual([1.4, 2.4]);
+  });
+  it("matches repeated words in order, so a section said twice keeps both places", () => {
+    const film = linesFrom([
+      { start: 1, end: 2, current: "Again." },
+      { start: 5, end: 6, current: "Again." },
+    ]);
+    const t = timeSections([{ dir: "", text: "Again." }, { dir: "", text: "Again." }], film, 10);
+    expect(t.map((s) => s.start)).toEqual([1, 5]);
   });
 });
 
@@ -109,6 +180,33 @@ describe("recording", () => {
     expect(isBluetooth("Jabra Hands-Free")).toBe(true);
     expect(isBluetooth("MacBook Pro Microphone")).toBe(false);
     expect(isBluetooth("Shure MV7+")).toBe(false);
+  });
+});
+
+describe("putting a take together", () => {
+  it("places each part at its film time from 0:00, a later part replacing the stretch it re-reads", () => {
+    const rate = 10;
+    const out = composeParts(
+      [
+        { at: 1, keepFrom: 1, samples: new Float32Array(40).fill(0.1) },
+        // Back a section mid-take: a 2 s run-up from 2 s, kept from 4 s.
+        { at: 2, keepFrom: 4, samples: new Float32Array(30).fill(0.5) },
+      ],
+      rate,
+    );
+    expect(out.length).toBe(50);
+    expect(out[5]).toBe(0);
+    expect(out[15]).toBeCloseTo(0.1);
+    // The run-up (2 s to 4 s) never cuts into the first part.
+    expect(out[35]).toBeCloseTo(0.1);
+    expect(out[45]).toBeCloseTo(0.5);
+  });
+  it("joins a script-only take's stretches, leaving the pauses out", () => {
+    expect(Array.from(joinParts([new Float32Array([1, 2]), new Float32Array([3])]))).toEqual([1, 2, 3]);
+  });
+  it("finds the sample of a sound made at a moment on the audio clock", () => {
+    expect(sampleAt({ capturedAtCtx: 1, ctx: 3, latency: 0.01, rate: 48000 })).toBe(96480);
+    expect(sampleAt({ capturedAtCtx: 5, ctx: 3, latency: 0, rate: 48000 })).toBe(0);
   });
 });
 

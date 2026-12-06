@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a founder deciding how his own voiceover booth should behave inside the desk he is rebuilding
+/* v5 (5 Dec): controls under the script, With picture / Script only, take stop, a Camera Hub style block editor
+   VOICE work: a founder deciding how his own voiceover booth should behave inside the desk he is rebuilding
    IDEA the Booth as one more Review tab of the new desk: same top bar, tool strip, transport and tracks; the prompter takes the notes panel's place
    PICTURE a live 1440x900 desk you can drive in Theatre, Cutting room and Tracks: count-in, record, prompter, hold, pace, picture off, takes as tracks
    COLOUR page in Rushes paper with Rushes blue; the desk in its own tokens (#1b1b1b ground, #232323 panels, Theatre glass, voice teal, playhead red)
@@ -255,14 +256,61 @@ position:absolute;left:0;top:0;width:1440px;height:900px;overflow:hidden;transfo
 #toast{z-index:30;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;border:1px solid rgba(242,184,75,.5);background:rgba(32,24,8,.92);color:#f3d39a;font-size:12.5px;opacity:0;pointer-events:none;transition:opacity .3s,top .5s var(--e)}
 #toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.el,.frame,.ln{transition:none}}
+
+/* ===== v5: the controls live under the script ===== */
+.lines{padding:0 clamp(26px,6%,64px) 0 clamp(52px,8%,80px)}
+.ln{position:relative}
+.ln .num{position:absolute;left:-40px;top:calc(9px + var(--pf,30px)*.18);width:26px;height:22px;border-radius:6px;font:500 12px "Geist Mono",monospace;color:#6a6a6a;border:1px solid #333!important;display:grid;place-items:center}
+.th .ln .num{border-color:rgba(255,255,255,.18)!important;color:rgba(255,255,255,.5)}
+.ln.cur .num{color:var(--vo);border-color:var(--vo)!important}
+.ln .num:hover{color:#fff;border-color:#888!important}
+.badge{position:absolute;right:12px;top:10px;z-index:3;font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px;display:none;background:var(--todo);color:#201500}
+.badge.on{display:block}
+.badge.take{background:var(--vo);color:#03201c}
+.phd .secpos{color:var(--k-text-2);font-size:12px;font-family:"Geist Mono",monospace}
+.recst{font:700 11px "Geist Mono",monospace;letter-spacing:.04em;color:#fff;background:#d93636;border-radius:5px;padding:2px 7px;display:none}
+.recst.on{display:inline-block}
+.recst.wait{background:#7a5a1c}
+.pft{flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}
+.ptr{display:flex;align-items:center;justify-content:center;gap:10px}
+.tbig{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--k-raised)!important;border:1px solid var(--k-line)!important;color:var(--k-text)}
+.th .tbig{background:var(--g-fill)!important;border-color:var(--g-edge)!important}
+.tbig:disabled{opacity:.3;cursor:default}
+.tbig.play{width:52px;height:52px;border-radius:50%;background:#f2f2f2!important;border-color:#f2f2f2!important;color:#111}
+.tbig.play svg.i{width:20px;height:20px;fill:currentColor;stroke:none}
+.tbig svg.i{width:18px;height:18px}
+.tgap{width:14px}
+.rec{width:52px;height:52px}
+.rec i{width:26px;height:26px}
+.recording .rec i{width:18px;height:18px;border-radius:4px}
+.prow2{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pace .v{min-width:52px}
+#tr .who{color:var(--k-text-3);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.frame .waits{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.45);color:#e8e8e8;font-weight:600;font-size:14px}
+.scriptonly .frame .waits{display:grid}
+/* editor */
+.ped{flex:1;display:none;flex-direction:column;min-height:0;background:#141414}
+.th .ped{background:transparent}
+.editing .ped{display:flex}
+.editing .ptx,.editing .pft{display:none}
+.ped textarea{flex:1;resize:none;border:0;outline:0;background:transparent;color:#f0f0f0;font:500 17px/1.55 Geist,sans-serif;padding:18px clamp(20px,5%,44px);user-select:text}
+.ped textarea::selection{background:rgba(76,141,255,.45)}
+.pedf{flex:none;border-top:1px solid var(--k-line);padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.th .pedf{border-color:var(--g-edge)}
+.pedf .hint{flex:1 1 220px;color:var(--k-text-3);font-size:12px;line-height:1.4;white-space:normal}
+.pedf .hint b{color:var(--k-text-2);font-weight:600}
+.tb.pri{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff}
+.krow .lab small.ns{color:var(--todo)}
+.kplay[aria-pressed=true]{background:var(--vo);color:#03201c}
+.narrow .ruler .tk2:nth-child(even){display:none}
 </style>
 </head>
 <body>
 <div class="band"><div class="wrap">
 <h1>Rushes Booth</h1>
-<p class="lede">The Booth, built into the new desk. It's one more Review tab, straight after Voice, but it gets its own layout: the picture and the prompter side by side, half the screen each, with your takes collected in a small tray under the picture. Drag the line between them to give either side more room. Turn the picture off and the tracks fill the left side.</p>
+<p class="lede">Version 5, after your first go. Every control you need while reading now sits under the script, because that's where your eyes are. One switch says whether the picture rolls with the script or the script runs on its own. The pencil opens the text as one block that splits into sections, the way Camera Hub does it.</p>
 <div class="keys">
-<span><kbd>Return</kbd> record / stop</span><span><kbd>Space</kbd> or click: pause / carry on</span><span>Scroll or <kbd>↑</kbd><kbd>↓</kbd> one line</span><span><kbd>−</kbd><kbd>=</kbd> pace</span><span><kbd>P</kbd> picture</span><span><kbd>L</kbd> redo line</span><span><kbd>[</kbd><kbd>]</kbd> move the line</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> views</span>
+<span><kbd>Space</kbd> or click: play / pause</span><span><kbd>Return</kbd> record / stop</span><span><kbd>Esc</kbd> stop</span><span>Scroll or <kbd>↑</kbd><kbd>↓</kbd> one line</span><span><kbd>←</kbd><kbd>→</kbd> section</span><span><kbd>B</kbd> with picture / script only</span><span><kbd>E</kbd> edit text</span><span><kbd>P</kbd> picture</span><span><kbd>[</kbd><kbd>]</kbd> move the line</span>
 <div class="vpick" role="group" aria-label="View"><button class="pbtn" data-v="th">Theatre</button><button class="pbtn" data-v="cr" aria-pressed="true">Cutting room</button><button class="pbtn" data-v="tk">Tracks</button></div>
 </div>
 <div class="stage" id="stage" tabindex="0" aria-label="Booth prototype: click, then use the keys">
@@ -280,6 +328,7 @@ position:absolute;left:0;top:0;width:1440px;height:900px;overflow:hidden;transfo
       <div class="shade"></div>
       <span class="silent">Picture only · no sound</span>
       <span class="tag" id="tag">f0 · shot 01</span>
+      <div class="waits">Script only · the picture waits</div>
       <div class="count" id="count">3</div>
     </div>
     <div class="slate">Picture off · press P to bring it back</div>
@@ -307,38 +356,48 @@ position:absolute;left:0;top:0;width:1440px;height:900px;overflow:hidden;transfo
   </div>
   <div class="el" id="tr">
     <span class="tc mono" id="clock">0:00.0<small> / 0:40.00</small></span>
-    <span class="sp"></span>
-    <button class="tb ico" id="reh" title="Rehearse: plays the cut and rolls the script without recording" aria-label="Rehearse"><svg class="i"><use href="#i-play"/></svg></button>
-    <button class="rec" id="rec" title="Record · Return" aria-label="Record (Return)"><i></i></button>
-    <span class="light">REC</span>
+    <span class="who" id="who">Takes</span>
     <span class="sp"></span>
     <span class="meter" title="Input level"><i id="lvl"></i></span>
     <div class="micwrap"><button class="tb ico micb" id="micb" title="Microphone and count-in" aria-label="Microphone and count-in" aria-haspopup="true" aria-expanded="false"><span class="dot" id="micdot"></span><svg class="i"><use href="#i-mic"/></svg><span class="chev">▾</span></button><div class="menu" id="menu" role="menu"></div></div>
   </div>
   <div class="el" id="lanes">
     <div class="row ruler"><div class="lab"></div><div class="trk" id="ruler"></div></div>
-    <div class="row srow"><div class="lab" title="Click a line to record from it, with a 2 s run-up"><span class="sw"></span><b>Script</b><small id="fromlbl">whole film</small></div><div class="trk" id="secs"></div></div>
+    <div class="row srow"><div class="lab" title="Click a section to start from it"><span class="sw"></span><b>Script</b><small id="fromlbl">from the top</small></div><div class="trk" id="secs"></div></div>
     <div id="krows"></div>
     <div class="row prow"><div class="lab"><b>Picture</b><small>v12 · 5 shots</small></div><div class="trk" id="shots"></div></div>
     <div class="more"><span id="older"></span></div>
     <div id="plh"></div>
   </div>
   <div class="el glass" id="prompt">
-    <div class="phd"><b>Prompter</b><span class="m" id="pmode">Following cut v12</span></div>
-    <div class="ptx" id="ptx"><div class="fade t"></div><div class="guide"></div><div class="held">Paused</div><div class="lines" id="lines"></div><div class="fade b"></div></div>
+    <div class="phd"><b>Prompter</b><span class="secpos" id="secpos">Section 1 of 6</span><span class="sp"></span><span class="recst" id="recst">REC 0:00</span><button class="tb ico" id="editb" title="Edit the text · E" aria-label="Edit the text"><svg class="i"><use href="#i-pen"/></svg></button></div>
+    <div class="ptx" id="ptx"><div class="fade t"></div><div class="guide"></div><div class="badge" id="badge">Paused</div><div class="lines" id="lines"></div><div class="fade b"></div></div>
+    <div class="ped" id="ped">
+      <textarea id="ta" spellcheck="true" aria-label="Prompter text: a blank line starts a new section"></textarea>
+      <div class="pedf"><span class="hint"><b id="secn">6 sections.</b> A blank line starts a new one, Shift+Return splits one where you are, and a first line in [brackets] is a direction.</span><button class="tb" id="reset">Use the film's script</button><button class="tb pri" id="done">Done</button></div>
+    </div>
     <div class="pft">
-      <div class="pseg" role="group" aria-label="Who sets the pace"><button id="mFollow" aria-pressed="true">Follow the cut</button><button id="mPace" aria-pressed="false">My pace</button></div>
-      <div class="pace" id="pace"><button id="slow" aria-label="Slower">−</button><span class="v mono" id="pacev"></span><button id="fast" aria-label="Faster">+</button></div>
-      <span class="sp"></span>
-      <button class="tb ico" id="redo" title="Redo line · L (jumps back to the start of this line)" aria-label="Redo line"><svg class="i"><use href="#i-redo"/></svg></button>
+      <div class="ptr">
+        <button class="tbig" id="prev" title="Back a section · ←" aria-label="Back a section"><svg class="i"><use href="#i-prev"/></svg></button>
+        <button class="tbig play" id="play" title="Play · Space" aria-label="Play"><svg class="i" id="playi"><use href="#i-play"/></svg></button>
+        <button class="tbig" id="stopb" title="Stop · Esc" aria-label="Stop" disabled><svg class="i"><use href="#i-stop"/></svg></button>
+        <button class="tbig" id="next" title="Next section · →" aria-label="Next section"><svg class="i"><use href="#i-next"/></svg></button>
+        <span class="tgap"></span>
+        <button class="rec" id="rec" title="Record a take · Return" aria-label="Record a take (Return)"><i></i></button>
+      </div>
+      <div class="prow2">
+        <div class="pseg" role="group" aria-label="What Play runs"><button id="mBoth" aria-pressed="true" title="Play runs the picture and the script together · B">With picture</button><button id="mScript" aria-pressed="false" title="Play runs the script on its own; the picture waits · B">Script only</button></div>
+        <span class="sp"></span>
+        <div class="pace" id="pace"><button id="slow" aria-label="Slower">−</button><span class="v mono" id="pacev"></span><button id="fast" aria-label="Faster">+</button></div>
+      </div>
     </div>
   </div>
   <div class="el" id="div" role="separator" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0" aria-label="Line between picture and prompter: drag, or use the arrow keys"><i></i><span id="divtip">50 · 50</span></div>
-  <div class="el" id="status"><span class="a">16:9</span><span>25 fps</span><span>v12</span><span>48 kHz WAV</span><span class="sp"></span><span>v0.24.3</span></div>
-  <div class="el" id="toast"><span>⚠</span><span>AirPods add about a fifth of a second of delay and sound like a phone call while the mic is open. Rushes allows for the delay, but plug in a mic or use the built-in one for a usable read.</span></div>
+  <div class="el" id="status"><span class="a">16:9</span><span>25 fps</span><span>v12</span><span>48 kHz WAV</span><span class="sp"></span><span>v0.25.1</span></div>
+  <div class="el" id="toast"><span>⚠</span><span id="toastt">AirPods add about a fifth of a second of delay and sound like a phone call while the mic is open. Plug in a mic or use the built-in one for a usable read.</span></div>
 </div>
 </div>
-<p class="small" style="margin-top:10px">The script, takes, cut and mic names are samples. Nothing here opens your mic.</p>
+<p class="small" style="margin-top:10px">The script, takes, cut and mic names are samples. Nothing here opens your mic. Try the pencil: paste a block of text and see it split.</p>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-list" viewBox="0 0 16 16"><path d="M5 4h8M5 8h8M5 12h8M2.5 4h0M2.5 8h0M2.5 12h0"/></symbol>
 <symbol id="i-film" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 3v10M11 3v10M2 6.5h3M2 9.5h3M11 6.5h3M11 9.5h3"/></symbol>
@@ -361,125 +420,121 @@ position:absolute;left:0;top:0;width:1440px;height:900px;overflow:hidden;transfo
 <symbol id="i-pic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m3.5 11.5 3-3.5 2.5 2.5 1.5-1.5 2 2.5"/><circle cx="10.5" cy="6" r="1"/></symbol>
 <symbol id="i-redo" viewBox="0 0 16 16"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3M12.5 2.5v2.7H9.8"/></symbol>
 <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 16 16"><rect x="4" y="3" width="3" height="10" rx=".8"/><rect x="9" y="3" width="3" height="10" rx=".8"/></symbol>
+<symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.2"/></symbol>
+<symbol id="i-prev" viewBox="0 0 16 16"><path d="M4 3.5v9M12.5 3.5 6.5 8l6 4.5Z"/></symbol>
+<symbol id="i-next" viewBox="0 0 16 16"><path d="M12 3.5v9M3.5 3.5 9.5 8l-6 4.5Z"/></symbol>
 </defs></svg>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
-<h2>How it sits in the new desk</h2>
+<h2>What changed after your first go</h2>
 <div class="cols">
-  <div class="card"><h3>Picture and prompter, side by side</h3><p>The Booth isn't for reviewing audio, so it doesn't borrow the Timeline's layout. The picture goes on the left and the prompter on the right, half each to start. The prompter's text grows as its side gets wider. Your takes sit in a small tray under the picture, holding the script lines and the latest takes, all lined up with the cut. Older takes are still there in Voice's Booth round.</p></div>
-  <div class="card"><h3>A line you can move</h3><p>Drag the line between the two sides anywhere from 30% to 70%, or use [ and ], or the arrow keys once it's selected. Double-click it to go back to half and half. While you drag, it shows the split, for example "Picture 40 · Prompter 60". Rushes remembers the split on this Mac.</p></div>
-  <div class="card"><h3>Picture off</h3><p>The picture disappears and the tracks take over the left side, with tall lanes, full waveforms, and a picture lane underneath so you can still see where the shots fall. The prompter stays where it is, and it can still follow the cut, because the clock keeps running.</p></div>
-</div>
-<div class="cols" style="grid-template-columns:1fr">
-  <div class="card" style="border-color:var(--accent,#4c8dff)"><h3>Drive it with the mouse</h3><p>Click the script to pause it, and click again to carry on. Each scroll notch moves one line: up goes back a line, down skips ahead. Halfway through a line, the first notch up takes you back to the start of that line. If the script is following the cut, a click or a scroll hands the pace to you from that spot. The picture and the recording keep running, and you trim the extra later. Before you record, scrolling picks the line to start from.</p></div>
+  <div class="card"><h3>Controls under the script</h3><p>Back a section, Play and Pause, Stop, Next section and Record now sit at the bottom of the prompter. Nothing you need while reading is under the picture any more. That side keeps only the clock, the level meter and the mic menu.</p></div>
+  <div class="card"><h3>With picture, or Script only</h3><p>One switch under the controls. <b>With picture</b>: Play runs the picture and the script together, and the script follows the cut's timing. Pause, Stop and the section buttons move both. <b>Script only</b>: Play runs just the script at your pace, with − and +. The picture stays where it is. No second set of buttons.</p></div>
+  <div class="card"><h3>Stopping a take you're playing back</h3><p>A take's play button turns into a stop button while it plays, and the Stop under the script stops it too. Space pauses it. Playing a take runs the picture and the script with it, so you hear it where it sits in the film.</p></div>
 </div>
 <div class="cols">
-  <div class="card"><h3>The three views</h3><p>All three use the same split. Cutting room uses the desk's graphite panels. Theatre runs the picture edge to edge on the left, with the prompter as a glass panel and the transport and tray in the dock. Tracks gives the tray more height for comparing takes.</p></div>
-  <div class="card"><h3>Keys that don't clash</h3><p>R is Box in the new key map, so Record is Return. P is already the picture toggle, so it does the same here. Space plays in other tabs; in the Booth it pauses the script and carries on, like a click. L redoes a line, [ and ] move the line, and 1, 2 and 3 switch views, as they do everywhere else.</p></div>
-  <div class="card"><h3>Tucked away</h3><p>Only Record and the prompter's pace switch stay on show. Count-in and the mic choice live in the mic menu, next to the level meter. Rehearse and Redo line are icon buttons with tooltips. Pause has no button: click the script, or press Space. The picture switch is in the top bar's toggles, where the desk already keeps it. − and + only appear when you're on My pace. Script lines show just their number (hover to read the line), and a take's time is in its tooltip.</p></div>
+  <div class="card" style="border-color:var(--blue)"><h3>Adding and editing the text</h3><p>The pencil (or E) turns the prompter into one big text box, like Camera Hub. Paste a whole script and every blank line starts a new section. Shift+Return splits a section where your cursor is. A first line in [square brackets] becomes the section's direction, shown small above it. Done puts it back on the prompter, numbered. Rushes fills it from the film's script to begin with. If there's no script yet, you start with an empty box.</p></div>
+  <div class="card"><h3>Moving around</h3><p>Click the script to play or pause. Each scroll notch moves one line on screen, and halfway through a line the first notch up goes back to its start. ← and → (or the buttons) jump a section. Partway into a section, ← goes back to its start first, which is how you redo a section. The numbers in the margin jump straight to a section.</p></div>
+  <div class="card"><h3>Stop goes back to where you began</h3><p>Stop ends what's running (saving the take if you were recording) and puts the script, and the picture if it was rolling, back where you pressed Play. Press Play again for another run at the same section. With the picture on, Play starts 2 s before the section so you get a run-up.</p></div>
+</div>
+<div class="cols">
+  <div class="card"><h3>Pausing in the middle of a take</h3><p>With the picture: Pause stops the picture and the mic together, and Play picks both up from the same frame, so the take stays in sync. Going back a section while recording works the same way: the picture jumps back, you read it again, and the new part replaces the old one in that take.</p></div>
+  <div class="card"><h3>Script only takes</h3><p>Script only just records: no picture, no lining up, no warning. The take is a free read from 0:00, a voiceover track to re-time against the picture later, or the picture against it (Red, 6 Dec 2026).</p></div>
+  <div class="card"><h3>Where your edits go</h3><p>The Booth keeps its own copy of the text for each film, so the script you approved in Plan doesn't change while you tweak a line to read it better. "Use the film's script" in the editor brings the script back. See call 1 below.</p></div>
 </div>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
-<h2>What has to be true for it to work</h2>
-<div class="cols">
-  <div class="card"><h3>Lining the voice up with the picture</h3><ol>
-  <li>The mic opens when you go into the Booth, so nothing is lost while it starts up.</li>
-  <li>Record starts the take straight away and counts in 3-2-1 on screen only, so no beeps reach the mic.</li>
-  <li>On "go" the cut plays from the start, or from 2 s before the line you picked.</li>
-  <li>Rushes notes the exact audio sample at which the first frame appeared, allows for the mic's own delay, and trims off the count-in. The take then starts on that frame and drops into place in the Mix.</li>
-  </ol><p class="small">You can expect it to land within a frame on a built-in or USB mic.</p></div>
-  <div class="card"><h3>The microphone</h3><ul>
-  <li>The browser asks for the mic once. After that, the Booth lists every input on the Mac and remembers your choice. The first time, it uses whatever macOS has set as the input.</li>
-  <li>It switches off the browser's echo removal, noise removal and automatic volume, which are built for calls.</li>
-  <li>It records uncompressed WAV at 48 kHz.</li>
-  <li>The mic only works on your own desk or through the tunnel. It won't work on plain-http share links.</li>
-  </ul></div>
-  <div class="card"><h3>What Rushes already has</h3><ul>
-  <li>Every script line already knows where it sits in the film, plus a reading speed and a direction note, so the prompter needs nothing new.</li>
-  <li>Reads already record which cut they were made for.</li>
-  <li>The one new piece is a way for the browser to send the recording to Rushes. At the moment everything comes in from a file path.</li>
-  </ul></div>
-</div>
-</div></div>
-
-<div class="band" style="padding-top:0"><div class="wrap">
-<h2>Five calls for you</h2>
-<p class="small">My pick is marked. Choose, then copy your answers into the chat.</p>
+<h2>Three calls for you</h2>
+<p class="small">My pick is marked, and the Booth above already works that way. Choose, then copy your answers into the chat.</p>
 <div id="qs"></div>
 <div class="copyrow"><button class="pbtn pri" id="copy">Copy my answers</button><span class="small" id="copied"></span></div>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
-<h2>What I'd build first, and what waits</h2>
+<h2>What changes in the build</h2>
 <div class="build">
-  <div class="card"><h3>First version, on the desk-views branch</h3><ul>
-  <li>Booth tab after Voice in all three views, using the film's latest cut with the sound off</li>
-  <li>Mic list in the transport, a level meter, and a toast warning for Bluetooth and for a signal that's too loud</li>
-  <li>Count-in and record, either the whole film or from a chosen line</li>
-  <li>Prompter that follows the cut or your own pace (− and +), click to pause and carry on, scroll a line at a time, and Redo line</li>
-  <li>Picture on and off, takes as lanes, play a take against the picture, Use in Voice</li>
+  <div class="card"><h3>On the booth branch</h3><ul>
+  <li>The prompter bar: back, play and pause, stop, next and record; the picture side keeps the clock, the meter and the mic menu</li>
+  <li>The With picture / Script only switch, replacing Follow the cut / My pace</li>
+  <li>A take's play button stops it, and Stop and Space work on it too</li>
+  <li>The editor: one text box, blank lines make sections, Shift+Return splits, [direction] lines, kept per film</li>
+  <li>Sections numbered in the margin, ← and → between them, a scroll notch moving one line on screen</li>
+  <li>Pause and go back mid-take with the picture, keeping the take in sync</li>
   </ul></div>
-  <div class="card"><h3>Later</h3><ul>
-  <li>Pick-ups: re-record one line and drop it into a take at the right spot</li>
-  <li>Choosing the best line from each take to build one read</li>
+  <div class="card"><h3>Still later</h3><ul>
+  <li>Sending your edits back to the film's script, if you pick that in call 1</li>
+  <li>Choosing the best section from each take to build one read</li>
+  <li>A foot pedal or Stream Deck driving the same controls (they'd use the same keys)</li>
   <li>Recording from a guest link, once share links are on https</li>
-  <li>A one-off clap test to check the timing on an unusual mic setup</li>
   </ul></div>
 </div>
+<p class="small" style="margin-top:14px">How Camera Hub does it, from Elgato's notes: pasted text breaks into chapters at blank lines, Shift+Return splits one, and chapters can be reordered (<a href="https://help.elgato.com/hc/en-us/articles/25121757962509-Elgato-Camera-Hub-1-9-Release-Notes">Camera Hub 1.9 release notes</a>). Its hotkeys cover play and pause and next and previous chapter (<a href="https://help.elgato.com/hc/en-us/articles/30331550673037-Elgato-Prompter-Global-Hotkeys">Prompter hotkeys</a>).</p>
 </div></div>
 
 <script>
 {
-const LEN = 40, WPS = 2.6;
-const S = [
-  [0.5, 4.2, "Every film starts as a page of words.", "Warm, unhurried"],
-  [4.6, 9.0, "You write what you want to say, and the agent builds a first cut around it.", ""],
-  [9.4, 14.0, "Then you watch it, stop where it feels wrong, and say so in plain English.", ""],
-  [14.5, 19.5, "A note on a frame. A box around the thing that's off. A line that runs too long.", "Light, a little wry"],
-  [20.0, 24.8, "Press send, and every note goes back to the agent in one go.", "Lift here"],
-  [25.2, 30.0, "The next cut comes back with each change marked, so you know what moved.", ""],
-  [30.5, 35.0, "Voice, music and effects get the same treatment, take by take.", ""],
+const LEN = 40, WPS = 2.6, RUN = 2;
+const SCRIPT = [
+  [0.5, 7.8, "Every film starts as a page of words. You write what you want to say, and the agent builds a first cut around it.", "Warm, unhurried"],
+  [8.3, 14.6, "Then you watch it, stop where it feels wrong, and say so in plain English.", ""],
+  [15.0, 21.0, "A note on a frame. A box around the thing that's off. A line that runs too long.", "Light, a little wry"],
+  [21.5, 29.5, "Press send, and every note goes back to the agent in one go. The next cut comes back with each change marked, so you know what moved.", "Lift here"],
+  [30.0, 35.0, "Voice, music and effects get the same treatment, take by take.", ""],
   [35.5, 39.5, "And when it's right, you lock it, and it's done.", "Land it, slower"]
 ];
+const fromScript = () => SCRIPT.map(s => ({ start: s[0], end: s[1], text: s[2], dir: s[3] }));
+let S = fromScript(), words = [], cum = [], lnEls = [];
 const SHOTS = [[0, 9.2, "#2b4a78", "#e0a46c"], [9.2, 19.8, "#1f3550", "#9fb6d8"], [19.8, 27.4, "#3a2f55", "#e48d72"], [27.4, 34.6, "#16324a", "#6fb0c9"], [34.6, 40, "#2a2440", "#f2c27a"]];
-const words = S.map(s => s[2].split(/\s+/).length);
-const cum = words.map((_, i) => words.slice(0, i).reduce((a, b) => a + b, 0));
 const MICS = [{ n: "MacBook Pro Microphone", d: "Built-in", bt: false }, { n: "Shure MV7+", d: "USB", bt: false }, { n: "AirPods Pro", d: "Bluetooth", bt: true }];
 const DV = 10;
-const st = { cin: 3, split: 0.5, view: "cr", mode: "follow", pace: 1, pic: true, run: null, t: 0, w: 0, from: 0, line: -1, held: false, holdBtn: false, count: 0, mic: 0, used: 2, n: 3, lvl: 0, takes: [
-  { n: 1, from: 0, dur: 39.6, at: "14:02", line: -1, seed: 7 },
-  { n: 2, from: 0, dur: 39.8, at: "14:06", line: -1, seed: 19 },
-  { n: 3, from: 12.5, dur: 9.1, at: "14:09", line: 3, seed: 31 }
+const st = { cin: 3, split: 0.5, view: "cr", mode: "both", pace: 1, pic: true, run: null, paused: false, t: 0, w: 0, origin: null, runTo: null, count: 0, mic: 0, used: 2, n: 3, lvl: 0, editing: false, takeN: 0, takeEnd: 0, cur: null, seg: null, takes: [
+  { n: 1, segs: [{ from: 0, dur: 39.6 }], at: "14:02", sec: -1, synced: true, seed: 7 },
+  { n: 2, segs: [{ from: 0, dur: 39.8 }], at: "14:06", sec: -1, synced: true, seed: 19 },
+  { n: 3, segs: [{ from: 13, dur: 8.4 }], at: "14:09", sec: 2, synced: true, seed: 31 }
 ] };
 const $ = id => document.getElementById(id);
-const desk = $("desk"), stage = $("stage"), linesEl = $("lines");
+const desk = $("desk"), stage = $("stage"), linesEl = $("lines"), ta = $("ta");
 const pct = t => t / LEN * 100 + "%";
-linesEl.innerHTML = S.map((s, i) => `<div class="ln">${s[3] ? `<span class="dir">${s[3]}</span>` : ""}${s[2]}<span class="cue"><i></i></span></div>`).join("");
-const lnEls = [...linesEl.children];
-$("ruler").innerHTML = [0, 5, 10, 15, 20, 25, 30, 35].map(t => `<span class="tk2" style="left:${pct(t)}">0:${String(t).padStart(2, "0")}</span>`).join("");
-$("secs").innerHTML = S.map((s, i) => `<button class="sec" data-i="${i}" style="left:${pct(s[0])};width:${(s[1] - s[0]) / LEN * 100}%" title="Line ${i + 1}: ${s[2]} Click to record from here, with a 2 s run-up." aria-label="Record from line ${i + 1}">${i + 1}</button>`).join("");
-$("shots").innerHTML = SHOTS.map((s, i) => `<div class="shot" style="left:${pct(s[0])};width:calc(${(s[1] - s[0]) / LEN * 100}% - 2px);background:linear-gradient(180deg,${s[3]},${s[2]})"><span>0${i + 1}</span></div>`).join("");
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const wc = s => Math.max(1, s.split(/\s+/).filter(Boolean).length);
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, "0")}`; };
+$("ruler").innerHTML = [0, 5, 10, 15, 20, 25, 30, 35].map(t => `<span class="tk2" style="left:${pct(t)}">0:${String(t).padStart(2, "0")}</span>`).join("");
+$("shots").innerHTML = SHOTS.map((s, i) => `<div class="shot" style="left:${pct(s[0])};width:calc(${(s[1] - s[0]) / LEN * 100}% - 2px);background:linear-gradient(180deg,${s[3]},${s[2]})"><span>0${i + 1}</span></div>`).join("");
+
+function rebuild() {
+  words = S.map(s => wc(s.text));
+  cum = words.map((_, i) => words.slice(0, i).reduce((a, b) => a + b, 0));
+  linesEl.innerHTML = S.map((s, i) => `<div class="ln"><button class="num" data-sec="${i}" aria-label="Go to section ${i + 1}" title="Go to section ${i + 1}">${i + 1}</button>${s.dir ? `<span class="dir">${esc(s.dir)}</span>` : ""}<span class="tx">${esc(s.text)}</span><span class="cue"><i></i></span></div>`).join("");
+  lnEls = [...linesEl.children];
+  $("secs").innerHTML = S.map((s, i) => `<button class="sec" data-i="${i}" style="left:${pct(s.start)};width:${(s.end - s.start) / LEN * 100}%" title="Section ${i + 1}: ${esc(s.text)} Click to start from here." aria-label="Start from section ${i + 1}">${i + 1}</button>`).join("");
+}
 function wave(seed, from, dur) {
   let s = seed * 9301 + 49297, out = "";
   const n = Math.max(4, Math.round(dur * 4));
   for (let i = 0; i < n; i++) {
     s = s * 16807 % 2147483647;
-    const x = from + i / n * dur, on = S.some(q => x >= q[0] && x <= q[1]);
+    const x = from + i / n * dur, on = S.some(q => x >= q.start && x <= q.end);
     const h = on ? 20 + (s % 100) * 0.7 : 3;
     out += `<rect x="${i / n * 1000 + 1}" y="${50 - h / 2}" width="${1000 / n * 0.55}" height="${h}" fill="#3fb7a6"/>`;
   }
   return `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
 }
+const segsHtml = (k, live) => k.segs.map(g => `<div class="wv" style="left:${pct(g.from)};width:${g.dur / LEN * 100}%">${live ? "" : wave(k.seed + Math.round(g.from), g.from, g.dur)}</div>`).join("");
+const recLen = k => k ? k.segs.reduce((a, g) => a + g.dur, 0) : 0;
 function drawTakes() {
-  const live = st.run === "rec" && st.count === 0;
+  const live = st.run === "rec" && st.count === 0 && st.cur;
   const cap = Math.max(1, st.cap || 3);
   const shown = st.takes.slice().reverse();
   let h = "";
-  if (live) h += `<div class="row krow live"><div class="lab"><span class="kpick" style="border-color:var(--rec)!important"></span><b style="color:#ff8a8a">Take ${st.n + 1}</b><small>recording</small></div><div class="trk"><div class="wv" id="livewv" style="left:${pct(st.from)};width:0"></div></div></div>`;
-  h += shown.slice(0, live ? cap - 1 : cap).map(k => `<div class="row krow${st.used === k.n ? " used" : ""}"><div class="lab" title="Take ${k.n} · ${k.line >= 0 ? `from line ${k.line + 1}` : "whole film"} · recorded ${k.at} · ${k.dur.toFixed(1)} s"><button class="kpick" role="radio" aria-checked="${st.used === k.n}" data-use="${k.n}" aria-label="Use take ${k.n} in Voice"></button><b>Take ${k.n}</b><small>${k.line >= 0 ? `from ${k.line + 1}` : "whole"}</small><button class="kplay" data-play="${k.n}" aria-label="Play take ${k.n} with the picture"><svg class="i"><use href="#i-play"/></svg></button></div><div class="trk"><div class="wv" style="left:${pct(k.from)};width:${k.dur / LEN * 100}%">${wave(k.seed, k.from, k.dur)}</div></div></div>`).join("");
+  if (live) h += `<div class="row krow live"><div class="lab"><span class="kpick" style="border-color:var(--rec)!important"></span><b style="color:#ff8a8a">Take ${st.cur.n}</b><small>${st.paused ? "paused" : "recording"}</small></div><div class="trk" id="livetrk">${segsHtml(st.cur, true)}</div></div>`;
+  h += shown.slice(0, live ? cap - 1 : cap).map(k => {
+    const playing = st.run === "take" && st.takeN === k.n;
+    const where = k.sec >= 0 ? `from section ${k.sec + 1}` : "whole film";
+    return `<div class="row krow${st.used === k.n ? " used" : ""}"><div class="lab" title="Take ${k.n} · ${where}${k.synced ? "" : " · a free read, recorded with the script only"} · recorded ${k.at} · ${recLen(k).toFixed(1)} s"><button class="kpick" role="radio" aria-checked="${st.used === k.n}" data-use="${k.n}" aria-label="Use take ${k.n} in Voice"></button><b>Take ${k.n}</b>${k.synced ? `<small>${k.sec >= 0 ? `from ${k.sec + 1}` : "whole"}</small>` : `<small>free read</small>`}<button class="kplay" data-play="${k.n}" aria-pressed="${playing}" aria-label="${playing ? "Stop" : "Play"} take ${k.n}" title="${playing ? "Stop" : "Play"} take ${k.n}"><svg class="i"><use href="#i-${playing ? "stop" : "play"}"/></svg></button></div><div class="trk">${segsHtml(k, false)}</div></div>`;
+  }).join("");
   $("krows").innerHTML = h;
   const hidden = st.takes.length - (live ? cap - 1 : cap);
   const u = st.takes.find(k => k.n === st.used);
@@ -496,12 +551,12 @@ function geo() {
   if (st.view === "th") {
     const Lw = Math.round((1440 - DV) * st.split), Rx = Lw + DV;
     const dockH = st.pic ? 214 : 808, dockY = st.pic ? 900 - 16 - dockH : 76;
-    Object.assign(g, { top: [0, 0, 1440, 64], rtabs: [0, 64, 1440, 0], tools: [16, 268, 48, 332], mon: [0, 0, Lw, 900], tr: [16, dockY, Lw - 32, 50], lanes: [16, dockY + 50, Lw - 32, dockH - 52], prompt: [Rx, 76, 1440 - Rx - 16, 808], status: [0, 900, 1440, 0], dock: [16, dockY, Lw - 32, dockH], div: [Lw, 76, DV, 808] });
+    Object.assign(g, { top: [0, 0, 1440, 64], rtabs: [0, 64, 1440, 0], tools: [16, 268, 48, 332], mon: [0, 0, Lw, 900], tr: [16, dockY, Lw - 32, 46], lanes: [16, dockY + 46, Lw - 32, dockH - 48], prompt: [Rx, 76, 1440 - Rx - 16, 808], status: [0, 900, 1440, 0], dock: [16, dockY, Lw - 32, dockH], div: [Lw, 76, DV, 808] });
     g.frame = [0, 0, Lw, 900];
     g.toast = [Lw / 2, st.pic ? dockY - 52 : 90, Lw - 60];
     return g;
   }
-  const X0 = 48, Y0 = 84, W = 1392, H = 790, trh = 46, tray = st.view === "tk" ? 340 : 214;
+  const X0 = 48, Y0 = 84, W = 1392, H = 790, trh = 42, tray = st.view === "tk" ? 340 : 214;
   const Lw = Math.round((W - DV) * st.split), monH = H - trh - tray;
   Object.assign(g, { top: [0, 0, 1440, 44], rtabs: [0, 44, 1440, 40], tools: [0, 84, 48, 790], status: [0, 874, 1440, 26], dock: [X0, Y0, Lw, 0], div: [X0 + Lw, Y0, DV, H], prompt: [X0 + Lw + DV, Y0, W - Lw - DV, H] });
   if (st.pic) Object.assign(g, { mon: [X0, Y0, Lw, monH], tr: [X0, Y0 + monH, Lw, trh], lanes: [X0, Y0 + monH + trh, Lw, tray] });
@@ -524,47 +579,85 @@ function place(instant) {
   const avail = g.lanes[3] - 24 - (tall ? 42 : 32) - 30 - (st.pic ? 0 : 40);
   st.cap = Math.floor(avail / rowH);
   desk.style.setProperty("--kh", Math.round(Math.min(96, Math.max(58, avail / Math.min(st.cap, st.takes.length + 1)))) + "px");
-  const pw = g.prompt[2];
-  desk.style.setProperty("--pf", Math.round(Math.min(42, Math.max(24, pw / 22))) + "px");
-  desk.className = `desk ${st.view}${st.pic ? "" : " nopic"}${st.run === "rec" ? " recording" : ""}${st.held ? " isheld" : ""}${tall ? " tall" : ""}${g.tr[2] < 640 ? " narrow" : ""}${instant ? " dragging" : ""}`;
+  desk.style.setProperty("--pf", Math.round(Math.min(42, Math.max(24, g.prompt[2] / 22))) + "px");
+  const scriptRolling = st.mode === "script" && (st.run === "play" || st.run === "rec");
+  desk.className = `desk ${st.view}${st.pic ? "" : " nopic"}${st.run === "rec" ? " recording" : ""}${tall ? " tall" : ""}${g.tr[2] < 520 ? " narrow" : ""}${drag ? " dragging" : ""}${st.editing ? " editing" : ""}${scriptRolling ? " scriptonly" : ""}`;
   $("tools").classList.toggle("off", st.view === "th");
   $("dock").className = "el" + (st.view === "th" ? " glass" : "");
   const pc = Math.round(st.split * 100);
   $("divtip").textContent = st.pic ? `Picture ${pc} · Prompter ${100 - pc}` : `Tracks ${pc} · Prompter ${100 - pc}`;
   $("div").setAttribute("aria-valuenow", pc);
   document.querySelectorAll("[data-v]").forEach(b => { const on = b.dataset.v === st.view; b.classList.toggle("on", on); if (b.classList.contains("pbtn")) b.setAttribute("aria-pressed", on); });
+  controls();
   drawTakes();
   if (instant) render(); else setTimeout(render, 520);
 }
-function setSplit(v, instant) { st.split = Math.min(0.7, Math.max(0.3, v)); place(instant); }
-function setView(v) { st.view = v; place(); }
-function setFrom(i) {
-  st.line = i; st.from = i < 0 ? 0 : Math.max(0, S[i][0] - 2);
-  document.querySelectorAll(".sec").forEach(b => b.classList.toggle("from", +b.dataset.i === i));
-  $("fromlbl").textContent = i < 0 ? "whole film" : `from line ${i + 1}`;
-  if (!st.run) { st.t = st.from; st.w = i < 0 ? 0 : cum[i]; render(); }
+function controls() {
+  const going = st.run && !st.paused && st.count === 0;
+  $("playi").innerHTML = `<use href="#i-${going ? "pause" : "play"}"/>`;
+  $("play").setAttribute("aria-label", going ? "Pause" : "Play"); $("play").title = going ? "Pause · Space" : "Play · Space";
+  $("stopb").disabled = !st.run;
+  $("mBoth").setAttribute("aria-pressed", st.mode === "both"); $("mScript").setAttribute("aria-pressed", st.mode === "script");
+  $("mBoth").disabled = $("mScript").disabled = st.run === "rec" || st.run === "take";
+  $("pace").style.display = st.mode === "script" ? "flex" : "none";
+  $("pacev").textContent = `${st.pace.toFixed(2)}×`;
+  $("pace").title = `${Math.round(WPS * 60 * st.pace)} words a minute · − and =`;
+  $("editb").disabled = !!st.run;
+  $("rec").setAttribute("aria-label", st.run === "rec" ? "Stop and keep the take (Return)" : "Record a take (Return)");
+  $("who").textContent = st.run === "take" ? `Playing take ${st.takeN}` : st.run === "rec" ? `Take ${st.cur ? st.cur.n : ""}` : "";
 }
+// Where the script is: section i plus how far through it. With the picture it follows the cut; on its own it follows the words read.
+const linked = () => st.mode === "both" || st.run === "take";
 function pos() {
-  if (st.mode === "follow") {
-    if (st.t < S[0][0]) return 0;
-    let i = 0;
-    while (i < S.length - 1 && st.t >= S[i + 1][0]) i++;
-    return i + Math.min(1, Math.max(0, (st.t - S[i][0]) / (S[i][1] - S[i][0]))) * 0.98;
+  if (linked()) {
+    const t = st.t;
+    if (st.runTo != null && t < S[st.runTo].start) return Math.max(0, followAt(t));
+    return followAt(t);
   }
   let i = 0;
   while (i < S.length - 1 && st.w >= cum[i + 1]) i++;
-  return Math.min(S.length - 0.02, i + Math.min(1, (st.w - cum[i]) / words[i]));
+  return Math.min(S.length - 0.02, i + Math.max(0, (st.w - cum[i]) / words[i]));
+}
+function followAt(t) {
+  if (t <= S[0].start) return 0;
+  let i = 0;
+  while (i < S.length - 1 && t >= S[i + 1].start) i++;
+  return i + Math.min(0.98, Math.max(0, (t - S[i].start) / (S[i].end - S[i].start)));
+}
+// The section you're on, counting a run-up into the next as that next one.
+function here() { const f = pos(); if (linked() && st.runTo != null && st.t < S[st.runTo].start) return { i: st.runTo, into: 0, f }; const i = Math.floor(f); return { i, into: f - i, f }; }
+const openSeg = () => { if (!st.cur) return; st.seg = { from: st.t, dur: 0 }; st.cur.segs.push(st.seg); };
+const closeSeg = () => { if (st.seg && st.seg.dur < 0.05) st.cur.segs.splice(st.cur.segs.indexOf(st.seg), 1); st.seg = null; };
+function seek(t) {
+  t = Math.max(0, Math.min(LEN, t));
+  const cut = st.run === "rec" && st.mode === "both" && !st.paused && st.count === 0;
+  if (cut) closeSeg();
+  st.t = t;
+  if (cut) openSeg();
+}
+// Move to f (section + share of it), with a run-up before a section start when the picture is rolling.
+function goTo(f, runUp) {
+  const i = Math.min(S.length - 1, Math.max(0, Math.floor(f))), fr = Math.max(0, f - i);
+  if (linked()) {
+    if (runUp && fr === 0) { st.runTo = i; seek(Math.max(0, S[i].start - RUN)); }
+    else { st.runTo = null; seek(S[i].start + fr * (S[i].end - S[i].start)); }
+  } else st.w = cum[i] + fr * words[i];
+  render();
 }
 function render() {
   const f = pos(), i = Math.floor(f), fr = f - i;
   const ph = $("ptx").clientHeight;
-  const a = lnEls[i].offsetTop, b = i + 1 < lnEls.length ? lnEls[i + 1].offsetTop : a + lnEls[i].offsetHeight;
-  linesEl.style.transform = `translateY(${ph * 0.32 - 9 - (a + fr * (b - a))}px)`;
+  if (lnEls[i]) {
+    const a = lnEls[i].offsetTop, b = i + 1 < lnEls.length ? lnEls[i + 1].offsetTop : a + lnEls[i].offsetHeight;
+    linesEl.style.transform = `translateY(${ph * 0.32 - 9 - (a + fr * (b - a))}px)`;
+  }
   lnEls.forEach((el, j) => { el.className = "ln" + (j === i ? " cur" : j < i ? " past" : j === i + 1 ? " next" : ""); });
   if (lnEls[i + 1]) {
-    const p = st.mode === "follow" && st.t > S[i][1] ? Math.min(1, (st.t - S[i][1]) / Math.max(0.1, S[i + 1][0] - S[i][1])) : 0;
+    const p = linked() && st.t > S[i].end ? Math.min(1, (st.t - S[i].end) / Math.max(0.1, S[i + 1].start - S[i].end)) : 0;
     lnEls[i + 1].querySelector(".cue i").style.width = p * 100 + "%";
   }
+  const h = here();
+  $("secpos").textContent = `Section ${h.i + 1} of ${S.length}`;
   $("clock").innerHTML = `${fmt(st.t)} <small>/ 0:40.00</small>`;
   const shot = SHOTS.findIndex(s => st.t >= s[0] && st.t < s[1]);
   $("tag").textContent = `f${Math.floor(st.t * 25)} · shot 0${(shot < 0 ? 4 : shot) + 1}`;
@@ -572,84 +665,199 @@ function render() {
   $("lvl").style.width = st.lvl * 100 + "%";
   const tr = $("secs"), lr = $("lanes").getBoundingClientRect(), rr = tr.getBoundingClientRect(), sc = lr.width / $("lanes").offsetWidth || 1;
   $("plh").innerHTML = `<span class="ph" style="left:${(rr.left - lr.left) / sc + st.t / LEN * tr.offsetWidth}px"></span>`;
-  const lw = $("livewv");
-  if (lw) lw.style.width = (st.t - st.from) / LEN * 100 + "%";
+  const lt = $("livetrk");
+  if (lt && st.cur) lt.innerHTML = segsHtml(st.cur, true);
+  const rs = $("recst"), recOn = st.run === "rec" && st.count === 0;
+  rs.classList.toggle("on", recOn); rs.classList.toggle("wait", recOn && st.paused);
+  if (recOn) rs.textContent = `${st.paused ? "PAUSED" : "REC"} ${fmt(recLen(st.cur))}`;
+  const bd = $("badge"), take = st.run === "take";
+  bd.className = "badge" + (st.run && st.count === 0 && (st.paused || take) ? " on" : "") + (take && !st.paused ? " take" : "");
+  bd.textContent = st.paused ? (st.run === "rec" ? "Paused · picture and mic wait" : "Paused") : take ? `Playing take ${st.takeN}` : "";
+  if (!st.run) {
+    document.querySelectorAll(".sec").forEach(b => b.classList.toggle("from", +b.dataset.i === h.i && h.into < 0.01 && !(h.i === 0 && st.t < S[0].start)));
+    $("fromlbl").textContent = h.i === 0 && h.into < 0.01 ? "from the top" : `from section ${h.i + 1}`;
+  }
 }
-function stop(keep) {
+// Play and pause: whatever is running, a read, a take you're recording, or a take you're playing back.
+function playPause() {
+  if (st.editing || st.count > 0) return;
+  if (!st.run) { begin("play"); return; }
+  st.paused = !st.paused;
+  if (st.run === "rec" && st.mode === "both") { if (st.paused) closeSeg(); else openSeg(); }
+  place(true);
+}
+function begin(kind) {
+  if (st.run) stop();
+  const h = here();
+  st.origin = { t: st.t, w: st.w };
+  if (st.mode === "both" && h.into < 0.01 && !(h.i === 0 && st.t < S[0].start)) { st.runTo = h.i; st.t = Math.max(0, S[h.i].start - RUN); }
+  st.run = kind; st.paused = false;
+  if (kind === "rec") {
+    st.cur = { n: st.n + 1, segs: [], sec: h.i === 0 && h.into < 0.01 ? -1 : h.i, synced: st.mode === "both", seed: (st.n + 1) * 13 };
+    if (st.cin) { st.count = st.cin; $("count").textContent = st.cin; $("count").classList.add("on"); }
+    else startRec();
+  }
+  place(true);
+}
+function startRec() {
+  if (st.mode === "both") openSeg();
+  else { st.seg = { from: 0, dur: 0 }; st.cur.segs.push(st.seg); }
+  place(true);
+}
+// Stop: keep the take if recording, then put everything back where you pressed Play.
+function stop() {
   if (!st.run) return;
   const was = st.run;
-  st.run = null; st.count = 0; st.held = false; desk.classList.remove("isheld"); paceLabel();
-  $("count").classList.remove("on"); $("reh").setAttribute("aria-pressed", "false");
-  if (was === "rec" && keep && st.t - st.from > 1) {
+  if (was === "rec" && st.count === 0 && recLen(st.cur) > 1) {
+    closeSeg();
     const d = new Date();
-    st.takes.push({ n: ++st.n, from: st.from, dur: st.t - st.from, at: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, line: st.line, seed: st.n * 13 });
+    st.cur.at = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    st.takes.push(st.cur); st.n = st.cur.n;
+    toast(`Take ${st.cur.n} is saved, in Voice under Booth.`);
   }
-  place();
+  st.run = null; st.paused = false; st.count = 0; st.seg = null; st.cur = null; st.takeN = 0;
+  $("count").classList.remove("on");
+  if (st.origin) { st.t = st.origin.t; st.w = st.origin.w; }
+  st.runTo = null; st.origin = null;
+  place(true);
 }
-function start(kind) {
-  if (st.run) { stop(true); return; }
-  st.run = kind; st.t = st.from; st.w = st.line < 0 ? 0 : cum[st.line];
-  if (kind === "rec" && st.cin) { st.count = st.cin; $("count").textContent = st.cin; $("count").classList.add("on"); }
-  else $("reh").setAttribute("aria-pressed", "true");
-  place(); render();
+function record() { if (st.editing) return; if (st.run === "rec") { stop(); return; } begin("rec"); }
+function playTake(n) {
+  if (st.run === "take" && st.takeN === n) { stop(); return; }
+  if (st.run) stop();
+  const k = st.takes.find(x => x.n === n);
+  st.origin = { t: st.t, w: st.w };
+  st.run = "take"; st.takeN = n; st.paused = false; st.runTo = null;
+  st.t = k.segs[0].from; st.takeEnd = Math.max(...k.segs.map(g => g.from + g.dur));
+  place(true);
 }
+// Back a section (to the start of this one first, if you're partway in) or on to the next.
+function section(dir) {
+  if (st.editing || st.count > 0) return;
+  const h = here();
+  const to = Math.max(0, Math.min(S.length - 1, dir < 0 ? (h.into > 0.2 ? h.i : h.i - 1) : h.i + 1));
+  goTo(to, !!st.run);
+}
+// Visual lines: where each line on screen begins, as section + share of it.
+function lineMarks() {
+  const sc = desk.getBoundingClientRect().width / 1440 || 1, out = [];
+  lnEls.forEach((el, i) => {
+    const a = el.offsetTop, b = i + 1 < lnEls.length ? lnEls[i + 1].offsetTop : a + el.offsetHeight;
+    const r = document.createRange(); r.selectNodeContents(el.querySelector(".tx"));
+    const tops = [...r.getClientRects()].map(q => q.top / sc).sort((x, y) => x - y).filter((y, k, arr) => k === 0 || y - arr[k - 1] > 6);
+    out.push(i);
+    tops.slice(1).forEach(y => out.push(i + Math.min(0.96, (y - tops[0]) / (b - a))));
+  });
+  return out;
+}
+// One notch, or ↑ ↓, is one line on screen. Partway into a line, the first step up goes to its start.
+function stepLine(dir) {
+  if (st.editing || st.count > 0) return;
+  const T = lineMarks(), f = pos();
+  let L = 0;
+  while (L < T.length - 1 && T[L + 1] <= f + 1e-4) L++;
+  const nx = L + 1 < T.length ? T[L + 1] : S.length - 0.02;
+  const into = (f - T[L]) / Math.max(1e-3, nx - T[L]);
+  const to = Math.max(0, Math.min(T.length - 1, dir < 0 ? (into > 0.2 ? L : L - 1) : L + 1));
+  goTo(T[to], false);
+}
+function setMode(m) {
+  if (st.run === "rec" || st.run === "take" || m === st.mode) return;
+  const f = pos(), i = Math.floor(f), fr = f - i;
+  st.mode = m; st.runTo = null;
+  if (m === "script") st.w = cum[i] + fr * words[i];
+  else st.t = S[i].start + fr * (S[i].end - S[i].start);
+  place(true);
+}
+function bump(d) { if (st.mode !== "script") return; st.pace = Math.min(1.6, Math.max(0.6, Math.round((st.pace + d) * 20) / 20)); controls(); }
+function pic(on) { st.pic = on; $("picb").setAttribute("aria-pressed", on); $("picb").title = on ? "Picture on · P" : "Picture off · P"; place(); }
+let toastT = 0;
+function toast(msg) { $("toastt").textContent = msg; $("toast").classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => { $("toast").classList.remove("on"); drawMics(); }, 2600); }
+// The editor: one block of text, a blank line between sections, like Camera Hub.
+function toText(list) { return list.map(s => (s.dir ? `[${s.dir}]\n` : "") + s.text).join("\n\n"); }
+function parse(v) {
+  return v.split(/\n[ \t]*\n/).map(b => b.trim()).filter(Boolean).map(b => {
+    const m = b.match(/^\[([^\]\n]*)\][ \t]*(?:\n([\s\S]*))?$/);
+    return { dir: m ? m[1].trim() : "", text: (m ? m[2] || "" : b).replace(/\s*\n\s*/g, " ").trim() };
+  }).filter(s => s.text);
+}
+// Sections you didn't change keep their place in the cut; new or changed ones share out the time around them by words.
+function timed(P) {
+  const out = P.map(p => { const o = S.find(x => x.text === p.text) || SCRIPT.map(s => ({ start: s[0], end: s[1], text: s[2] })).find(x => x.text === p.text); return { ...p, start: o ? o.start : null, end: o ? o.end : null }; });
+  const ordered = out.filter(s => s.start != null).every((s, k, a) => k === 0 || s.start >= a[k - 1].end);
+  if (!ordered) out.forEach(s => { s.start = s.end = null; });
+  let k = 0;
+  while (k < out.length) {
+    if (out[k].start != null) { k++; continue; }
+    let j = k; while (j < out.length && out[j].start == null) j++;
+    const a = k > 0 ? out[k - 1].end + 0.4 : 0.5, b = j < out.length ? out[j].start - 0.4 : LEN - 0.5;
+    const ws = out.slice(k, j).map(s => wc(s.text)), tot = ws.reduce((x, y) => x + y, 0);
+    let t = a;
+    for (let q = k; q < j; q++) { const d = Math.max(0.6, (b - a) * ws[q - k] / tot); out[q].start = t; out[q].end = t + Math.max(0.4, d - 0.4); t += d; }
+    k = j;
+  }
+  return out;
+}
+function countSecs() { const n = parse(ta.value).length; $("secn").textContent = n === 1 ? "1 section." : `${n} sections.`; }
+function edit(on) {
+  if (on && st.run) return;
+  if (!on && st.editing) { const P = parse(ta.value); if (P.length) { S = timed(P); rebuild(); st.t = 0; st.w = 0; } }
+  st.editing = on;
+  if (on) { ta.value = toText(S); countSecs(); }
+  place(true);
+  if (on) setTimeout(() => { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; }, 30);
+  else stage.focus({ preventScroll: true });
+}
+ta.addEventListener("input", countSecs);
+ta.addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); const a = ta.selectionStart, b = ta.selectionEnd; ta.setRangeText("\n\n", a, b, "end"); countSecs(); }
+  else if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); edit(false); }
+});
+$("reset").onclick = () => { ta.value = toText(fromScript()); countSecs(); ta.focus(); };
+$("done").onclick = () => edit(false);
+$("editb").onclick = () => edit(!st.editing);
+
 let last = performance.now();
 function tick(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  const target = st.run === "rec" && st.count === 0 ? 0.35 + Math.random() * 0.45 : 0.04 + Math.random() * 0.06;
-  st.lvl += (target - st.lvl) * 0.25;
+  const hot = st.run === "rec" && st.count === 0 && !st.paused;
+  st.lvl += ((hot ? 0.35 + Math.random() * 0.45 : 0.04 + Math.random() * 0.06) - st.lvl) * 0.25;
   if (st.count > 0) {
     st.count -= dt;
     $("count").textContent = Math.max(1, Math.ceil(st.count));
-    if (st.count <= 0) { st.count = 0; $("count").classList.remove("on"); drawTakes(); }
-  } else if (st.run) {
-    st.t += dt;
-    if (!st.held) st.w += dt * WPS * st.pace;
-    if (st.t >= LEN) { st.t = LEN; stop(true); }
+    if (st.count <= 0) { st.count = 0; $("count").classList.remove("on"); startRec(); }
+  } else if (st.run && !st.paused) {
+    if (linked()) {
+      st.t += dt;
+      if (st.runTo != null && st.t >= S[st.runTo].start) st.runTo = null;
+      if (st.seg && st.mode === "both") st.seg.dur = st.t - st.seg.from;
+      if (st.run === "take" && st.t >= st.takeEnd) stop();
+      else if (st.t >= LEN) { st.t = LEN; stop(); }
+    } else {
+      st.w += dt * WPS * st.pace;
+      if (st.seg) st.seg.dur = Math.min(LEN - st.seg.from, st.seg.dur + dt);
+      if (st.w >= cum[S.length - 1] + words[S.length - 1]) stop();
+    }
   }
   render();
   requestAnimationFrame(tick);
 }
-function paceLabel() {
-  $("pacev").innerHTML = st.mode === "follow" ? `1.00×<small>set by the cut</small>` : `${st.pace.toFixed(2)}×<small>${Math.round(WPS * 60 * st.pace)} words/min</small>`;
-  $("pmode").textContent = st.mode === "follow" ? "Following cut v12" : st.held ? "Paused · click or Space to carry on" : "Your pace · click to pause, scroll a line at a time";
-  $("pace").style.display = st.mode === "follow" ? "none" : "flex";
-}
-function setMode(m, keepW) {
-  if (m === "pace" && st.mode !== "pace" && !keepW) st.w = st.line < 0 ? cum[Math.floor(pos())] : cum[st.line];
-  st.mode = m;
-  $("mFollow").setAttribute("aria-pressed", m === "follow"); $("mPace").setAttribute("aria-pressed", m === "pace");
-  $("slow").disabled = $("fast").disabled = m === "follow";
-  paceLabel();
-}
-function bump(d) { if (st.mode !== "pace") return; st.pace = Math.min(1.6, Math.max(0.6, Math.round((st.pace + d) * 20) / 20)); paceLabel(); }
-function hold(on) { if (!st.run || st.mode !== "pace") return; st.held = on; desk.classList.toggle("isheld", on); paceLabel(); }
-// Taking the wheel: a click or a scroll while following the cut hands the pace to you, from where the script is now.
-function takeOver() { if (st.mode === "pace") return; const f = pos(), i = Math.floor(f); st.mode = "pace"; st.w = cum[i] + (f - i) * words[i]; setMode("pace", true); }
-function toggleHold() { if (!st.run || st.count > 0) return; if (st.mode === "follow") { takeOver(); hold(true); return; } hold(!st.held); }
-// One notch = one line. Mid-line, the first notch up goes back to the start of the line you're on.
-function stepLine(dir) {
-  if (!st.run) { const i = st.line < 0 ? -1 : st.line; setFrom(Math.min(S.length - 1, Math.max(-1, i + dir))); return; }
-  if (st.count > 0) return;
-  takeOver();
-  const f = pos(), i = Math.floor(f), into = (st.w - cum[i]) / words[i];
-  const to = dir < 0 ? (into > 0.2 ? i : i - 1) : i + 1;
-  st.w = cum[Math.min(S.length - 1, Math.max(0, to))];
-  render();
-}
-function redo() { const i = Math.floor(pos()); if (st.mode === "follow") { if (st.run) st.t = Math.max(0, S[i][0] - 2); } else st.w = cum[i]; }
-function pic(on) { st.pic = on; $("picb").setAttribute("aria-pressed", on); $("picb").title = on ? "Picture on · P" : "Picture off · P"; place(); }
+function setSplit(v, instant) { st.split = Math.min(0.7, Math.max(0.3, v)); place(instant); }
+function setView(v) { st.view = v; place(); }
 function scale() { const w = stage.clientWidth; desk.style.transform = `scale(${w / 1440})`; stage.style.height = w * 900 / 1440 + "px"; render(); }
-$("rec").onclick = () => start("rec");
-$("reh").onclick = () => start("reh");
-$("mFollow").onclick = () => setMode("follow");
-$("mPace").onclick = () => setMode("pace");
+$("play").onclick = playPause;
+$("stopb").onclick = stop;
+$("rec").onclick = record;
+$("prev").onclick = () => section(-1);
+$("next").onclick = () => section(1);
+$("mBoth").onclick = () => setMode("both");
+$("mScript").onclick = () => setMode("script");
 $("slow").onclick = () => bump(-0.05);
 $("fast").onclick = () => bump(0.05);
-$("redo").onclick = redo;
 $("picb").onclick = () => pic(!st.pic);
 document.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => setView(b.dataset.v)));
-$("secs").onclick = e => { const b = e.target.closest(".sec"); if (b && !st.run) setFrom(st.line === +b.dataset.i ? -1 : +b.dataset.i); };
+$("secs").onclick = e => { const b = e.target.closest(".sec"); if (b && !st.run) goTo(+b.dataset.i, false); };
 const dv = $("div");
 let drag = false;
 const deskX = e => { const r = desk.getBoundingClientRect(); return (e.clientX - r.left) / (r.width / 1440); };
@@ -659,9 +867,9 @@ const endDrag = () => { if (!drag) return; drag = false; place(true); desk.class
 dv.addEventListener("pointerup", endDrag);
 dv.addEventListener("pointercancel", endDrag);
 dv.addEventListener("dblclick", () => setSplit(0.5));
-dv.addEventListener("keydown", e => { if (e.key === "ArrowLeft") { e.preventDefault(); setSplit(st.split - 0.02); } if (e.key === "ArrowRight") { e.preventDefault(); setSplit(st.split + 0.02); } });
+dv.addEventListener("keydown", e => { if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); setSplit(st.split - 0.02); } if (e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); setSplit(st.split + 0.02); } });
 const ptx = $("ptx");
-ptx.addEventListener("click", toggleHold);
+ptx.addEventListener("click", e => { const n = e.target.closest(".num"); if (n) { e.stopPropagation(); goTo(+n.dataset.sec, !!st.run); return; } playPause(); });
 // A notched wheel sends one big delta per click; a trackpad sends many small ones. Add them up and step at 40 px, at most every 180 ms.
 let wAcc = 0, wLast = 0;
 ptx.addEventListener("wheel", e => {
@@ -677,17 +885,21 @@ document.addEventListener("click", e => { if (!e.target.closest(".micwrap")) $("
 $("krows").onclick = e => {
   const u = e.target.closest("[data-use]"), p = e.target.closest("[data-play]");
   if (u) { st.used = st.used === +u.dataset.use ? 0 : +u.dataset.use; drawTakes(); }
-  if (p && !st.run) { const k = st.takes.find(x => x.n === +p.dataset.play); st.line = k.line; st.from = k.from; start("reh"); }
+  if (p && st.run !== "rec") playTake(+p.dataset.play);
 };
 stage.addEventListener("keydown", e => {
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || st.editing) return;
   const k = e.key.toLowerCase();
-  if (k === " ") { e.preventDefault(); if (!e.repeat) toggleHold(); }
+  if (k === " ") { e.preventDefault(); if (!e.repeat) playPause(); }
   else if (k === "arrowup") { e.preventDefault(); stepLine(-1); }
   else if (k === "arrowdown") { e.preventDefault(); stepLine(1); }
-  else if (k === "enter") { e.preventDefault(); start("rec"); }
+  else if (k === "arrowleft" || k === "pageup") { e.preventDefault(); section(-1); }
+  else if (k === "arrowright" || k === "pagedown") { e.preventDefault(); section(1); }
+  else if (k === "enter") { e.preventDefault(); record(); }
+  else if (k === "escape") stop();
+  else if (k === "b") setMode(st.mode === "both" ? "script" : "both");
+  else if (k === "e") { e.preventDefault(); edit(true); }
   else if (k === "p") pic(!st.pic);
-  else if (k === "l") redo();
   else if (k === "-" || k === "_") bump(-0.05);
   else if (k === "=" || k === "+") bump(0.05);
   else if (k === "1") setView("th");
@@ -695,18 +907,15 @@ stage.addEventListener("keydown", e => {
   else if (k === "3") setView("tk");
   else if (k === "[") setSplit(st.split - 0.05);
   else if (k === "]") setSplit(st.split + 0.05);
-  else if (k === "escape") stop(true);
 });
-stage.addEventListener("pointerdown", () => stage.focus({ preventScroll: true }));
+stage.addEventListener("pointerdown", e => { if (!e.target.closest("textarea")) stage.focus({ preventScroll: true }); });
 const ro = new ResizeObserver(scale); ro.observe(stage);
-drawMics(); setMode("follow"); place(); scale(); requestAnimationFrame(tick);
+rebuild(); drawMics(); place(); scale(); requestAnimationFrame(tick);
 
 const Q = [
-  { q: "With the picture on, who sets how fast the script rolls?", why: "Rushes already knows where each line sits in the cut, so the prompter can light each line as the picture reaches it. Your own pace, with − and +, suits reading with the picture off or using it only as a guide.", o: ["The cut sets it; − and + only with My pace", "My pace always, even with the picture on", "Start on the cut, switch any time (as in the booth above)"], pick: 2 },
-  { q: "When you stop on a line mid-take, what should happen?", why: "Holding the script while the take keeps recording is simple, and the extra gets trimmed later. With the picture running, though, holding throws you out of step, so Redo line jumps back 2 s instead and keeps you on the picture.", o: ["Hold freezes the script only; recording and picture carry on", "Hold freezes everything; Resume continues the same take", "Click pauses the script, scroll moves a line; Redo line (back 2 s) for the picture"], pick: 2 },
-  { q: "Anything in your ears while you record?", why: "You asked for no music or effects. Quietly hearing the current placeholder read can help with timing, but it needs headphones or it leaks into the mic.", o: ["Nothing: silent picture", "Optional guide read in headphones, off unless you turn it on"], pick: 1 },
-  { q: "Which cut does the Booth play?", why: "The latest cut keeps changing as the agent works. If a new cut arrives in the middle of a session, your takes stay marked with the cut they were recorded against.", o: ["Always the latest cut", "The cut showing in the Cut menu, latest by default"], pick: 1 },
-  { q: "Who can record?", why: "Browsers only open a mic on a secure address. Your desk and the MacBook tunnel are fine. Guest links would need Rushes Cloud on https first.", o: ["Just whoever runs the desk, for now", "Guests too, so a client could record from a share link"], pick: 0 }
+  { q: "Where do your edits to the prompter text go?", why: "The prompter starts from the film's script. Changes you make while reading are often small fixes for the mouth, but the script is the one you approve in Plan and the agent works from.", o: ["The Booth keeps its own copy for each film; the script in Plan stays as it is", "Edits change the film's script, and Plan shows them for you to approve"], pick: 0 },
+  { q: "Pausing in the middle of a take, with the picture on?", why: "If the picture and the mic pause together, the take stays in sync when you carry on, and going back a section re-records just that part. If only the script pauses, the picture and the mic keep running and you trim the gap later.", o: ["Pause both, and carry on in the same take", "Pause the script only; the picture and the mic keep running"], pick: 0 },
+  { q: "Where does a Script only take go?", why: "With no picture running, Rushes can't tell where the read belongs in the film. Red, 6 Dec 2026: Script only is how he records most often, and he re-times it later.", o: ["At the start of the section you began on, marked \"not in sync\", for you to nudge", "At 0:00 of the film, as a free read, with no warning"], pick: 1 }
 ];
 const ans = Q.map(x => x.pick);
 function drawQs() {
@@ -714,7 +923,7 @@ function drawQs() {
 }
 $("qs").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; ans[+b.dataset.q] = +b.dataset.o; drawQs(); };
 $("copy").onclick = async () => {
-  const t = "Booth answers:\n" + Q.map((x, i) => `${i + 1}. ${x.q} → ${x.o[ans[i]]}`).join("\n");
+  const t = "Booth v5 answers:\n" + Q.map((x, i) => `${i + 1}. ${x.q} → ${x.o[ans[i]]}`).join("\n");
   try { await navigator.clipboard.writeText(t); $("copied").textContent = "Copied. Paste it into the chat."; }
   catch { $("copied").textContent = t; }
 };

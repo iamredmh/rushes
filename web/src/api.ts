@@ -99,9 +99,10 @@ export function eventsUrl(): string {
 }
 
 /** §44: saves a Booth take (the WAV itself as the body) as a voice read in the Booth round, made for `version`. */
-export async function boothTake(video: string, version: string, from: number, line: number | null, wav: Uint8Array): Promise<{ lane: { id: string }; variant: { id: string; name: string } }> {
+/** §44: saves a Booth take. `free`: read with the script only, so it isn't lined up with the picture. */
+export async function boothTake(video: string, version: string, from: number, line: number | null, wav: Uint8Array, free = false): Promise<{ lane: { id: string }; variant: { id: string; name: string } }> {
   const id = projectId();
-  const qs = new URLSearchParams({ video, version, from: from.toFixed(3), ...(line === null ? {} : { line: String(line) }) });
+  const qs = new URLSearchParams({ video, version, from: from.toFixed(3), ...(line === null ? {} : { line: String(line) }), ...(free ? { free: "1" } : {}) });
   const res = await fetch(`/api/booth/takes?${qs}`, {
     method: "POST",
     headers: { "content-type": "audio/wav", ...(id ? { "x-rushes-project": id } : {}) },

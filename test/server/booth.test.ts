@@ -20,6 +20,16 @@ async function setup() {
 const wav = () => encodeWav(new Float32Array(4800).fill(0.1), 48000);
 
 describe("POST /api/booth/takes", () => {
+  it("keeps a script-only take as a free read from 0:00, whatever start it was sent", async () => {
+    const { take } = await setup();
+    const res = await take("video=hero&version=v2&from=9&line=1&free=1", wav());
+    expect(res.status).toBe(201);
+    const { variant } = (await res.json()) as { variant: { madeFor: Record<string, string>; meta: Record<string, unknown> } };
+    expect(variant.meta).toMatchObject({ from: 0, free: 1, line: 2 });
+    expect(String(variant.meta.description)).toContain("script only");
+    expect(variant.madeFor.hero).toBe("v2");
+    expect((await take("video=hero&version=v2&free=yes", wav())).status).toBe(400);
+  });
   it("saves the take under audio/voiceover/booth and registers it as a read in the Booth round", async () => {
     const { root, store, take } = await setup();
     const res = await take("video=hero&version=v1&from=4.5&line=2", wav());
@@ -33,7 +43,7 @@ describe("POST /api/booth/takes", () => {
     expect(variant.meta.from).toBe(4.5);
     expect(variant.meta.length).toBe(0.1);
     expect(variant.meta.line).toBe(3);
-    expect(String(variant.meta.description)).toContain("line 3");
+    expect(String(variant.meta.description)).toContain("section 3");
     const saved = await readFile(join(root, variant.file));
     expect(saved.length).toBe(wav().length);
     const p = await store.read("project");

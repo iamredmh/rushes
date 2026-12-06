@@ -6,7 +6,11 @@ export interface Line {
   end: number;
   text: string;
   words: number;
+  /** A direction for the read, shown small above the section ("Warm, unhurried"). */
+  dir: string;
 }
+
+const count = (text: string) => Math.max(1, text.trim().split(/\s+/).filter(Boolean).length);
 
 /** Recording from a line starts this long before it, so the picture runs into the line. */
 export const RUN_UP = 2;
@@ -20,10 +24,85 @@ const WHEEL_PX = 40;
 const WHEEL_GAP_MS = 180;
 const WHEEL_RESET_MS = 400;
 
-export function linesFrom(sections: readonly { start: number; end: number; current: string }[]): Line[] {
+export function linesFrom(sections: readonly { start: number; end: number; current: string; direction?: string }[]): Line[] {
   return [...sections]
     .sort((a, b) => a.start - b.start)
-    .map((s) => ({ start: s.start, end: Math.max(s.end, s.start + 0.1), text: s.current, words: Math.max(1, s.current.trim().split(/\s+/).filter(Boolean).length) }));
+    .map((s) => ({ start: s.start, end: Math.max(s.end, s.start + 0.1), text: s.current, words: count(s.current), dir: s.direction ?? "" }));
+}
+
+// ---- the prompter text, edited as one block (Camera Hub style: a blank line starts a new section) ----
+
+export interface Block {
+  dir: string;
+  text: string;
+}
+
+/** One block of text into sections: blank lines split it, and a first line in [brackets] is the section's direction. */
+export function parseBlock(text: string): Block[] {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .split(/\n[ \t]*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+    .map((b) => {
+      const m = b.match(/^\[([^\]\n]*)\][ \t]*(?:\n([\s\S]*))?$/);
+      return { dir: m ? m[1].trim() : "", text: (m ? (m[2] ?? "") : b).replace(/\s*\n\s*/g, " ").trim() };
+    })
+    .filter((s) => s.text);
+}
+
+/** The sections back into one block, as the editor shows them. */
+export function toBlock(lines: readonly Block[]): string {
+  return lines.map((s) => (s.dir ? `[${s.dir}]\n` : "") + s.text).join("\n\n");
+}
+
+/** Two lists say the same thing, section for section. */
+export const sameBlocks = (a: readonly Block[], b: readonly Block[]) => a.length === b.length && a.every((s, i) => s.text === b[i].text && s.dir === b[i].dir);
+
+/**
+ * Times for edited sections. A section whose words match one of the film's script (in order) keeps that section's place
+ * in the cut; new or changed ones share out the time between their neighbours by their words.
+ */
+export function timeSections(blocks: readonly Block[], film: readonly Line[], len: number): Line[] {
+  const out = blocks.map((b) => ({ ...b, words: count(b.text), start: NaN, end: NaN }));
+  let from = 0;
+  for (const s of out) {
+    const k = film.findIndex((f, i) => i >= from && f.text === s.text);
+    if (k < 0) continue;
+    s.start = film[k].start;
+    s.end = film[k].end;
+    from = k + 1;
+  }
+  for (let k = 0; k < out.length; ) {
+    if (!Number.isNaN(out[k].start)) {
+      k++;
+      continue;
+    }
+    let j = k;
+    while (j < out.length && Number.isNaN(out[j].start)) j++;
+    const n = j - k;
+    let lo = k > 0 ? out[k - 1].end : 0;
+    const hi = j < out.length ? out[j].start : len;
+    // No room between the neighbours: borrow it from the end of the section before (at most half of it), so the order holds.
+    if (hi - lo < 0.8 * n && k > 0) {
+      const prev = out[k - 1];
+      prev.end -= Math.min(0.8 * n - (hi - lo), (prev.end - prev.start) / 2);
+      lo = prev.end;
+    }
+    const pad = Math.min(0.4, Math.max(0, hi - lo) * 0.1);
+    const a = lo + pad;
+    const b = Math.max(a + 0.1 * n, hi - pad);
+    const total = out.slice(k, j).reduce((x, s) => x + s.words, 0);
+    let t = a;
+    for (let q = k; q < j; q++) {
+      const d = ((b - a) * out[q].words) / total;
+      out[q].start = t;
+      out[q].end = t + d - Math.min(0.4, d * 0.2);
+      t += d;
+    }
+    k = j;
+  }
+  return out;
 }
 
 /** Following the cut: line i at its start, i + share of the way through it, held just short of the next. */
@@ -53,13 +132,29 @@ export function wordsAt(lines: readonly Line[], pos: number): number {
   return cum(lines, i) + (pos - i) * lines[i].words;
 }
 
-/** One notch: the words read at the start of the line before (or, well into a line, of this one), or of the next. */
-export function stepLine(lines: readonly Line[], wordsRead: number, dir: -1 | 1): number {
+/** The film time at a position (section i plus a share of it), the inverse of followPos. */
+export function timeAt(lines: readonly Line[], pos: number): number {
   if (lines.length === 0) return 0;
-  const pos = pacePos(lines, wordsRead);
-  const i = Math.floor(pos);
-  const to = dir < 0 ? (pos - i > INTO ? i : i - 1) : i + 1;
-  return cum(lines, Math.min(lines.length - 1, Math.max(0, to)));
+  const i = Math.min(lines.length - 1, Math.max(0, Math.floor(pos)));
+  return lines[i].start + Math.max(0, pos - i) * (lines[i].end - lines[i].start);
+}
+
+/** ← and →: back to the start of this section once you're past a fifth of it (else the one before), or on to the next. */
+export function sectionStep(i: number, into: number, dir: -1 | 1, n: number): number {
+  return Math.max(0, Math.min(n - 1, dir < 0 ? (into > INTO ? i : i - 1) : i + 1));
+}
+
+/**
+ * One notch, or ↑ ↓: one line on screen. `marks` are where each line on screen begins, as positions (section plus a share
+ * of it), in order; `end` is the position the script ends at. Partway into a line, the first step up goes to its start.
+ */
+export function markStep(marks: readonly number[], pos: number, dir: -1 | 1, end: number): number {
+  if (marks.length === 0) return 0;
+  let at = 0;
+  while (at < marks.length - 1 && marks[at + 1] <= pos + 1e-4) at++;
+  const next = at + 1 < marks.length ? marks[at + 1] : end;
+  const into = (pos - marks[at]) / Math.max(1e-3, next - marks[at]);
+  return marks[Math.max(0, Math.min(marks.length - 1, dir < 0 ? (into > INTO ? at : at - 1) : at + 1))];
 }
 
 /** Where recording starts for a chosen line (null: the whole film). */
@@ -126,6 +221,44 @@ export function takeSamples(rec: Float32Array, rate: number, startSample: number
   out.set(body, pad);
   return out;
 }
+
+/** A stretch of a take recorded with the picture rolling: from the frame `at` (film time), kept from `keepFrom` on. */
+export interface Part {
+  at: number;
+  keepFrom: number;
+  samples: Float32Array;
+}
+
+/**
+ * A take recorded with the picture, put together from its parts: each from 0:00 of the film, silence where nothing was
+ * read. A later part replaces an earlier one where they overlap, so going back a section re-records just that stretch.
+ * A part's run-up (before `keepFrom`) is dropped, so it never cuts into the end of the section before.
+ */
+export function composeParts(parts: readonly Part[], rate: number): Float32Array {
+  const placed = parts
+    .map((p) => {
+      const skip = Math.max(0, Math.round((p.keepFrom - p.at) * rate));
+      return { start: Math.round(Math.max(p.at, p.keepFrom) * rate), body: p.samples.subarray(Math.min(p.samples.length, skip)) };
+    })
+    .filter((p) => p.body.length > 0);
+  const out = new Float32Array(placed.reduce((m, p) => Math.max(m, p.start + p.body.length), 0));
+  for (const p of placed) out.set(p.body, p.start);
+  return out;
+}
+
+/** A take recorded with the script only: its stretches one after another, the pauses left out. */
+export function joinParts(parts: readonly Float32Array[]): Float32Array {
+  const out = new Float32Array(parts.reduce((a, p) => a + p.length, 0));
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+
+/** The sample index of the sound made at audio-clock time `ctx`, in a recording whose first sample arrived at `capturedAtCtx`. */
+export const sampleAt = (o: { capturedAtCtx: number; ctx: number; latency: number; rate: number }) => Math.max(0, Math.round((o.ctx + o.latency - o.capturedAtCtx) * o.rate));
 
 /**
  * The recorded sample of the sound made as the first frame of the picture showed. Sound made at a moment reaches the

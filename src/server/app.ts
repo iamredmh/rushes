@@ -417,6 +417,8 @@ const BoothTakeQuery = z.object({
   version: z.string({ error: "Name the cut (version)" }).min(1).max(64),
   from: z.coerce.number<string>().min(0).max(24 * 3600).default(0),
   line: z.coerce.number<string>().int().min(0).max(10000).optional(),
+  // §44: recorded with the script only: a free read, not lined up with the picture. It starts at 0:00 and is re-timed later.
+  free: z.enum(["1"]).optional(),
 });
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -889,7 +891,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   // a browser only sends cross-origin after a preflight Rushes never answers). It is saved under audio/voiceover/booth and
   // registered as a voice read in the "Booth" round, on its film, made for the cut it was recorded against.
   app.post("/api/booth/takes", async (c) => {
-    const q = BoothTakeQuery.safeParse({ video: c.req.query("video"), version: c.req.query("version"), from: c.req.query("from"), line: c.req.query("line") });
+    const q = BoothTakeQuery.safeParse({ video: c.req.query("video"), version: c.req.query("version"), from: c.req.query("from"), line: c.req.query("line"), free: c.req.query("free") });
     if (!q.success) throw new InvalidError(q.error.issues.map((i) => i.message).join("; "));
     const declared = Number(c.req.header("content-length") ?? 0);
     if (declared > MAX_TAKE_BYTES) throw new InvalidError(`A take is over ${MAX_TAKE_BYTES / 1024 / 1024} MB`);
@@ -909,11 +911,13 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const tmp = join(dir, `.${film.id}-take-${n}.${process.pid}.${randomUUID()}.tmp`);
     await writeFile(tmp, bytes);
     await renameRetry(tmp, fromManifestPath(store.root, file));
-    const { from, line } = q.data;
+    const free = q.data.free === "1";
+    const { line } = q.data;
+    const from = free ? 0 : q.data.from;
     // The take's whole length (from 0:00 of the film, silence included), from the header: data bytes over bytes a second.
     const byteRate = bytes.readUInt32LE(28);
     const length = byteRate > 0 ? Math.round(((bytes.length - 44) / byteRate) * 1000) / 1000 : 0;
-    const where = line === undefined ? (from > 0 ? `from ${from.toFixed(1)} s` : "from the start") : `from line ${line + 1}`;
+    const where = line === undefined ? (from > 0 ? `from ${from.toFixed(1)} s` : "from the start") : `from section ${line + 1}`;
     const { result } = await store.update("project", (p) => {
       const added = addVariant(p, {
         stage: "voice",
@@ -921,8 +925,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         name: `Take ${n}`,
         file,
         video: film.id,
-        description: `Recorded in the Booth ${where}, against ${cut.id}`,
-        meta: { from, length, ...(line === undefined ? {} : { line: line + 1 }) },
+        description: free ? `Read in the Booth with the script only ${where}, while ${cut.id} was the cut: a free read, not yet lined up with the picture` : `Recorded in the Booth ${where}, against ${cut.id}`,
+        meta: { from, length, ...(line === undefined ? {} : { line: line + 1 }), ...(free ? { free: 1 } : {}) },
       });
       (added.variant.madeFor ??= {})[film.id] = cut.id;
       return added;

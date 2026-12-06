@@ -31,14 +31,13 @@
 .booth.nopic .bvid { position: absolute; width: 2px; height: 2px; opacity: 0.01; }
 .booth.nopic .btray { flex: 1 1 auto; }
 
-/* The transport: Record first, then the small buttons, the clock, and the mic at the end. */
-.btrans { flex: none; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 8px; border-bottom: 1px solid var(--line); }
-.brec { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 30px; padding: 0 12px 0 10px; border: 1px solid var(--line); border-radius: 15px; background: var(--raised); color: var(--text); font: 600 var(--t-ui)/1 var(--sans); cursor: pointer; }
-.brec:hover:not(:disabled) { background: var(--hover); }
-.brec:disabled { opacity: 0.55; cursor: default; }
-.brec .dotrec { width: 11px; height: 11px; border-radius: 50%; background: var(--ph); }
-.brec.on { background: var(--ph); border-color: var(--ph); color: #fff; }
-.brec.on .dotrec { border-radius: 2px; background: #fff; }
+/* The tray's top row: the clock, what's running, the picture switch and the mic. The controls live under the script. */
+.btrans { flex: none; display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+.bwho { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--t-small); }
+.booth.recording .bwho { color: var(--ph); }
+.bwaits { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0, 0, 0, 0.45); color: #e8e8e8; font-weight: 600; font-size: var(--t-ui); pointer-events: none; }
+.booth.scriptonly .bwaits { display: grid; }
+.booth.nopic .bwaits { display: none; }
 .bib { display: inline-grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 600 15px/1 var(--sans); cursor: pointer; }
 .bib:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .bib:disabled { color: var(--text-4); cursor: default; }
@@ -46,7 +45,6 @@
 .bib .ic { width: 16px; height: 16px; }
 .bclock { flex: none; padding: 0 4px; font-size: var(--t-ui); color: var(--text); white-space: nowrap; }
 .bclock .blen { color: var(--text-3); }
-.bfrom { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--t-small); }
 .bmicwrap { position: relative; flex: none; }
 .bmic { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer; }
 .bmic:hover, .bmic[aria-expanded="true"] { background: var(--hover); color: var(--text); }
@@ -87,13 +85,16 @@
 .bwave path { fill: var(--vo); }
 .bwave .bspan { fill: color-mix(in srgb, var(--vo) 12%, transparent); }
 .brow.live .bwave path { fill: var(--ph); }
+.brow.free .bwave path { fill: color-mix(in srgb, var(--vo) 70%, var(--text-3)); }
 .buse { flex: none; width: 15px; height: 15px; padding: 0; border: 1.5px solid var(--text-3); border-radius: 50%; background: transparent; cursor: pointer; }
 .buse[aria-pressed="true"] { border-color: var(--vo); background: radial-gradient(circle, var(--vo) 0 45%, transparent 50%); }
 .bplay { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); cursor: pointer; }
 .bplay:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .bplay:disabled { opacity: 0.4; cursor: default; }
 .bplay .ic { width: 12px; height: 12px; }
+.bplay[aria-pressed="true"] { background: var(--vo); color: var(--black); }
 .brow.inuse .blab b { color: var(--vo); }
+.brow.playing { background: color-mix(in srgb, var(--vo) 8%, transparent); }
 .bempty { margin: 0; padding: 12px; color: var(--text-3); font-size: var(--t-small); }
 
 /* ---- the divider ---- */
@@ -105,30 +106,75 @@
 
 /* ---- the prompter: always dark, big type that grows with its side ---- */
 .bprompt { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-bg); color: var(--k-text); overflow: hidden; container-type: inline-size; }
-.bphead { flex: none; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 10px; border-bottom: 1px solid var(--k-line); }
-.bpseg { flex: none; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-app); }
-.bpseg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--k-text-2); font: 500 var(--t-ui)/1 var(--sans); cursor: pointer; white-space: nowrap; }
-.bpseg button[aria-pressed="true"] { background: var(--k-raised); color: var(--k-text); font-weight: 600; }
-.bpace { flex: none; display: inline-flex; align-items: center; gap: 2px; }
-.bpace .bib { color: var(--k-text-2); }
-.bpace .bib:hover { background: var(--k-hover); color: var(--k-text); }
-.bpace .mono { min-width: 44px; text-align: center; color: var(--k-text); }
-.bpmode { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--k-text-3); font-size: var(--t-small); }
+.bphead { flex: none; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--k-line); white-space: nowrap; }
+.bphead > b { font-weight: 600; }
+.bsecpos { color: var(--k-text-2); font-size: var(--t-small); }
+.bsp { flex: 1 1 auto; }
+.bstale { min-width: 0; overflow: hidden; text-overflow: ellipsis; height: 24px; padding: 0 8px; border: 1px solid #e8c14a; border-radius: 6px; background: transparent; color: #e8c14a; font: 600 var(--t-small)/1 var(--sans); cursor: pointer; }
+.bstale:disabled { opacity: 0.5; cursor: default; }
+.brecst { padding: 2px 7px; border-radius: 5px; background: var(--ph); color: #fff; font: 700 var(--t-small)/1.3 var(--mono); letter-spacing: 0.04em; }
+.brecst.wait { background: #7a5a1c; }
+.bphead .bib { color: var(--k-text-2); }
+.bphead .bib:hover:not(:disabled) { background: var(--k-hover); color: var(--k-text); }
+.bphead .bib[aria-pressed="true"] { background: var(--k-raised); color: var(--k-text); }
+.bphead .bib:disabled { color: var(--k-text-3); opacity: 0.5; }
 .bptx { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; cursor: pointer; }
-.blines { padding: 0 clamp(20px, 6cqw, 48px); will-change: transform; }
-.blines .ln { padding: 0.32em 0; font: 500 clamp(24px, 4.6cqw, 42px)/1.32 var(--sans); color: color-mix(in srgb, var(--k-text) 42%, transparent); transition: color 0.2s; }
+.blines { padding: 0 clamp(20px, 6cqw, 48px) 0 clamp(48px, 9cqw, 76px); will-change: transform; }
+.blines .ln { position: relative; padding: 0.32em 0; font: 500 clamp(24px, 4.6cqw, 42px)/1.32 var(--sans); color: color-mix(in srgb, var(--k-text) 42%, transparent); transition: color 0.2s; }
 .blines .ln.past { color: color-mix(in srgb, var(--k-text) 24%, transparent); }
 .blines .ln.now { color: var(--k-text); }
+.booth.ispaused .blines .ln.now { color: #e8c14a; }
+.bnum { position: absolute; left: clamp(-56px, -7cqw, -40px); top: calc(0.32em + 0.2em); width: 26px; height: 22px; padding: 0; border: 1px solid color-mix(in srgb, var(--k-text) 22%, transparent); border-radius: 6px; background: transparent; color: color-mix(in srgb, var(--k-text) 45%, transparent); font-size: 12px; line-height: 1; cursor: pointer; }
+.bnum:hover { border-color: var(--k-text-2); color: var(--k-text); }
+.ln.now .bnum { border-color: var(--vo); color: var(--vo); }
 .bdir { display: block; margin-bottom: 0.2em; font: 600 var(--t-small)/1.2 var(--sans); letter-spacing: 0.02em; color: #e8c14a; }
 .bguide { position: absolute; z-index: 1; left: 0; right: 0; top: 34%; height: 0; border-top: 1px dashed color-mix(in srgb, var(--vo) 55%, transparent); pointer-events: none; }
 .bguide::before { content: ""; position: absolute; left: 6px; top: -6px; border: 6px solid transparent; border-left: 8px solid var(--vo); }
 .bfade { position: absolute; z-index: 1; left: 0; right: 0; height: 18%; pointer-events: none; }
 .bfade.t { top: 0; background: linear-gradient(var(--k-bg), transparent); }
 .bfade.b { bottom: 0; background: linear-gradient(transparent, var(--k-bg)); }
-.bheld { position: absolute; z-index: 2; right: 12px; top: 10px; display: none; padding: 2px 8px; border-radius: 6px; background: #e8c14a; color: #201500; font-weight: 700; font-size: var(--t-small); }
-.booth.isheld .bheld { display: block; }
-.booth.isheld .blines .ln.now { color: #e8c14a; }
+.bpbadge { position: absolute; z-index: 2; right: 12px; top: 10px; padding: 2px 8px; border-radius: 6px; background: #e8c14a; color: #201500; font-weight: 700; font-size: var(--t-small); }
+.bpbadge.take { background: var(--vo); color: var(--black); }
 .bnoscript { margin: 0; padding: 24px; max-width: 420px; color: var(--k-text-2); font-size: var(--t-body, 14px); line-height: 1.5; }
+
+/* The controls, under the script: back, play and pause, stop, next, then record; the switch for what Play runs. */
+.bpft { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--k-line); }
+.bptr { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.btbig { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--k-line); border-radius: 10px; background: var(--k-raised); color: var(--k-text); cursor: pointer; }
+.btbig:hover:not(:disabled) { background: var(--k-hover); }
+.btbig:disabled { opacity: 0.3; cursor: default; }
+.btbig .ic { width: 18px; height: 18px; }
+.btbig.bplaybig { width: 52px; height: 52px; border-radius: 50%; border-color: #f2f2f2; background: #f2f2f2; color: #111; }
+.btbig.bplaybig:hover:not(:disabled) { background: #fff; }
+.btbig.bplaybig .ic { width: 20px; height: 20px; }
+.btgap { width: 14px; }
+.brecbig { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 2px solid color-mix(in srgb, var(--ph) 60%, var(--k-line)); border-radius: 50%; background: transparent; cursor: pointer; }
+.brecbig i { width: 26px; height: 26px; border-radius: 50%; background: var(--ph); transition: border-radius 0.15s, width 0.15s, height 0.15s; }
+.brecbig.on { border-color: var(--ph); }
+.brecbig.on i { width: 18px; height: 18px; border-radius: 4px; }
+.brecbig:disabled { opacity: 0.5; cursor: default; }
+.bprow { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.bpseg { flex: none; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--k-line); border-radius: 8px; background: var(--k-app); }
+.bpseg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--k-text-2); font: 500 var(--t-ui)/1 var(--sans); cursor: pointer; white-space: nowrap; }
+.bpseg button[aria-pressed="true"] { background: var(--k-raised); color: var(--k-text); font-weight: 600; }
+.bpseg button:disabled { cursor: default; }
+.bpseg button:disabled:not([aria-pressed="true"]) { opacity: 0.45; }
+.bpace { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.bpace .bib { color: var(--k-text-2); }
+.bpace .bib:hover { background: var(--k-hover); color: var(--k-text); }
+.bpace .mono { min-width: 48px; text-align: center; color: var(--k-text); }
+
+/* The editor: one block of text; a blank line starts a new section. */
+.bped { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.bped textarea { flex: 1 1 auto; min-height: 0; resize: none; border: 0; outline: 0; padding: 18px clamp(20px, 5cqw, 44px); background: transparent; color: var(--k-text); font: 500 17px/1.55 var(--sans); user-select: text; }
+.bped textarea::placeholder { color: var(--k-text-3); }
+.bpedf { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border-top: 1px solid var(--k-line); }
+.bhint { flex: 1 1 220px; color: var(--k-text-3); font-size: var(--t-small); line-height: 1.4; }
+.bhint b { color: var(--k-text-2); font-weight: 600; }
+.btb { height: 28px; padding: 0 10px; border: 1px solid var(--k-line); border-radius: 6px; background: var(--k-raised); color: var(--k-text); font: 500 var(--t-ui)/1 var(--sans); cursor: pointer; white-space: nowrap; }
+.btb:hover:not(:disabled) { background: var(--k-hover); }
+.btb:disabled { opacity: 0.45; cursor: default; }
+.btb.pri { border-color: var(--accent); background: var(--accent); color: #fff; }
 
 /* ---- the count-in, over the left side ---- */
 .bcount { position: absolute; z-index: 25; top: 0; left: 0; width: calc((100% - var(--bdiv)) * var(--split)); bottom: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: rgba(0, 0, 0, 0.45); color: #fff; pointer-events: none; }
@@ -150,6 +196,7 @@
 }
 .booth.bv-theatre.nopic .btray { top: 68px; height: auto; }
 .booth.bv-theatre .bbadge { top: 68px; left: 16px; }
+.booth.bv-theatre .bpft, .booth.bv-theatre .bpedf { border-color: var(--g-edge); }
 .booth.bv-theatre .bprompt { margin: 68px 16px 16px 4px; border-color: var(--g-edge); border-radius: 14px; background: rgba(10, 10, 12, 0.82); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
 .booth.bv-theatre .bprompt .bfade.t { background: linear-gradient(rgba(10, 10, 12, 0.95), transparent); }
 .booth.bv-theatre .bprompt .bfade.b { background: linear-gradient(transparent, rgba(10, 10, 12, 0.95)); }
@@ -158,7 +205,7 @@
 /* Narrow left side: the clock drops its length, the takes their small labels, the meter shrinks. */
 .booth .bleft { container-type: inline-size; }
 @container (max-width: 600px) {
-  .bclock .blen, .blab small, .bfrom { display: none; }
+  .bclock .blen, .blab small { display: none; }
   .bmeter { width: 30px; }
   .brow { grid-template-columns: 104px minmax(0, 1fr); }
 }
