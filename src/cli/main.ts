@@ -7,6 +7,7 @@ import { makeProject } from "./new.js";
 import { startServer, DEFAULT_PORT, type Running } from "../server/start.js";
 import { ensureServer, findServer, type EnsureOptions } from "../mcp/ensure.js";
 import { AlreadyRunningError, canonicalRoot, hereKey, withHere } from "../server/lock.js";
+import { listDesks } from "../server/desks.js";
 import { ApiError, RushesClient, dashboardUrlFor } from "../mcp/client.js";
 import { openBrowser, runStdio } from "../mcp/stdio.js";
 import { VERSION } from "../version.js";
@@ -58,6 +59,7 @@ Usage
   rushes serve [dir] [--port 4580] [--idle-minutes N]
                                                     start the server without a browser (stops after N idle minutes)
   rushes stop [dir]                                 stop the project's running server
+  rushes desks [--json]                             every project on this computer, and which are running
   rushes init [dir] [--name NAME]                  create the .rushes folder
   rushes demo [dir] [--no-browser]                  create an example project with generated media (default ./rushes-demo), then open it
   rushes new <folder> [--name NAME] [--no-browser]  start a film: the folders and a brief.md to fill in, then open it
@@ -349,6 +351,17 @@ export async function main(argv: string[], io: Io): Promise<number> {
         if (!url) return io.out(`Rushes isn't running for ${root}`), 0;
         await new RushesClient(url).post("/api/shutdown", {});
         io.out(`Stopped Rushes for ${root}`);
+        return 0;
+      }
+      case "desks": {
+        // §45.1: this computer's list of projects, read from the user's own register.
+        const desks = await listDesks();
+        if (o.json) return io.out(JSON.stringify({ desks }, null, 2)), 0;
+        if (!desks.length) return io.out("No projects yet. Open one with rushes open."), 0;
+        for (const d of desks) {
+          const state = d.missing ? "folder gone" : d.running ? `running at http://127.0.0.1:${d.port}` : "stopped";
+          io.out(`${d.name}  (${d.films} film${d.films === 1 ? "" : "s"}, ${state})\n  ${d.root}`);
+        }
         return 0;
       }
       case "init": {

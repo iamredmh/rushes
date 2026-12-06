@@ -4,6 +4,7 @@ import { ApiError, dashboardUrlFor, type RushesClient } from "./client.js";
 import { VERSION } from "../version.js";
 import { FileKindSchema, StageSchema } from "../core/schema.js";
 import { withHere } from "../server/lock.js";
+import { listDesks } from "../server/desks.js";
 import { BRING_IN_MAX } from "../server/found.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import { LOG_AREAS } from "../core/logText.js";
@@ -250,6 +251,16 @@ export function createMcpServer(ctx: ToolContext): McpServer {
       }
       return r;
     }),
+  );
+
+  server.registerTool(
+    "rushes_desks",
+    {
+      title: "Rushes desks on this computer",
+      description: "Every Rushes project this computer has opened (§45.1), from the user's own list: `name`, `root` (the project folder), `films`, `running` (checked now: its server answers) with its `port`, `missing` (the folder has gone) and `changedAt`. Read-only: use it to find a project's folder instead of guessing ports. To start one, call any other tool with its folder as `project`.",
+      inputSchema: {},
+    },
+    safe(async () => ({ desks: await listDesks() })),
   );
 
   server.registerTool(

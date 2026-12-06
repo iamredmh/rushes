@@ -72,6 +72,8 @@ import { adoptAgentDefaultsOnce, rememberDefault } from "./agent/setupOnce.js";
 import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js";
 
 import { VERSION } from "../version.js";
+import { deskRunning, forgetDesk, listDesks } from "./desks.js";
+import { ensureServer } from "../mcp/ensure.js";
 
 /** Red, 5 Dec 2026: a rule counts only the notes still on the desk; a removed note leaves its rule standing, one fewer. */
 function liveFrom<R extends { from: string[] }>(rules: R[], notes: { id: string }[]): R[] {
@@ -434,6 +436,8 @@ export interface AppOptions {
   webDir?: string;
   /** Called after POST /api/shutdown has replied. */
   onShutdown?: () => void;
+  /** §45.1: starts another project's desk and gives its address. Defaults to a background server, as MCP starts one. */
+  startDesk?: (root: string) => Promise<string>;
   /**
    * The project's id, already ensured. `startServer` sets this on the same options object it
    * passed in, as soon as it has won the project's lock and ensured the id, so every request
@@ -1001,6 +1005,36 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // Ruling e: Change Log lines that couldn't be written are counted for `rushes doctor`, only when there are any.
     const health = { ok: true, app: "rushes", version: VERSION, root: store.root, id, name: project.name, ...(log.failures ? { logFailures: log.failures } : {}) };
     return c.json(c.req.query("test") === "1" ? { ...health, sse: streams } : health);
+  });
+
+  // §45.1: the desks on this computer, for the Desks menu. Starting, stopping and forgetting are the user's (R8).
+  const deskOf = async (id: string) => (await listDesks()).find((d) => d.id === id) ?? null;
+  const deskUser = (c: Context, what: string) => {
+    if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a desk.`, 403, "user_only");
+  };
+  app.get("/api/desks", async (c) => c.json({ here: await getProjectId(), desks: await listDesks() }));
+  app.post("/api/desks/:id/start", async (c) => {
+    deskUser(c, "start");
+    const d = await deskOf(c.req.param("id") ?? "");
+    if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
+    if (d.missing) throw new RushesError(`The project folder isn't there any more: ${d.root}`, 409, "missing");
+    const url = await (opts.startDesk ?? (async (root: string) => (await ensureServer(root)).baseUrl))(d.root);
+    return c.json({ id: d.id, url });
+  });
+  app.post("/api/desks/:id/stop", async (c) => {
+    deskUser(c, "stop");
+    const d = await deskOf(c.req.param("id") ?? "");
+    if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
+    if (d.id === (await getProjectId())) throw new RushesError("This is the desk you're on. Stop it with rushes stop.", 409, "here");
+    const port = await deskRunning(d.root);
+    if (port !== null) await fetch(`http://127.0.0.1:${port}/api/shutdown`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
+    return c.json({ id: d.id, stopped: port !== null });
+  });
+  app.post("/api/desks/:id/forget", async (c) => {
+    deskUser(c, "forget");
+    const id = c.req.param("id") ?? "";
+    if (id === (await getProjectId())) throw new RushesError("This is the desk you're on, so it stays on the list.", 409, "here");
+    return c.json({ id, forgotten: await forgetDesk(id) });
   });
 
   app.get("/api/state", async (c) => {
