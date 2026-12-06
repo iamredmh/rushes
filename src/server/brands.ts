@@ -181,3 +181,92 @@ export function brandForAgent(b: ResolvedBrand, env?: NodeJS.ProcessEnv) {
 export function packSummary(p: BrandPack) {
   return { slug: p.slug, name: p.name, rev: p.rev, styles: p.styles.map((s) => ({ slug: s.slug, name: s.name })), colours: p.colours, logos: p.logos.length, guidelines: p.guidelines.length };
 }
+
+// §46.6: Make from a folder. Copies in what it recognises from a brand folder (anyone's): logos (SVG or PNG with logo,
+// mark or wordmark in the name), fonts, and Markdown or PDF guidelines. No brand-specific reading: colours, type and a
+// first style are left for the user, or for the agent, which reads the guidelines and offers them.
+const LOGO = /(logo|mark|wordmark|lockup)/i;
+const FONT_EXT = /\.(ttf|otf|woff2?)$/i;
+const DOC_EXT = /\.(md|pdf)$/i;
+const IMPORT_MAX_FILES = 200;
+const IMPORT_MAX_BYTES = 50 * 1024 * 1024;
+const SKIP_DIRS = new Set(["node_modules", ".git", ".rushes", "renders", "out", "dist"]);
+
+export function slugOf(name: string): string {
+  const s = name.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 64);
+  return BRAND_SLUG_RE.test(s) ? s : "brand";
+}
+
+export interface ImportResult {
+  pack: BrandPack;
+  logos: string[];
+  fonts: string[];
+  guidelines: string[];
+  skipped: string[];
+}
+
+export async function importBrandFolder(folder: string, opts: { name?: string; slug?: string } = {}, env?: NodeJS.ProcessEnv): Promise<ImportResult> {
+  const { basename, extname, relative } = await import("node:path");
+  const { lstat, readFile: read } = await import("node:fs/promises");
+  const found: { abs: string; rel: string; kind: "logo" | "font" | "doc" }[] = [];
+  const skipped: string[] = [];
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    if (depth > 3 || found.length >= IMPORT_MAX_FILES) return;
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (e.name.startsWith(".")) continue;
+      const abs = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name)) await walk(abs, depth + 1);
+        continue;
+      }
+      if (!e.isFile()) continue;
+      const ext = extname(e.name).toLowerCase();
+      const kind = FONT_EXT.test(ext) ? "font" : DOC_EXT.test(ext) ? "doc" : (ext === ".svg" || ext === ".png") && LOGO.test(e.name) ? "logo" : null;
+      if (!kind) continue;
+      if ((await lstat(abs)).size > IMPORT_MAX_BYTES) {
+        skipped.push(relative(folder, abs));
+        continue;
+      }
+      found.push({ abs, rel: relative(folder, abs), kind });
+      if (found.length >= IMPORT_MAX_FILES) return;
+    }
+  };
+  const info = await lstat(folder).catch(() => null);
+  if (!info?.isDirectory()) throw new RushesError(`"${folder}" isn't a folder.`, 400, "invalid");
+  await walk(folder, 0);
+  const name = (opts.name ?? basename(folder)).trim().slice(0, 120) || "Brand";
+  const slug = opts.slug ?? slugOf(name);
+  if (await readPack(slug, env)) throw new RushesError(`There is already a brand pack called ${slug}. Pass another --name.`, 409, "exists");
+  // Flat names under files/, made unique: logos/dark/mark.svg and logos/light/mark.svg both keep theirs.
+  const used = new Set<string>();
+  const flat = (rel: string) => {
+    let n = rel.split(/[\\/]/).join("-").replace(/[^\w.-]/g, "_");
+    for (let i = 2; used.has(n); i++) n = n.replace(/(\.\w+)?$/, `-${i}$1`);
+    used.add(n);
+    return n;
+  };
+  const files: Record<string, Uint8Array> = {};
+  const pack: BrandPack = BrandPackSchema.parse({ schema: 1, slug, name });
+  for (const f of found) {
+    const n = flat(f.rel);
+    files[n] = await read(f.abs);
+    const file = `files/${n}`;
+    const label = basename(f.rel, extname(f.rel));
+    if (f.kind === "logo") pack.logos.push({ name: label.slice(0, 120), file, on: /dark|white|reverse|knock/i.test(f.rel) ? "dark" : /light|black|ink/i.test(f.rel) ? "light" : "any" });
+    else if (f.kind === "font") pack.type.push({ role: label.slice(0, 120), family: label.replace(/[-_](regular|bold|medium|light|italic|semibold|black|thin|variable|vf).*$/i, "").replace(/[-_]/g, " ").slice(0, 120) || label, file });
+    else pack.guidelines.push({ name: basename(f.rel).slice(0, 120), file });
+  }
+  pack.logos = pack.logos.slice(0, 40);
+  pack.type = pack.type.slice(0, 20);
+  pack.guidelines = pack.guidelines.slice(0, 40);
+  const keep = new Set([...pack.logos, ...pack.type, ...pack.guidelines].map((x) => x.file?.slice("files/".length)));
+  for (const k of Object.keys(files)) if (!keep.has(k)) delete files[k];
+  const saved = await writePack(pack, files, env);
+  return { pack: saved, logos: saved.logos.map((l) => l.name), fonts: saved.type.map((t) => t.family), guidelines: saved.guidelines.map((g) => g.name), skipped };
+}

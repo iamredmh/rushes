@@ -8,6 +8,7 @@ import { startServer, DEFAULT_PORT, type Running } from "../server/start.js";
 import { ensureServer, findServer, type EnsureOptions } from "../mcp/ensure.js";
 import { AlreadyRunningError, canonicalRoot, hereKey, withHere } from "../server/lock.js";
 import { listDesks } from "../server/desks.js";
+import { importBrandFolder } from "../server/brands.js";
 import { ApiError, RushesClient, dashboardUrlFor } from "../mcp/client.js";
 import { openBrowser, runStdio } from "../mcp/stdio.js";
 import { VERSION } from "../version.js";
@@ -91,6 +92,7 @@ Usage
   rushes brand [--json]                             the project's brand pack and style, with every file's path
   rushes brand list                                 the brand packs on this computer and their styles
   rushes brand use <pack>[/<style>] | none          set (or clear) the brand pack and style the project uses
+  rushes brand import <folder> [--name NAME]        make a brand pack from a brand folder: its logos, fonts and guidelines
   rushes assets [--kind K] [--json]                 cuts, takes, variants, screenshots and library files
   rushes scan [--film NAME] [--json]                look through the folder for the files that go with the cut; also brings in the current set
   rushes bring-in <file>... [--kind voice|music|sfx|cut|doc] [--round NAME] [--film NAME]
@@ -698,8 +700,18 @@ export async function main(argv: string[], io: Io): Promise<number> {
       }
       case "brand": {
         // §46: the project's brand pack and style. The packs are the user's own, outside every project.
-        const brandUsage = "rushes brand [--json] | rushes brand list | rushes brand use <pack>[/<style>] | none";
+        const brandUsage = "rushes brand [--json] | rushes brand list | rushes brand use <pack>[/<style>] | none | rushes brand import <folder> [--name NAME]";
         const [what, arg] = rest;
+        if (what === "import") {
+          // §46.6: done here, in the user's own config folder; no server is needed.
+          if (!arg) return usage(io, brandUsage);
+          const r = await importBrandFolder(resolve(arg), { name: o.name });
+          if (o.json) return io.out(JSON.stringify(r, null, 2)), 0;
+          io.out(`Made brand pack ${r.pack.slug} (${stripControl(r.pack.name)}): ${r.logos.length} logos, ${r.fonts.length} fonts, ${r.guidelines.length} guidelines.`);
+          if (r.skipped.length) io.out(`Left out (over 50 MB): ${r.skipped.map(stripControl).join(", ")}`);
+          io.out("Colours, type and its first style are still to fill in: ask your agent to read the guidelines and offer them.");
+          return 0;
+        }
         if (what === "list") {
           const { packs } = await (await client()).get<{ packs: { slug: string; name: string; styles: { slug: string; name: string }[] }[] }>("/api/brands");
           if (o.json) return io.out(JSON.stringify(packs, null, 2)), 0;

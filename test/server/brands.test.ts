@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BrandPackSchema, type BrandPack } from "../../src/core/brand.js";
 import { createApp } from "../../src/server/app.js";
-import { brandsDir, listPacks, packDir, readPack, realPackFile, resolveBrand, setProjectBrand, writePack } from "../../src/server/brands.js";
+import { brandsDir, importBrandFolder, listPacks, packDir, readPack, realPackFile, resolveBrand, setProjectBrand, slugOf, writePack } from "../../src/server/brands.js";
 import { tmpProject } from "../helpers/tmp.js";
 
 const pack = (over: Partial<BrandPack> = {}): BrandPack =>
@@ -168,5 +168,31 @@ describe("the Brand page's edits", () => {
     expect(style).toMatchObject({ rules: ["Hold 3 s."], motion: ["One focal point."], lowerThird: { holdSec: 4 }, sounds: [{ db: -12 }] });
     expect((await user("GET", "/api/state")).json.brand.rev).toBe(before.rev + 1);
     expect((await user("PATCH", "/api/brands/lumen/styles/nope", { rules: [] })).status).toBe(404);
+  });
+});
+
+describe("make a pack from a folder", () => {
+  it("copies in logos, fonts and guidelines it recognises, and nothing else", async () => {
+    const { mkdtemp } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const src = await mkdtemp(join(tmpdir(), "rushes-brand-src-"));
+    await mkdir(join(src, "logos", "dark"), { recursive: true });
+    await mkdir(join(src, "node_modules"), { recursive: true });
+    await writeFile(join(src, "logos", "wordmark.svg"), "<svg/>");
+    await writeFile(join(src, "logos", "dark", "mark.png"), "png");
+    await writeFile(join(src, "Inter-Regular.woff2"), "font");
+    await writeFile(join(src, "brand.md"), "# Brand");
+    await writeFile(join(src, "photo.png"), "not a logo");
+    await writeFile(join(src, "notes.txt"), "no");
+    await writeFile(join(src, "node_modules", "logo.svg"), "skipped");
+    const r = await importBrandFolder(src, { name: "Aster Labs" });
+    expect(r.pack.slug).toBe("aster-labs");
+    expect(r.pack.logos.map((l) => [l.name, l.file, l.on])).toEqual([["mark", "files/logos-dark-mark.png", "dark"], ["wordmark", "files/logos-wordmark.svg", "any"]]);
+    expect(r.pack.type).toEqual([{ role: "Inter-Regular", family: "Inter", file: "files/Inter-Regular.woff2" }]);
+    expect(r.guidelines).toEqual(["brand.md"]);
+    expect(await realPackFile("aster-labs", "files/brand.md")).toMatch(/brand\.md$/);
+    await expect(importBrandFolder(src, { name: "Aster Labs" })).rejects.toThrow(/already a brand pack/);
+    expect(slugOf("Ünïcode & Co!")).toBe("unicode-co");
+    await rm(src, { recursive: true, force: true });
   });
 });
