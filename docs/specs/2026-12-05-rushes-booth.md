@@ -75,7 +75,8 @@ From v5 (Red, 6 Dec 2026):
 - **Play** (the button, Space, or a click on the script) runs what the switch says. **With picture:** the picture plays
   silently and each script section lights as the picture reaches its `start`, scrolling through to its `end`; starting
   on a section's start, the picture runs up from 2 s before it. **Script only:** the script rolls at
-  `wordsPerSecond × pace` (pace 0.60 to 1.60, in steps of 0.05) and holds at the end; the picture stays where it is,
+  `wordsPerSecond × pace` (pace 0.60 to 1.60, in steps of 0.05) and stops at the end of the script (a recording holds
+  there until Stop, so a last word is never cut off); the picture stays where it is,
   dimmed, with "Script only · the picture waits".
 - **Pause** (the same button, Space or a click) holds whatever is running: a read, a take being recorded, or a take
   playing back.
@@ -93,7 +94,9 @@ From v5 (Red, 6 Dec 2026):
 ## The text
 
 - The prompter starts from the film's script: each script section is a section, with its direction shown small above it.
-- **The pencil** (or E) opens the editor, as Camera Hub does it (Red, 6 Dec 2026, after the one-box editor didn't work
+- **The pencil** (or E) opens the editor whenever no take is being recorded: a read or a take playing back stops
+  first (Red, 6 Dec 2026, after E did nothing once a Script only read had reached the end). While recording, the pencil
+  is greyed with "Stop recording to edit the text". It opens the editor as Camera Hub does it (Red, 6 Dec 2026, after the one-box editor didn't work
   for him): a box for each section, numbered, with a direction field and two buttons. **+** adds an empty section
   below and puts the cursor in it; **−** takes the section away. "+ Add a section" at the end adds one there (the only
   button when there's no script). Pasting a block with blank lines into a box splits it into sections where it lands.
@@ -139,7 +142,8 @@ rather than switching films, P toggles the picture rather than showing a toast, 
 - With the picture off, the cut still plays, hidden, so the clock is the same.
 - **Bluetooth:** a microphone whose name says AirPods, Bluetooth, Beats or Hands-Free gets a warning that it adds about
   200 ms and sounds like a phone call.
-- **Too loud:** a peak at full scale gets a toast to turn the input down.
+- **Too loud:** a peak at full scale while recording gets a toast to turn the input down. Outside a take there is no
+  toast, so it never covers the message that a take was saved.
 - **No secure address:** a page that is not on a secure address shows why the Booth can't record, and how to fix it
   (open it on localhost or the tunnel).
 

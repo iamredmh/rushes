@@ -209,6 +209,30 @@ test("the text is edited a section at a time: + adds one below, − takes one aw
   await expect(page.locator(".blines .bdir")).toHaveCount(0);
 });
 
+test("the editor opens while a read is playing, and a Script only read stops at the end of the script", async ({ page, rushes }) => {
+  await open(page, rushes);
+  const pencil = page.getByRole("button", { name: "Edit the text" });
+  // With the picture rolling, E stops it and opens the editor.
+  await controls(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(controls(page).getByRole("button", { name: "Pause" })).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(page.getByRole("button", { name: "Add a section after section 1" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".bped")).toHaveCount(0);
+  // Script only, read from the last section at full pace: it runs out and stops by itself.
+  await page.keyboard.press("b");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 12; i++) await page.keyboard.press("=");
+  await controls(page).getByRole("button", { name: "Play", exact: true }).click();
+  await expect(controls(page).getByRole("button", { name: "Play", exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(pencil).toBeEnabled();
+  // And the pencil opens it mid-read too.
+  await controls(page).getByRole("button", { name: "Play", exact: true }).click();
+  await pencil.click();
+  await expect(page.getByRole("button", { name: "Add a section after section 1" })).toBeVisible();
+});
+
 test("with no script, the editor starts empty and Add a section begins one", async ({ page, rushes }) => {
   await open(page, rushes, false);
   await expect(page.locator(".bnoscript")).toBeVisible();

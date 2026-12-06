@@ -454,7 +454,10 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
       if (L.run === "rec") void fns.current.stop(true, "The microphone went away, so the take stopped.");
       else toast("The microphone went away. Pick one in the mic menu.");
     };
-    r.onClip = () => toast("Too loud: the microphone hit full level. Turn its input down a little.");
+    // Only a take can be spoilt by clipping, and outside one the warning would cover the "saved" message.
+    r.onClip = () => {
+      if (L.run === "rec" || L.run === "count") toast("Too loud: the microphone hit full level. Turn its input down a little.");
+    };
     setMic("asking");
     try {
       await r.openMic(deviceId || undefined);
@@ -792,8 +795,10 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
   };
 
   // ---- the editor: one block of text, a blank line between sections ----
-  const edit = (from?: readonly Block[]) => {
-    if (L.run) return;
+  /** Opens the editor. Whatever is playing stops first; only a recording keeps it shut. */
+  const edit = async (from?: readonly Block[]) => {
+    if (L.run === "rec" || L.run === "count") return toast("Stop recording first, then edit the text.");
+    if (L.run) await stop(true);
     setEditFrom((from ?? lines).map((l) => ({ dir: l.dir, text: l.text })));
   };
   const done = (blocks: Block[]) => {
@@ -824,8 +829,12 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
       L.last = now;
       const going = (L.run === "play" || L.run === "rec" || L.run === "take") && !L.paused;
       const link = L.mode === "both" || L.run === "take";
-      // The script on its own rolls at your pace, and holds at the end until you stop.
-      if (going && !link) L.words = Math.min(total, L.words + dt * wps * L.pace);
+      // The script on its own rolls at your pace. Read through to the end, it stops, as the picture does at the film's
+      // end; a recording holds there until you stop it, so a last word is never cut off.
+      if (going && !link) {
+        L.words = Math.min(total, L.words + dt * wps * L.pace);
+        if (L.run === "play" && L.words >= total) void fns.current.stop(true);
+      }
       const t = filmT();
       if (going && link) {
         if (L.runTo !== null && lines[L.runTo] && t >= lines[L.runTo].start) L.runTo = null;
@@ -909,7 +918,7 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
       setMode(L.mode === "both" ? "script" : "both");
     } else if ((k === "e" || k === "E") && !e.shiftKey) {
       take();
-      edit();
+      void edit();
     } else if (k === "-" || k === "_") {
       take();
       bump(-0.05);
@@ -1159,13 +1168,21 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
           <b>Prompter</b>
           {lines.length > 0 && !editing && <span class="bsecpos mono">{`Section ${atSec + 1} of ${lines.length}`}</span>}
           {stale && !editing && (
-            <button type="button" class="bstale" disabled={!!run} onClick={() => edit(filmLines)} data-tip="The film's script has changed since you edited this text. Open it in the editor to use it.">
+            <button type="button" class="bstale" disabled={recording} onClick={() => void edit(filmLines)} data-tip="The film's script has changed since you edited this text. Open it in the editor to use it.">
               Script changed in Plan
             </button>
           )}
           <span class="bsp" />
           {run === "rec" && <span class={`brecst${paused ? " wait" : ""}`} ref={recEl}>REC 0:00.0</span>}
-          <button type="button" class="bib" aria-pressed={editing} disabled={!!run} onClick={() => (editing ? root.current?.querySelector<HTMLButtonElement>(".bpedf .pri")?.click() : edit())} aria-label="Edit the text" data-tip="Edit the text · E">
+          <button
+            type="button"
+            class="bib"
+            aria-pressed={editing}
+            disabled={recording}
+            onClick={() => (editing ? root.current?.querySelector<HTMLButtonElement>(".bpedf .pri")?.click() : void edit())}
+            aria-label="Edit the text"
+            data-tip={recording ? "Stop recording to edit the text" : "Edit the text · E"}
+          >
             <Icon name="pen" />
           </button>
         </div>
