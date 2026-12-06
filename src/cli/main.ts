@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
-import { readFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 import { Store } from "../core/store.js";
 import { ffmpegRunner, makeDemo, sayAvailable, sayRunner } from "./demo.js";
 import { makeProject } from "./new.js";
@@ -9,6 +10,7 @@ import { ensureServer, findServer, type EnsureOptions } from "../mcp/ensure.js";
 import { AlreadyRunningError, canonicalRoot, hereKey, withHere } from "../server/lock.js";
 import { listDesks } from "../server/desks.js";
 import { importBrandFolder } from "../server/brands.js";
+import { KIT_EXT, importKit, makeKit, planKit } from "../server/kits.js";
 import { ApiError, RushesClient, dashboardUrlFor } from "../mcp/client.js";
 import { openBrowser, runStdio } from "../mcp/stdio.js";
 import { VERSION } from "../version.js";
@@ -93,6 +95,9 @@ Usage
   rushes brand list                                 the brand packs on this computer and their styles
   rushes brand use <pack>[/<style>] | none          set (or clear) the brand pack and style the project uses
   rushes brand import <folder> [--name NAME]        make a brand pack from a brand folder: its logos, fonts and guidelines
+  rushes kit make <file> --pack <pack>[,<pack>] [--rules] [--name NAME]
+                                                    a .rushes-kit of brand packs (and this project's house rules)
+  rushes kit import <file> [--yes] [--json]         what a kit would change; with --yes, import it (a clash is skipped)
   rushes refs [--film NAME] [--json]                the references for a film: files, measured figures, pins and studies
   rushes refs add <file|url> [--name TITLE] [--film NAME]
                                                     add a reference: a video or image is copied in, a url is kept as a link
@@ -147,6 +152,10 @@ const OPTIONS = {
   "fix-version": { type: "string" },
   // §41: `rules suggest <text> --from n_1,n_2`.
   from: { type: "string" },
+  // §46.7: `kit make <file> --pack a,b [--rules]`, `kit import <file> [--yes]`.
+  pack: { type: "string" },
+  rules: { type: "boolean" },
+  yes: { type: "boolean" },
   dir: { type: "string" },
   only: { type: "string" },
   "dry-run": { type: "boolean" },
@@ -761,6 +770,37 @@ export async function main(argv: string[], io: Io): Promise<number> {
         if (!r.brand) return io.out(r.why ?? "No brand pack."), 0;
         io.out(`${stripControl(r.brand.label)}  (${r.brand.folder})`);
         io.out(JSON.stringify(r.brand.style, null, 2));
+        return 0;
+      }
+      case "kit": {
+        // §46.7: kits, done here in the user's own config folder (no server needed). House rules come from, and go into,
+        // the project in --dir (or this folder) when it is one.
+        const kitUsage = "rushes kit make <file> --pack <pack>[,<pack>] [--rules] [--name NAME] | rushes kit import <file> [--yes] [--json]";
+        const [what, arg] = rest;
+        if (!arg || (what !== "make" && what !== "import")) return usage(io, kitUsage);
+        const project = existsSync(join(dir, ".rushes")) ? new Store(dir) : null;
+        const file = resolve(io.cwd, arg);
+        if (what === "make") {
+          const packs = (o.pack ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+          if (!packs.length && !o.rules) return usage(io, kitUsage);
+          const rules = o.rules && project ? (await project.read("rules")).rules.filter((r) => r.status === "on").map((r) => r.text) : [];
+          const out = file.endsWith(KIT_EXT) ? file : `${file}${KIT_EXT}`;
+          const { bytes, manifest } = await makeKit({ name: o.name ?? basename(out, KIT_EXT), packs, rules });
+          await writeFile(out, bytes);
+          io.out(`Made ${out}: ${manifest.packs.length} ${manifest.packs.length === 1 ? "pack" : "packs"}, ${manifest.rules.length} house ${manifest.rules.length === 1 ? "rule" : "rules"}.`);
+          if (manifest.missingFonts.length) io.out(`Fonts it names but doesn't carry: ${manifest.missingFonts.map((f) => `${stripControl(f.family)} (${stripControl(f.pack)})`).join(", ")}`);
+          return 0;
+        }
+        const bytes = await readFile(file);
+        const plan = await planKit(bytes, project ? (await project.read("rules")).rules : []);
+        if (o.json && !o.yes) return io.out(JSON.stringify(plan, null, 2)), 0;
+        const word = { new: "New", same: "Same", update: "Update", clash: "Clash" } as const;
+        io.out(`${stripControl(plan.name)}, made ${plan.createdAt.slice(0, 10)}:`);
+        for (const i of plan.items) io.out(`  ${word[i.status].padEnd(6)} ${i.type === "pack" ? "pack" : "rule"}  ${stripControl(i.name)}  (${i.choice === "skip" ? "skipped" : i.choice === "replace" ? "replaces yours" : "added"})`);
+        if (!o.yes) return io.out("Nothing changed. Run again with --yes to import as listed; a clash is skipped (use the desk to choose)."), 0;
+        const entry = await importKit(bytes, plan.digest, {}, project);
+        if (o.json) return io.out(JSON.stringify(entry, null, 2)), 0;
+        io.out(entry.changes.length ? `Imported ${entry.changes.length} ${entry.changes.length === 1 ? "change" : "changes"}. Undo them from the desk's Settings › Brand packs.` : "Nothing to import.");
         return 0;
       }
       case "log": {

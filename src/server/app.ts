@@ -2,7 +2,7 @@ import { renameRetry } from "../core/fsRetry.js";
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
-import type { Store, ChangeEvent } from "../core/store.js";
+import { RUSHES_DIR, type Store, type ChangeEvent } from "../core/store.js";
 import { RushesError, InvalidError, NotFoundError } from "../core/errors.js";
 import { hostname } from "node:os";
 import { addFile, addFormat, addVariant, addVersion, ensureProjectIdOnce, inPlay, lockPicture, noteInPlay, resolveCut, resolveVideo, setShots, setVariantFilms, shelveFilm, shotAt } from "../core/project.js";
@@ -28,10 +28,10 @@ import { PROXY_PATH, ProxyJobs, type FfmpegRunner, type ProxyEvent, type ProxyJo
 import { ladderOrder, missingPresets, proxyList } from "../core/proxyPresets.js";
 import { PeakJobs } from "./peaks.js";
 import { ShotThumbs, thumbTime } from "./thumbs.js";
-import { lstat, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { lstat, mkdir, open as openFile, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { basename, dirname, extname, join, relative } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRAB_PATH, OUTSIDE_CUT_EXT, OUTSIDE_MEDIA_EXT, SCREENSHOT_PATH, contentDisposition, contentType, cutOnlyFiles, foundMediaFile, inside, isInlineSafeType, mediaSecurityHeaders, registeredMedia, sendFile, servableFile } from "./files.js";
 import { BRING_IN_MAX, FoundScanner, type BringInFailure, type BringInKind, ffprobeDuration, foundAnnouncer, type FoundEntry } from "./found.js";
@@ -73,7 +73,8 @@ import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js"
 
 import { VERSION } from "../version.js";
 import { deskRunning, forgetDesk, listDesks } from "./desks.js";
-import { brandForAgent, brandForPrompt, declineOffer, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
+import { KIT_EXT, importKit, makeKit, planKit, readHistory, undoKitChanges } from "./kits.js";
+import { brandForAgent, brandForPrompt, declineOffer, slugOf, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
 import { BRAND_OFFER_KINDS, brandLabel, brandRules, offerLabel } from "../core/brand.js";
 import { PIN_TEXT_MAX, cleanLink, measuredLine, referencesLine, refsFor, studyPrompt, type Reference } from "../core/references.js";
 import { CHUNK_MAX_BYTES, RefMeasurer, allShotFrames, copyInReference, newPinId, refFilePath, removeRefFiles, shotFrame, startUpload, usage as refsUsage, writeChunk } from "./references.js";
@@ -1309,6 +1310,86 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     res.headers.set("cross-origin-resource-policy", "same-origin");
     for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
     return res;
+  });
+
+  // §46.7: kits. Making and importing change the user's own packs, so every kit route is the user's (R8). A kit from the
+  // desk arrives in pieces into .rushes/kits-incoming/; one named by path (the CLI's, or a file already on disk) is read there.
+  const kitUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user makes or imports a kit.", 403, "user_only");
+  };
+  const kitUploads = new Map<string, { size: number; received: number; path: string }>();
+  const KIT_MAX_BYTES = 300 * 1024 * 1024;
+  const kitBytes = async (b: { id?: string; path?: string }) => {
+    if (b.id) {
+      const u = kitUploads.get(b.id);
+      if (!u || u.received !== u.size) throw new RushesError("That kit hasn't arrived.", 404, "not_found");
+      return readFile(u.path);
+    }
+    if (!b.path) throw new InvalidError("Name the kit: id or path");
+    const path = isAbsolute(b.path) ? b.path : resolve(store.root, b.path);
+    const info = await stat(path).catch(() => null);
+    if (!info?.isFile()) throw new RushesError(`"${b.path}" isn't a file Rushes can read.`, 400, "invalid");
+    if (info.size > KIT_MAX_BYTES) throw new RushesError("That kit is too big.", 400, "invalid");
+    return readFile(path);
+  };
+  app.post("/api/kits/make", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ name: z.string().trim().min(1).max(120), packs: z.array(z.string().max(64)).max(50), rules: z.boolean().optional() }));
+    const rules = b.rules ? (await store.read("rules")).rules.filter((r) => r.status === "on").map((r) => r.text) : [];
+    const { bytes } = await makeKit({ name: b.name, packs: b.packs, rules });
+    const file = `${slugOf(b.name) || "kit"}${KIT_EXT}`;
+    return new Response(new Uint8Array(bytes), { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="${file}"`, "x-rushes-kit-file": file } });
+  });
+  app.post("/api/kits/incoming", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ size: z.number().int().positive().max(KIT_MAX_BYTES) }));
+    const id = `kit_${randomBytes(5).toString("hex")}`;
+    const dir = join(store.root, RUSHES_DIR, "kits-incoming");
+    await mkdir(dir, { recursive: true });
+    kitUploads.set(id, { size: b.size, received: 0, path: join(dir, `${id}${KIT_EXT}`) });
+    return c.json({ id, chunk: CHUNK_MAX_BYTES }, 201);
+  });
+  app.post("/api/kits/incoming/:id/bytes", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ offset: z.number().int().nonnegative(), data: z.string().max(Math.ceil(CHUNK_MAX_BYTES / 3) * 4 + 4) }));
+    const u = kitUploads.get(c.req.param("id") ?? "");
+    if (!u) throw new NotFoundError("kit upload", c.req.param("id") ?? "");
+    if (b.offset !== u.received) throw new RushesError(`Expected the piece at ${u.received}.`, 409, "wrong_offset", { received: u.received });
+    const bytes = Buffer.from(b.data, "base64");
+    if (u.received + bytes.length > u.size) throw new RushesError("More arrived than the kit's size.", 400, "invalid");
+    const fh = await openFile(u.path, b.offset === 0 ? "w" : "r+");
+    try {
+      await fh.write(bytes, 0, bytes.length, b.offset);
+    } finally {
+      await fh.close();
+    }
+    u.received += bytes.length;
+    return c.json({ done: u.received === u.size, received: u.received });
+  });
+  app.post("/api/kits/plan", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ id: z.string().max(40).optional(), path: z.string().max(4096).optional() }));
+    return c.json({ plan: await planKit(await kitBytes(b), (await store.read("rules")).rules) });
+  });
+  app.post("/api/kits/import", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ id: z.string().max(40).optional(), path: z.string().max(4096).optional(), digest: z.string().max(80), choices: z.record(z.string().max(80), z.enum(["add", "replace", "skip"])).default({}) }));
+    const entry = await importKit(await kitBytes(b), b.digest, b.choices, store);
+    if (b.id) {
+      await rm(kitUploads.get(b.id)!.path, { force: true });
+      kitUploads.delete(b.id);
+    }
+    const n = entry.changes.length;
+    if (n) await log.add(() => lineEvent(`Kit imported: ${entry.kit} (${n} ${n === 1 ? "change" : "changes"})`, "project"), "user");
+    return c.json({ entry });
+  });
+  app.get("/api/kits/history", async (c) => c.json({ history: await readHistory() }));
+  app.post("/api/kits/undo", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ items: z.array(z.string().max(40)).min(1).max(500) }));
+    const r = await undoKitChanges(b.items, store);
+    if (r.undone.length) await log.add(() => lineEvent(`Kit import undone: ${r.undone.length} ${r.undone.length === 1 ? "change" : "changes"}`, "project"), "user");
+    return c.json(r);
   });
 
   // §45.1: the desks on this computer, for the Desks menu. Starting, stopping and forgetting are the user's (R8).
