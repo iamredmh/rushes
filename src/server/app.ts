@@ -73,8 +73,8 @@ import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js"
 
 import { VERSION } from "../version.js";
 import { deskRunning, forgetDesk, listDesks } from "./desks.js";
-import { brandForAgent, brandForPrompt, listPacks, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
-import { brandLabel, brandRules } from "../core/brand.js";
+import { brandForAgent, brandForPrompt, declineOffer, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
+import { BRAND_OFFER_KINDS, brandLabel, brandRules, offerLabel } from "../core/brand.js";
 import { PIN_TEXT_MAX, cleanLink, measuredLine, referencesLine, refsFor, studyPrompt, type Reference } from "../core/references.js";
 import { CHUNK_MAX_BYTES, RefMeasurer, allShotFrames, copyInReference, newPinId, refFilePath, removeRefFiles, shotFrame, startUpload, usage as refsUsage, writeChunk } from "./references.js";
 import { ensureServer } from "../mcp/ensure.js";
@@ -1186,8 +1186,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   });
 
   // §46: the project's brand pack and style. The packs are the user's, outside the project; the project names one in
-  // .rushes/brand.json. Setting it isn't a permission, so the agent may (Red, 6 Dec 2026: mention Caffeine and the project
-  // loads Caffeine); the desk says so and the Activity line names who.
+  // .rushes/brand.json. Setting it isn't a permission, so the agent may (Red, 6 Dec 2026: name the brand and the project
+  // loads its pack); the desk says so and the Activity line names who.
   // What the desk shows of the brand in every state: the names, who set it, and the pack's rev (the Brand page refetches
   // the pack when it moves). A brand.json that can't be read is no brand.
   // §47: every reference in the project (the desk shows the selected film's and the project-wide ones). Null when
@@ -1202,8 +1202,52 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
   const brandState = async () => {
     const b = await projectBrand(store).catch(() => null);
     if (!b) return null;
-    return { pack: b.pack, style: b.style, setBy: b.setBy, setAt: b.setAt, missing: b.missing, label: b.found ? brandLabel(b.found) : null, rev: b.found?.pack.rev ?? null };
+    const offers = ((await store.read("brand").catch(() => null))?.offers ?? []).map((o) => ({ ...o, label: offerLabel(o, b.found ? brandLabel({ pack: b.found.pack, style: b.found.pack.styles.find((x) => x.slug === o.style) ?? null }) : o.pack) }));
+    return { pack: b.pack, style: b.style, setBy: b.setBy, setAt: b.setAt, missing: b.missing, label: b.found ? brandLabel(b.found) : null, rev: b.found?.pack.rev ?? null, offers };
   };
+  // §46.4: save offers. The agent offers (rushes_save_to_brand); the desk keeps or declines, the user's alone (R8).
+  app.post("/api/brand/offers", async (c) => {
+    const b = await body(c, z.object({
+      kind: z.enum(BRAND_OFFER_KINDS),
+      style: z.string().max(64).nullable().optional(),
+      text: z.string().max(300).nullable().optional(),
+      path: z.string().max(2000).nullable().optional(),
+      db: z.number().min(-60).max(12).nullable().optional(),
+      when: z.string().max(120).nullable().optional(),
+      holdSec: z.number().positive().max(30).nullable().optional(),
+      why: z.string().max(300).nullable().optional(),
+    }));
+    const who = by(c) === "user" ? "user" : "agent";
+    const { offer, label } = await offerToBrand(store, b);
+    await log.add(() => lineEvent(`Offered to save ${label}`, "project"), who);
+    return c.json({ offer, label, note: "It waits on the desk until the user keeps it or says no. Nothing in the pack changes before that." }, 201);
+  });
+  const offerUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user can keep or decline a brand offer.", 403, "user_only");
+  };
+  app.post("/api/brand/offers/:id/keep", async (c) => {
+    offerUser(c);
+    const { label } = await keepOffer(store, c.req.param("id") ?? "");
+    await log.add(() => lineEvent(`Saved ${label}`, "project"), "user");
+    return c.json({ ok: true, label });
+  });
+  app.post("/api/brand/offers/:id/decline", async (c) => {
+    offerUser(c);
+    const { label } = await declineOffer(store, c.req.param("id") ?? "");
+    await log.add(() => lineEvent(`Declined saving ${label}`, "project"), "user");
+    return c.json({ ok: true, label });
+  });
+  app.get("/api/brand/offers/:id/file", async (c) => {
+    const offer = (await store.read("brand")).offers.find((o) => o.id === c.req.param("id"));
+    const file = offer ? offerFilePath(store.root, offer) : null;
+    if (!offer || !file || !existsSync(file)) throw new NotFoundError("brand offer file", c.req.param("id") ?? "");
+    const type = contentType(file);
+    const inlineSafe = isInlineSafeType(type) || /^image\/svg\+xml/.test(type);
+    const res = await sendFile(file, c.req.header("range"), inlineSafe ? type : "application/octet-stream");
+    res.headers.set("cross-origin-resource-policy", "same-origin");
+    for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
+    return res;
+  });
   // §46.5: the user edits a style's words on the Brand page (rules, motion rules, hold times, levels). The user's alone
   // (R8): a pack is the user's own file, outside every project; the agent offers changes instead (§46.4, later).
   app.patch("/api/brands/:pack/styles/:style", async (c) => {

@@ -47,6 +47,53 @@ export const BrandPackSchema = z.object({
 });
 export type BrandPack = z.infer<typeof BrandPackSchema>;
 
+/** §46.4: at most this many save offers wait on the desk at once. */
+export const BRAND_OFFERS_MAX = 3;
+export const BRAND_OFFER_KINDS = ["rule", "motion", "lowerThird", "endCard", "sound", "example"] as const;
+export type BrandOfferKind = (typeof BRAND_OFFER_KINDS)[number];
+/** What each kind of offer is called on the desk and in the activity log. */
+export const BRAND_OFFER_WORDS: Record<BrandOfferKind, string> = { rule: "a rule", motion: "a motion rule", lowerThird: "a lower third", endCard: "an end card", sound: "a sound effect", example: "an example" };
+/** The files each kind can bring, by extension. */
+export const BRAND_OFFER_EXT: Record<BrandOfferKind, readonly string[]> = {
+  rule: [],
+  motion: [],
+  lowerThird: ["html", "htm", "svg", "png", "webm", "mov"],
+  endCard: ["html", "htm", "svg", "png", "jpg", "jpeg", "webp", "mp4", "mov", "webm"],
+  sound: ["wav", "mp3", "m4a", "aif", "aiff"],
+  example: ["png", "jpg", "jpeg", "webp", "gif", "mp4", "mov", "webm"],
+};
+
+/**
+ * §46.4: a piece the agent offers to save to the project's brand pack. It waits on the desk until the user keeps it or
+ * says no; nothing changes a pack before that. A file comes with it, copied into the project (.rushes/brand-offers/) when
+ * offered, so what the user looks at is what lands.
+ */
+export const BrandOfferSchema = z.looseObject({
+  id: z.string().regex(/^bo_[a-z0-9]{6,12}$/),
+  at: z.string().max(40),
+  pack: slug,
+  style: slug,
+  kind: z.enum(BRAND_OFFER_KINDS),
+  /** The rule or motion rule's words, a sound effect's name, or an example's caption. */
+  text: z.string().trim().max(300).nullable().default(null),
+  /** Manifest path of the offered file, under .rushes/brand-offers/. */
+  file: z.string().max(300).nullable().default(null),
+  /** The file's own name, for the pack. */
+  name: z.string().max(200).nullable().default(null),
+  db: z.number().min(-60).max(12).nullable().default(null),
+  when: z.string().max(120).nullable().default(null),
+  holdSec: z.number().positive().max(30).nullable().default(null),
+  /** The agent's reason, in a line. */
+  why: z.string().trim().max(300).nullable().default(null),
+});
+export type BrandOffer = z.infer<typeof BrandOfferSchema>;
+
+/** "an end card to Lumen · Demo video": what an offer saves, and where. */
+export function offerLabel(o: Pick<BrandOffer, "kind" | "text">, where: string): string {
+  const what = o.kind === "rule" || o.kind === "motion" ? `${BRAND_OFFER_WORDS[o.kind]} ("${o.text ?? ""}")` : BRAND_OFFER_WORDS[o.kind];
+  return `${what} to ${where}`;
+}
+
 /** .rushes/brand.json: the pack and style this project uses, by name only. Null pack: none. */
 export const ProjectBrandSchema = z.looseObject({
   schema: z.literal(1),
@@ -55,6 +102,7 @@ export const ProjectBrandSchema = z.looseObject({
   style: slug.nullable().default(null),
   setBy: z.enum(["user", "agent"]).nullable().default(null),
   setAt: z.string().nullable().default(null),
+  offers: z.array(BrandOfferSchema).max(BRAND_OFFERS_MAX).default([]),
 });
 export type ProjectBrand = z.infer<typeof ProjectBrandSchema>;
 
@@ -70,7 +118,7 @@ export interface ResolvedBrand {
   found: { pack: BrandPack; style: BrandStyle | null } | null;
 }
 
-/** "Caffeine · Demo video", or the pack's name alone when the project uses no style of it. */
+/** "Lumen · Demo video", or the pack's name alone when the project uses no style of it. */
 export function brandLabel(b: { pack: BrandPack; style: BrandStyle | null }): string {
   return b.style ? `${b.pack.name} · ${b.style.name}` : b.pack.name;
 }

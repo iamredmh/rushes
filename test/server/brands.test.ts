@@ -87,7 +87,7 @@ describe("the project's brand", () => {
 });
 
 async function setup() {
-  const { store } = await tmpProject("film");
+  const { store, root } = await tmpProject("film");
   const app = createApp(store, {});
   const id = ((await (await app.request("/api/health")).json()) as { id: string }).id;
   const send = async (who: "user" | "agent", method: string, path: string, json?: unknown) => {
@@ -96,7 +96,7 @@ async function setup() {
     const res = await app.request(path, { method, headers, body: json === undefined ? undefined : JSON.stringify(json) });
     return { status: res.status, headers: res.headers, json: (await res.json().catch(() => ({}))) as any };
   };
-  return { store, app, user: (m: string, p: string, j?: unknown) => send("user", m, p, j), agent: (m: string, p: string, j?: unknown) => send("agent", m, p, j) };
+  return { store, root, app, user: (m: string, p: string, j?: unknown) => send("user", m, p, j), agent: (m: string, p: string, j?: unknown) => send("agent", m, p, j) };
 }
 
 describe("brand over HTTP", () => {
@@ -168,6 +168,69 @@ describe("the Brand page's edits", () => {
     expect(style).toMatchObject({ rules: ["Hold 3 s."], motion: ["One focal point."], lowerThird: { holdSec: 4 }, sounds: [{ db: -12 }] });
     expect((await user("GET", "/api/state")).json.brand.rev).toBe(before.rev + 1);
     expect((await user("PATCH", "/api/brands/lumen/styles/nope", { rules: [] })).status).toBe(404);
+  });
+});
+
+describe("save offers (§46.4)", () => {
+  it("the agent offers; nothing changes until the user keeps it; a file lands in the pack beside the old one", async () => {
+    await writePack(pack(), files);
+    const { user, agent, root } = await setup();
+    // No brand yet: nothing to offer to.
+    expect((await agent("POST", "/api/brand/offers", { kind: "rule", text: "Hold 3 s." })).status).toBe(409);
+    await agent("PUT", "/api/brand", { pack: "lumen", style: "demo-video" });
+
+    const card = join(root, "renders", "end-card.html");
+    await mkdir(join(root, "renders"), { recursive: true });
+    await writeFile(card, "<div>new end card</div>");
+    const made = await agent("POST", "/api/brand/offers", { kind: "endCard", path: card, holdSec: 4, why: "The one we built for the launch." });
+    expect(made.status).toBe(201);
+    expect(made.json.label).toBe("an end card to Lumen · Demo video");
+    const offerId = made.json.offer.id;
+    expect(made.json.offer.file).toBe(`.rushes/brand-offers/${offerId}.html`);
+    // The desk sees it, with its label; the pack hasn't changed.
+    const state = (await user("GET", "/api/state")).json.brand;
+    expect(state.offers).toMatchObject([{ id: offerId, kind: "endCard", label: "an end card to Lumen · Demo video", why: "The one we built for the launch." }]);
+    expect((await readPack("lumen"))!.styles[0].endCard!.file).toBe("files/end-card.html");
+    // Its file is there to look at first.
+    expect((await user("GET", `/api/brand/offers/${offerId}/file`)).status).toBe(200);
+
+    // A rule and a motion rule; a fourth offer is refused while three wait.
+    const rule = (await agent("POST", "/api/brand/offers", { kind: "rule", text: "Captions never cover a face." })).json.offer.id;
+    await agent("POST", "/api/brand/offers", { kind: "motion", text: "Ease out, never in.", style: "announcement" });
+    expect((await agent("POST", "/api/brand/offers", { kind: "rule", text: "One more." })).status).toBe(409);
+    // While three wait, any other offer is refused too.
+    expect((await agent("POST", "/api/brand/offers", { kind: "sound", text: "Pop", path: card })).status).toBe(409);
+
+    // Only the user keeps or declines.
+    expect((await agent("POST", `/api/brand/offers/${offerId}/keep`, {})).status).toBe(403);
+    const kept = await user("POST", `/api/brand/offers/${offerId}/keep`, {});
+    expect(kept.status).toBe(200);
+    const p = (await readPack("lumen"))!;
+    expect(p.styles[0].endCard).toMatchObject({ file: "files/end-card-2.html", holdSec: 4 });
+    expect(await stat(join(packDir("lumen"), "files", "end-card.html"))).toBeTruthy();
+    expect((await stat(join(root, ".rushes", "brand-offers", `${offerId}.html`)).catch(() => null))).toBeNull();
+
+    expect((await user("POST", `/api/brand/offers/${rule}/decline`, {})).status).toBe(200);
+    expect((await readPack("lumen"))!.styles[0].rules).toEqual(["Lower thirds hold 3 s."]);
+    const left = (await user("GET", "/api/state")).json.brand.offers;
+    expect(left.map((o: { kind: string; style: string }) => [o.kind, o.style])).toEqual([["motion", "announcement"]]);
+    await user("POST", `/api/brand/offers/${left[0].id}/keep`, {});
+    expect((await readPack("lumen"))!.styles[1].motion).toEqual(["Ease out, never in."]);
+
+    const lines = (await agent("GET", "/api/log")).json.entries.map((e: { text: string }) => e.text);
+    expect(lines).toEqual(expect.arrayContaining(["Offered to save an end card to Lumen · Demo video", "Saved an end card to Lumen · Demo video", 'Declined saving a rule ("Captions never cover a face.") to Lumen · Demo video']));
+  });
+
+  it("refuses a file of the wrong kind and a rule with no words", async () => {
+    await writePack(pack(), files);
+    const { agent, root } = await setup();
+    await agent("PUT", "/api/brand", { pack: "lumen", style: "demo-video" });
+    const card = join(root, "card.html");
+    await writeFile(card, "<div/>");
+    expect((await agent("POST", "/api/brand/offers", { kind: "sound", text: "Pop", path: card })).status).toBe(400);
+    expect((await agent("POST", "/api/brand/offers", { kind: "rule" })).status).toBe(400);
+    expect((await agent("POST", "/api/brand/offers", { kind: "lowerThird" })).status).toBe(400);
+    expect((await agent("POST", "/api/brand/offers", { kind: "rule", text: "x", style: "nope" })).status).toBe(400);
   });
 });
 

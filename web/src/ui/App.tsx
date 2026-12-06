@@ -292,6 +292,20 @@ export function App() {
       run: () => { setBrandRequest(true); setStage("assets"); },
     });
   }, [state?.brand?.setAt]);
+  // §46.4: a save offer arriving says so, with Look first (Assets › Brand, where it waits with Keep and No thanks).
+  const seenOffers = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const offers = state?.brand?.offers;
+    if (!offers) return;
+    const fresh = seenOffers.current ? offers.filter((o) => !seenOffers.current!.has(o.id)) : [];
+    seenOffers.current = new Set(offers.map((o) => o.id));
+    if (!fresh.length) return;
+    const who = agent?.agent ? agentName(agent.agent) : "Your agent";
+    toast(fresh.length === 1 ? `${who} offers to save ${fresh[0].label}` : `${who} offers ${fresh.length} pieces for the brand pack`, 6000, {
+      label: "Look first",
+      run: () => { setBrandRequest(true); setStage("assets"); },
+    });
+  }, [state?.brand?.offers?.map((o) => o.id).join(",")]);
   // §27, 5.7: the notes panel, in Review and Plan: its width and whether it is shown, and its Activity tab (the Change Log),
   // whose dot says lines arrived since it was last on screen.
   const panel = usePanelPlace();

@@ -630,10 +630,31 @@ export function createMcpServer(ctx: ToolContext): McpServer {
     {
       title: "Set the project's brand",
       description:
-        "Set the brand pack and style this project uses (§46.3), when the user names the brand or kind of film (\"this is a Caffeine demo video\" is pack caffeine, style demo-video). Find the names with rushes_list_brands. `style` may be left out when the pack has one. `pack: null` clears it. The desk tells the user you set it and they can change it. Refused when the pack or style isn't on this computer: don't make one up.",
+        "Set the brand pack and style this project uses (§46.3), when the user names the brand or kind of film (\"this is a Lumen demo video\" is pack lumen, style demo-video). Find the names with rushes_list_brands. `style` may be left out when the pack has one. `pack: null` clears it. The desk tells the user you set it and they can change it. Refused when the pack or style isn't on this computer: don't make one up.",
       inputSchema: { project, pack: z.string().max(64).nullable(), style: z.string().max(64).nullable().optional() },
     },
     safe(async ({ project, pack, style }) => (await ctx.client(project)).put("/api/brand", { pack, ...(style !== undefined ? { style } : {}) })),
+  );
+
+  server.registerTool(
+    "rushes_save_to_brand",
+    {
+      title: "Offer a piece to the brand pack",
+      description:
+        "Offer something you made to the project's brand pack (§46.4), so later films get it: a `rule` or `motion` rule (its words in `text`), or a `lowerThird`, `endCard`, `sound` (named in `text`, level in `db`, `when` it plays) or `example`, each with its file at `path`. It goes to the project's style unless you name another `style` of the same pack. It waits on the desk with Keep, Look first and No thanks; the pack changes only when the user keeps it, so say in `why` what it's for. At most three offers wait at once. The pack is the user's own: never edit its files yourself.",
+      inputSchema: {
+        project,
+        kind: z.enum(["rule", "motion", "lowerThird", "endCard", "sound", "example"]),
+        text: z.string().max(300).optional(),
+        path: z.string().max(2000).optional(),
+        style: z.string().max(64).optional(),
+        db: z.number().min(-60).max(12).optional(),
+        when: z.string().max(120).optional(),
+        holdSec: z.number().positive().max(30).optional(),
+        why: z.string().max(300).optional(),
+      },
+    },
+    safe(async ({ project, ...offer }) => (await ctx.client(project)).post("/api/brand/offers", offer)),
   );
 
   server.registerTool(

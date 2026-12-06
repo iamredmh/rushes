@@ -1555,3 +1555,16 @@ a.rchip:hover { border-color: var(--accent); color: var(--text); }
 .refask { display: flex; gap: 8px; flex-wrap: wrap; }
 .refonly { margin: 0; font-size: var(--t-small); color: var(--text-3); }
 @media (max-width: 900px) { .refs { grid-template-columns: 1fr; } .refcol { position: static; } }
+
+/* §46.4: save offers on the Brand page, and the Brand folder's dot while one waits. */
+.asidebar .abrand .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--todo); }
+.boffers { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--todo); border-radius: var(--r-lg); background: var(--todo-soft); }
+.boffers h4 { margin: 0; font-size: 13px; }
+.boffers h4 small { margin-left: 6px; font-weight: 400; color: var(--text-3); }
+.boffer { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.boffer:first-of-type { border-top: 0; padding-top: 0; }
+.boffer-hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.boffer-what { font-weight: 500; color: var(--text); }
+.boffer-words { margin: 0; color: var(--text); }
+.boffer-stage { position: relative; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--ground-dark); border: 1px solid var(--line); }
+.boffer-stage img, .boffer-stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

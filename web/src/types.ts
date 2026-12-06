@@ -87,6 +87,26 @@ export interface BrandState {
   missing: boolean;
   label: string | null;
   rev: number | null;
+  /** §46.4: pieces the agent offers to save to the pack, waiting on Keep or No thanks (absent from an older server). */
+  offers?: BrandOfferView[];
+}
+
+/** One save offer as the desk shows it. */
+export interface BrandOfferView {
+  id: string;
+  at: string;
+  pack: string;
+  style: string;
+  kind: "rule" | "motion" | "lowerThird" | "endCard" | "sound" | "example";
+  text: string | null;
+  file: string | null;
+  name: string | null;
+  db: number | null;
+  when: string | null;
+  holdSec: number | null;
+  why: string | null;
+  /** "an end card to Lumen · Demo video". */
+  label: string;
 }
 
 /** §31.5: what one film's desk shows of Plan and Review. */

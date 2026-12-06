@@ -6,10 +6,13 @@
 // The user's own, outside every project (R10): 0700 folders, 0600 files, atomic writes, so nothing inside a project can
 // change a pack. A project names the pack and style it uses in .rushes/brand.json (store file "brand"); this module
 // turns that name into the pack itself, and into what the agent reads (absolute paths into the pack's folder).
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
-import { join, sep } from "node:path";
-import { BRAND_SLUG_RE, BrandPackSchema, brandLabel, brandLine, brandRules, type BrandPack, type BrandStyle, type ProjectBrand, type ResolvedBrand } from "../core/brand.js";
+import { chmod, copyFile, mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { basename, extname, isAbsolute, join, resolve, sep } from "node:path";
+import { BRAND_OFFERS_MAX, BRAND_OFFER_EXT, BRAND_SLUG_RE, BrandPackSchema, brandLabel, brandLine, brandRules, offerLabel, type BrandOffer, type BrandOfferKind, type BrandPack, type BrandStyle, type ProjectBrand, type ResolvedBrand } from "../core/brand.js";
+import { fromManifestPath } from "../core/paths.js";
+import { RUSHES_DIR } from "../core/store.js";
 import { NotFoundError, RushesError } from "../core/errors.js";
 import { renameRetry } from "../core/fsRetry.js";
 import type { Store } from "../core/store.js";
@@ -270,3 +273,162 @@ export async function importBrandFolder(folder: string, opts: { name?: string; s
   const saved = await writePack(pack, files, env);
   return { pack: saved, logos: saved.logos.map((l) => l.name), fonts: saved.type.map((t) => t.family), guidelines: saved.guidelines.map((g) => g.name), skipped };
 }
+
+// §46.4: save offers. The agent offers a piece for the project's brand pack; it waits in brand.json with its file copied
+// into .rushes/brand-offers/, and the user keeps it (it goes into the pack) or says no (it goes). At most three wait.
+
+/** A file an offer brings, 50 MB at most. */
+export const BRAND_OFFER_FILE_MAX = 50 * 1024 * 1024;
+const OFFERS_DIR = "brand-offers";
+
+export interface OfferInput {
+  kind: BrandOfferKind;
+  /** The style to save into; the project's own when left out. */
+  style?: string | null;
+  text?: string | null;
+  /** The file, by path (absolute, or from the project folder). */
+  path?: string | null;
+  db?: number | null;
+  when?: string | null;
+  holdSec?: number | null;
+  why?: string | null;
+}
+
+/** The pack and style an offer goes to: the project's pack, and the style named or the project's own. */
+async function offerTarget(store: Store, style: string | null | undefined, env?: NodeJS.ProcessEnv): Promise<{ pack: BrandPack; style: BrandStyle }> {
+  const named = await store.read("brand");
+  if (!named.pack) throw new RushesError("This project has no brand pack yet. Set one with rushes_use_brand first.", 409, "no_brand");
+  const pack = await readPack(named.pack, env);
+  if (!pack) throw new RushesError(`The project's brand pack "${named.pack}" isn't on this computer.`, 409, "missing");
+  const slug = style ?? named.style;
+  const found = pack.styles.find((s) => s.slug === slug);
+  if (!found) throw new RushesError(slug ? `${pack.name} has no style "${slug}".` : `Name the style of ${pack.name} to save it to.`, 400, "invalid");
+  return { pack, style: found };
+}
+
+/** Make a save offer. Refused with three waiting, or when the piece doesn't fit its kind. */
+export async function offerToBrand(store: Store, input: OfferInput, env?: NodeJS.ProcessEnv, now = new Date()): Promise<{ offer: BrandOffer; label: string }> {
+  const { pack, style } = await offerTarget(store, input.style, env);
+  const waiting = (await store.read("brand")).offers.length;
+  if (waiting >= BRAND_OFFERS_MAX) throw new RushesError(`${BRAND_OFFERS_MAX} offers are waiting for the user already. Wait until they've kept or declined one.`, 409, "too_many");
+  const needsFile = BRAND_OFFER_EXT[input.kind].length > 0;
+  const text = input.text?.trim() || null;
+  if ((input.kind === "rule" || input.kind === "motion") && !text) throw new RushesError("A rule offer needs its words (text).", 400, "invalid");
+  if (input.kind === "sound" && !text) throw new RushesError("A sound effect offer needs its name (text).", 400, "invalid");
+  if (needsFile && !input.path) throw new RushesError(`${offerLabel({ kind: input.kind, text }, "a brand")} needs its file (path).`, 400, "invalid");
+  const id = `bo_${randomBytes(6).toString("hex").slice(0, 8)}`;
+  let file: string | null = null;
+  let name: string | null = null;
+  if (needsFile && input.path) {
+    const src = isAbsolute(input.path) ? input.path : resolve(store.root, input.path);
+    const info = await stat(src).catch(() => null);
+    if (!info?.isFile()) throw new RushesError(`"${input.path}" isn't a file Rushes can read.`, 400, "invalid");
+    if (info.size > BRAND_OFFER_FILE_MAX) throw new RushesError("An offered file is 50 MB at most.", 400, "invalid");
+    const ext = extname(src).slice(1).toLowerCase();
+    if (!BRAND_OFFER_EXT[input.kind].includes(ext)) throw new RushesError(`${offerLabel({ kind: input.kind, text }, "a brand")} is one of: ${BRAND_OFFER_EXT[input.kind].join(", ")}.`, 400, "invalid");
+    name = basename(src).replace(/[^\w.-]+/g, "-").slice(-120) || `file.${ext}`;
+    file = `${RUSHES_DIR}/${OFFERS_DIR}/${id}.${ext}`;
+    await mkdir(join(store.root, RUSHES_DIR, OFFERS_DIR), { recursive: true });
+    const dest = fromManifestPath(store.root, file);
+    await copyFile(src, `${dest}.tmp`);
+    await renameRetry(`${dest}.tmp`, dest);
+  }
+  const offer: BrandOffer = {
+    id, at: now.toISOString(), pack: pack.slug, style: style.slug, kind: input.kind, text, file, name,
+    db: input.db ?? null, when: input.when?.trim() || null, holdSec: input.holdSec ?? null, why: input.why?.trim() || null,
+  };
+  try {
+    await store.update("brand", (f) => {
+      if (f.offers.length >= BRAND_OFFERS_MAX) throw new RushesError(`${BRAND_OFFERS_MAX} offers are waiting for the user already.`, 409, "too_many");
+      f.offers.push(offer);
+    });
+  } catch (e) {
+    if (file) await rm(fromManifestPath(store.root, file), { force: true });
+    throw e;
+  }
+  return { offer, label: offerLabel(offer, `${pack.name} · ${style.name}`) };
+}
+
+/** An offer's file on disk, or null. */
+export function offerFilePath(root: string, offer: BrandOffer): string | null {
+  return offer.file ? fromManifestPath(root, offer.file) : null;
+}
+
+async function takeOffer(store: Store, id: string): Promise<BrandOffer> {
+  let taken: BrandOffer | null = null;
+  await store.update("brand", (f) => {
+    const i = f.offers.findIndex((o) => o.id === id);
+    if (i < 0) throw new NotFoundError("brand offer", id);
+    taken = f.offers[i];
+    f.offers.splice(i, 1);
+  });
+  return taken!;
+}
+
+/** A name for the file in the pack that doesn't overwrite one already there. */
+function freeName(pack: BrandPack, name: string, env?: NodeJS.ProcessEnv): string {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : "";
+  for (let n = 1; n < 1000; n++) {
+    const candidate = n === 1 ? name : `${stem}-${n}${ext}`;
+    if (!existsSync(packFilePath(pack.slug, `files/${candidate}`, env))) return candidate;
+  }
+  return `${stem}-${randomBytes(3).toString("hex")}${ext}`;
+}
+
+/** Keep an offer: it goes into the pack's style (its file copied into the pack), and leaves the desk. */
+export async function keepOffer(store: Store, id: string, env?: NodeJS.ProcessEnv): Promise<{ label: string; pack: BrandPack }> {
+  const offer = (await store.read("brand")).offers.find((o) => o.id === id);
+  if (!offer) throw new NotFoundError("brand offer", id);
+  const pack = await readPack(offer.pack, env);
+  if (!pack) throw new RushesError(`The brand pack "${offer.pack}" isn't on this computer any more.`, 409, "missing");
+  const style = pack.styles.find((s) => s.slug === offer.style);
+  if (!style) throw new RushesError(`${pack.name} has no style "${offer.style}" any more.`, 409, "missing");
+  const files: Record<string, Uint8Array> = {};
+  let rel: string | null = null;
+  const src = offerFilePath(store.root, offer);
+  if (src) {
+    const name = freeName(pack, offer.name ?? basename(src), env);
+    files[name] = await readFile(src);
+    rel = `files/${name}`;
+  }
+  const add = (list: string[], text: string | null) => {
+    if (text && !list.includes(text)) list.push(text);
+  };
+  switch (offer.kind) {
+    case "rule":
+      add(style.rules, offer.text);
+      break;
+    case "motion":
+      add(style.motion, offer.text);
+      break;
+    case "lowerThird":
+      style.lowerThird = { inSec: 0.4, holdSec: 3, outSec: 0.3, position: "bottom-left", ...style.lowerThird, ...(offer.holdSec ? { holdSec: offer.holdSec } : {}), file: rel! };
+      break;
+    case "endCard":
+      style.endCard = { holdSec: offer.holdSec ?? style.endCard?.holdSec ?? 3, ...(style.endCard?.sound ? { sound: style.endCard.sound } : {}), file: rel! };
+      break;
+    case "sound":
+      style.sounds.push({ name: offer.text ?? offer.name ?? "Sound", file: rel!, db: offer.db ?? 0, ...(offer.when ? { when: offer.when } : {}) });
+      break;
+    case "example":
+      style.examples.push({ file: rel!, ...(offer.text ? { caption: offer.text } : {}) });
+      break;
+  }
+  const saved = await writePack(pack, files, env);
+  await takeOffer(store, id);
+  if (src) await rm(src, { force: true });
+  return { label: offerLabel(offer, `${pack.name} · ${style.name}`), pack: saved };
+}
+
+/** Decline an offer: it and its file go; the pack is untouched. */
+export async function declineOffer(store: Store, id: string, env?: NodeJS.ProcessEnv): Promise<{ label: string }> {
+  const offer = await takeOffer(store, id);
+  const src = offerFilePath(store.root, offer);
+  if (src) await rm(src, { force: true });
+  const pack = await readPack(offer.pack, env).catch(() => null);
+  const style = pack?.styles.find((s) => s.slug === offer.style);
+  return { label: offerLabel(offer, pack ? `${pack.name} · ${style?.name ?? offer.style}` : offer.pack) };
+}
+

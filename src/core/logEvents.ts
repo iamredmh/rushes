@@ -249,7 +249,7 @@ export function noteRemovedEvent(note: Pick<Note, "id" | "text" | "stage" | "vid
   };
 }
 
-/** §46.3: the project's brand pack and style set or cleared. "Brand set: Caffeine · Demo video." */
+/** §46.3: the project's brand pack and style set or cleared. "Brand set: Lumen · Demo video." */
 export function brandEvent(label: string | null): LogEvent {
   return { area: "project", kind: "brand", merge: "replace", text: label ? `Brand set: ${named(label, 120)}` : "Brand cleared" };
 }

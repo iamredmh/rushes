@@ -75,3 +75,40 @@ test("with no brand, the packs on this computer are offered as cards", async ({ 
   await expect(page.locator(".afolder-btn.abrand")).toContainText("Lumen");
   await expect(page.locator(".blt iframe, .bstage")).not.toHaveCount(0);
 });
+
+test("a save offer waits with Keep, Look first and No thanks; Keep puts it in the pack", async ({ page, rushes }) => {
+  const dir = await writeFixturePack(rushes.root);
+  await rushes.addCut();
+  await rushes.api("PUT", "/api/brand", { pack: "lumen", style: "demo-video" });
+  await page.goto(rushes.url);
+  await videoReady(page);
+
+  // The agent offers an end card it built and a rule; the desk says so with Look first.
+  const card = join(rushes.root, "end-card.html");
+  await writeFile(card, `<div class="ec">{{name}} end card</div>`);
+  await rushes.api("POST", "/api/brand/offers", { kind: "endCard", path: card, why: "The launch film's end card." });
+  const toast = page.getByRole("status").filter({ hasText: "offers to save an end card to Lumen · Demo video" });
+  await expect(toast).toBeVisible();
+  await toast.getByRole("button", { name: "Look first" }).click();
+  await expect(page.locator(".afolder-btn.abrand .dot")).toHaveCount(1);
+  const offer = page.locator(".boffer").filter({ hasText: "an end card" });
+  await expect(offer).toContainText("The launch film's end card.");
+
+  // Look first shows it in a sandboxed frame.
+  await offer.getByRole("button", { name: "Look first" }).click();
+  await expect(offer.locator("iframe")).toHaveAttribute("sandbox", "");
+  await expect(offer.frameLocator("iframe").locator(".ec")).toContainText("Alex Rivera end card");
+
+  // Keep: into the pack, and off the desk.
+  await offer.getByRole("button", { name: "Keep" }).click();
+  await expect(page.getByRole("status")).toContainText("Saved to the brand pack");
+  await expect(page.locator(".boffer")).toHaveCount(0);
+  await expect.poll(async () => JSON.parse(await readFile(join(dir, "pack.json"), "utf8")).styles[0].endCard?.file).toBe("files/end-card.html");
+
+  // No thanks leaves the pack as it was.
+  await rushes.api("POST", "/api/brand/offers", { kind: "rule", text: "Captions never cover a face." });
+  await page.locator(".boffer").getByRole("button", { name: "No thanks" }).click();
+  await expect(page.locator(".boffer")).toHaveCount(0);
+  expect(JSON.parse(await readFile(join(dir, "pack.json"), "utf8")).styles[0].rules).toEqual(["End card holds 2.5 s."]);
+});
+

@@ -481,6 +481,7 @@ export function Assets({ assets, videos, state, film: selectedFilm = null, found
         <button type="button" class="afolder-btn abrand" aria-current={selectedId === "brand" ? "true" : undefined} onClick={() => selectFolder("brand")}>
           <span>Brand</span>
           <span class="count bcount">{state.brand?.label ? state.brand.label.split(" · ")[0] : state.brand?.pack ? "Missing" : "None"}</span>
+          {(state.brand?.offers?.length ?? 0) > 0 && <span class="dot" title={`${state.brand!.offers!.length} waiting to be kept`} />}
         </button>
         {/* §20.5: first, with how many files are left to look at, in the accent colour. */}
         <button type="button" class="afolder-btn afound" aria-current={isFound ? "true" : undefined} onClick={() => { if (!isFound) setFoundView((v) => ({ key: v.key + 1 })); selectFolder("found"); }}>

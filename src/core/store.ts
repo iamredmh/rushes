@@ -37,7 +37,7 @@ function defaults(key: FileKey, name: string): FileData[FileKey] {
     case "rules":
       return { schema: 1, rev: 0, rules: [] };
     case "brand":
-      return { schema: 1, rev: 0, pack: null, style: null, setBy: null, setAt: null };
+      return { schema: 1, rev: 0, pack: null, style: null, setBy: null, setAt: null, offers: [] };
     case "references":
       return { schema: 1, rev: 0, refs: [] };
   }

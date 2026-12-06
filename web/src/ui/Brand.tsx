@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BrandPack, BrandStyle } from "../../../src/core/brand.js";
 import { api, mediaUrl, projectId } from "../api.js";
 import { latest } from "../lib.js";
-import type { BrandState, Video } from "../types.js";
+import type { BrandOfferView, BrandState, Video } from "../types.js";
 import { AskAgent } from "./AskAgent.js";
 import { Icon } from "./Icon.js";
 import { useMenu } from "./desk/useMenu.js";
@@ -55,6 +55,68 @@ function useTemplate(pack: string | null, file: string | undefined): string | nu
 /** A sandboxed frame for a template: no allow-* tokens, so no script, an opaque origin, nothing it can reach. */
 function TemplateFrame({ doc, title }: { doc: string; title: string }) {
   return <iframe class="btpl" title={title} sandbox="" srcdoc={doc} tabIndex={-1} aria-hidden="true" />;
+}
+
+/** An offered file as the desk loads it. */
+const offerFileUrl = (id: string) => {
+  const pid = projectId();
+  return `/api/brand/offers/${encodeURIComponent(id)}/file${pid ? `?project=${pid}` : ""}`;
+};
+const IMAGE_EXT = /\.(svg|png|jpe?g|webp|gif)$/i;
+const AUDIO_EXT = /\.(wav|mp3|m4a|aiff?)$/i;
+
+/** What an offer would add, shown before it's kept: its words, or its file (a template only ever in a sandboxed frame). */
+function OfferPreview({ o }: { o: BrandOfferView }) {
+  const [html, setHtml] = useState<string | null>(null);
+  const file = o.file ?? "";
+  const isHtml = /\.html?$/i.test(file);
+  useEffect(() => {
+    if (!isHtml) return;
+    let live = true;
+    fetch(offerFileUrl(o.id)).then((r) => (r.ok ? r.text() : "")).then((t) => live && setHtml(t)).catch(() => undefined);
+    return () => { live = false; };
+  }, [o.id, isHtml]);
+  if (!o.file) return <p class="boffer-words">“{o.text}”</p>;
+  if (isHtml) return <div class="boffer-stage">{html !== null && <TemplateFrame doc={templateDoc(html, SAMPLE)} title={o.label} />}</div>;
+  if (IMAGE_EXT.test(file)) return <div class="boffer-stage"><img src={offerFileUrl(o.id)} alt="" /></div>;
+  if (AUDIO_EXT.test(file)) return <audio controls preload="none" src={offerFileUrl(o.id)} />;
+  return <div class="boffer-stage"><video src={offerFileUrl(o.id)} muted loop autoPlay playsInline /></div>;
+}
+
+/** §46.4: the agent's save offers, each with Keep, Look first and No thanks. Nothing changes the pack until Keep. */
+function Offers({ offers, toast }: { offers: BrandOfferView[]; toast(m: string): void }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!offers.length) return null;
+  const act = async (o: BrandOfferView, what: "keep" | "decline") => {
+    setBusy(o.id);
+    try {
+      await api.post(`/api/brand/offers/${encodeURIComponent(o.id)}/${what}`, {});
+      toast(what === "keep" ? "Saved to the brand pack" : "Not saved");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section class="boffers" aria-label="Offered for the brand pack">
+      <h4>Offered for the brand pack <small>Nothing changes until you keep it</small></h4>
+      {offers.map((o) => (
+        <div class="boffer" key={o.id}>
+          <div class="boffer-hd">
+            <span class="boffer-what">Save {o.label}?</span>
+            <span class="grow" />
+            <button type="button" class="btn primary" disabled={busy === o.id} onClick={() => void act(o, "keep")}>Keep</button>
+            <button type="button" class="btn" aria-expanded={!!open[o.id]} onClick={() => setOpen((x) => ({ ...x, [o.id]: !x[o.id] }))}>Look first</button>
+            <button type="button" class="btn ghost" disabled={busy === o.id} onClick={() => void act(o, "decline")}>No thanks</button>
+          </div>
+          {o.why && <p class="sub">{o.why}</p>}
+          {open[o.id] && <OfferPreview o={o} />}
+        </div>
+      ))}
+    </section>
+  );
 }
 
 /** The stage: a still of the latest cut (or blank), the lower third in and out, then the end card, on a loop. */
@@ -325,6 +387,8 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
         <span class="sub">Used by this project · set by {by}{brand?.setAt ? `, ${shortDate(brand.setAt)}` : ""}</span>
         {changeMenu}
       </header>
+
+      <Offers offers={brand?.offers ?? []} toast={toast} />
 
       {style ? (
         <div class="bstagerow">
