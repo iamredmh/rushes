@@ -140,6 +140,8 @@ const NewNoteBody = z.object({
   guest: GuestSchema.nullish(),
   // §42.3: made on the Live preview.
   live: z.boolean().optional(),
+  // §47.6: the reference beside the cut, and where it was; the server stamps its title.
+  beside: z.object({ ref: z.string().max(40), t: t }).nullish(),
 });
 
 // §25.5: a new visual (a name) or a new version of one (a visual), with the pages that are new or changed.
@@ -1704,7 +1706,11 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       const project = await store.read("project");
       if (project.videos.length > 1) video = project.videos[0].id;
     }
-    const { result } = await store.update("notes", (f) => addNote(f, { ...b, video, shot, ...(b.stage === "storyboard" ? { still } : {}), by: "user" }));
+    // §47.6: a reference named beside the cut must be one of the project's; its title comes from there.
+    const besideRef = b.beside ? (await store.read("references")).refs.find((r) => r.id === b.beside!.ref) : undefined;
+    if (b.beside && !besideRef) throw new InvalidError("That reference isn't in this project");
+    const beside = b.beside && besideRef ? { ref: besideRef.id, title: besideRef.title, t: b.beside.t } : undefined;
+    const { result } = await store.update("notes", (f) => addNote(f, { ...b, beside, video, shot, ...(b.stage === "storyboard" ? { still } : {}), by: "user" }));
     markFrame(result);
     return c.json({ note: withState(result) }, 201);
   });

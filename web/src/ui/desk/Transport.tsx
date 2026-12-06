@@ -26,10 +26,12 @@ export interface TransportProps {
    * null when there is none that way. Without it they step a frame, as before; the arrow keys always do.
    */
   notes?: { prev: (() => void) | null; next: (() => void) | null };
+  /** §47.6: Show a reference beside the cut (RefPicker), first in the right-hand group, when the film has one. */
+  reference?: ComponentChildren;
 }
 
 /** §27, 5.5: the row under the monitor. Where you are at the left, play in the middle, how it sounds and full screen at the right. */
-export function Transport({ t, duration, playing, onToggle, onStep, rangeLabel, onClearRange, volume, muted, onVolume, onMute, onFullScreen, loudness, note, notes }: TransportProps) {
+export function Transport({ t, duration, playing, onToggle, onStep, rangeLabel, onClearRange, volume, muted, onVolume, onMute, onFullScreen, loudness, note, notes, reference }: TransportProps) {
   const silent = muted || volume === 0;
   return (
     <div class={`transport${note ? " hasnote" : ""}`} role="group" aria-label="Transport">
@@ -59,6 +61,7 @@ export function Transport({ t, duration, playing, onToggle, onStep, rangeLabel, 
       </div>
       {note}
       <div class="tright">
+        {reference}
         {loudness}
         <button class="btn ghost ib" data-tip={muted ? "Unmute" : "Mute"} aria-label={muted ? "Unmute" : "Mute"} aria-pressed={muted} onClick={(e) => { if (e.detail > 0) (e.currentTarget as HTMLElement).blur(); onMute(); }}>
           <Icon name={silent ? "mute" : "volume"} />

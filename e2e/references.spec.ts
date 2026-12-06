@@ -62,3 +62,37 @@ test("add a reference, pin moments, keep a link, and see the agent's study", asy
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await expect(page.locator(".refcard")).toHaveCount(1);
 });
+
+// §47.6: a reference beside the cut. The transport's eye button lists the film's playable references; the one picked plays
+// muted in a panel over the monitor, and a note left while it shows records which reference and where it was.
+test("show a reference beside the cut; a note left meanwhile records it; hide it again", async ({ page, rushes }) => {
+  await rushes.addCut();
+  await rushes.api("POST", "/api/references/add-file", { path: CLIP, title: "Launch film" });
+  await page.goto(rushes.url);
+  await videoReady(page);
+
+  const pick = page.getByRole("button", { name: "Show a reference beside the cut" });
+  await expect(pick).toBeVisible();
+  await pick.click();
+  await page.getByRole("menuitem", { name: /Launch film/ }).click();
+  const panel = page.getByRole("region", { name: "Reference: Launch film" });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("video")).toHaveJSProperty("muted", true);
+  await expect(panel.getByRole("button", { name: "Locked" })).toHaveAttribute("aria-pressed", "true");
+  await panel.getByRole("button", { name: "Hear the reference" }).click();
+  await expect(panel.locator("video")).toHaveJSProperty("muted", false);
+
+  const box = page.getByRole("complementary", { name: "Notes panel" }).getByRole("textbox", { name: "New note" });
+  await box.fill("Ours drags here; theirs has cut twice by now.");
+  await box.press("Enter");
+  await expect.poll(async () => (await rushes.api("GET", "/api/notes")).notes.at(-1)?.beside?.title).toBe("Launch film");
+
+  await panel.getByRole("button", { name: "Close the reference" }).click();
+  await expect(panel).toHaveCount(0);
+  await pick.click();
+  await page.getByRole("menuitem", { name: /Launch film/ }).click();
+  await expect(panel).toBeVisible();
+  await pick.click();
+  await page.getByRole("menuitem", { name: "Hide the reference" }).click();
+  await expect(panel).toHaveCount(0);
+});

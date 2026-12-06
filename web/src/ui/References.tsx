@@ -404,7 +404,7 @@ function RefMain({ r, film, films, branded, sending, toast }: { r: Reference; fi
                 <AskAgent
                   small
                   quiet
-                  prompt={`Turn your study of the reference "${r.title}" (id ${r.id}) into parts of this project's brand style: motion rules, caption settings, sound levels, and a lower third or end card if you build one. Offer each part to me to keep; don't change the brand pack yourself.`}
+                  prompt={`Turn your study of the reference "${r.title}" (id ${r.id}) into parts of this project's brand style (§47.7): motion rules, rules, sound effects with their levels, and a lower third or end card if you build one. Offer each part with rushes_save_to_brand, one offer each, three at most at a time; I keep or decline them on the desk. Don't change the brand pack's files yourself.`}
                   label={`a style from ${r.title}`}
                   video={film?.id ?? null}
                   toast={toast}

@@ -138,6 +138,17 @@ describe("references over HTTP", () => {
     const prompt: string = (await user("POST", "/api/batches", {})).json.batch.prompt;
     expect(prompt.startsWith("References for this film: Launch film. Read them with rushes_get_references before changing pace, type or motion.\n\n")).toBe(true);
   });
+
+  it("a note left with a reference beside the cut records it, titled by the server; Send's prompt says to compare (§47.6)", async () => {
+    const { user } = await setup();
+    const ref = (await user("POST", "/api/references", { link: "https://example.com/a", title: "Launch film" })).json.ref;
+    expect((await user("POST", "/api/notes", { stage: "script", scope: "whole", text: "Too slow", beside: { ref: "rf_nope", t: 2 } })).status).toBe(400);
+    const made = await user("POST", "/api/notes", { stage: "script", scope: "whole", text: "Too slow", beside: { ref: ref.id, t: 4.25 } });
+    expect(made.status).toBe(201);
+    expect(made.json.note.beside).toEqual({ ref: ref.id, title: "Launch film", t: 4.25 });
+    const prompt: string = (await user("POST", "/api/batches", {})).json.batch.prompt;
+    expect(prompt).toMatch(/Notes with `beside` were left with a reference playing beside the cut/);
+  });
 });
 
 describe.skipIf(!hasFfmpeg)("measuring with the real ffmpeg", () => {

@@ -433,6 +433,9 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
     // §42.3: made while the Live preview was on screen, ahead of the note's version (the newest cut then). Moves to the
     // next cut when it lands, and gets its marked frame from it.
     live: z.boolean().optional(),
+    // §47.6: left while a reference played beside the cut: which one (its id and title, stamped by the server) and where
+    // it was, so the agent compares with that moment. Absent on every other note.
+    beside: fileObject({ ref: z.string().max(40), title: z.string().max(200), t: seconds }).nullable().optional(),
     shot: fileObject({ n: z.number().int().positive(), name: z.string() }).nullable().default(null),
     // §38.4: on a storyboard note, the still (a project path) the box or pin was drawn on, so a later still doesn't show it.
     still: z.string().nullable().default(null),
