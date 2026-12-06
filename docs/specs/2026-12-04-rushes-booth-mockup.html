@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rushes Booth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* v5 (5 Dec): controls under the script, With picture / Script only, take stop, a Camera Hub style block editor
+   VOICE work: a founder deciding how his own voiceover booth should behave inside the desk he is rebuilding
+   IDEA the Booth as one more Review tab of the new desk: same top bar, tool strip, transport and tracks; the prompter takes the notes panel's place
+   PICTURE a live 1440x900 desk you can drive in Theatre, Cutting room and Tracks: count-in, record, prompter, hold, pace, picture off, takes as tracks
+   COLOUR page in Rushes paper with Rushes blue; the desk in its own tokens (#1b1b1b ground, #232323 panels, Theatre glass, voice teal, playhead red)
+   TYPE Geist + Geist Mono for timecodes, as the desk
+   LAYOUT intro and keys, the desk scaled to fit, how it sits in each view, what has to be true, five calls, build order */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#111214);--card:light-dark(#fff,#1a1b1f);--line:light-dark(#e2e2dd,#2f3137);--ink:light-dark(#0e0f12,#e9eaec);--ink2:light-dark(#3a3d44,#c6c8cd);--muted:light-dark(#686c74,#9a9ca3);--blue:light-dark(#2a63e6,#6d9bff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,ui-sans-serif,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.4vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.025em;margin:0 0 10px;font-weight:700}
+h2{font-size:clamp(24px,2.8vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px;font-weight:600}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;color:var(--ink2);max-width:72ch}
+.small{font-size:14px;color:var(--muted)}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;margin:16px 0 14px;font-size:14px;color:var(--ink2);align-items:center}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+kbd{font:500 12.5px "Geist Mono",ui-monospace,monospace;min-width:24px;height:24px;padding:0 6px;display:inline-grid;place-items:center;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:0 1px 0 var(--line)}
+.vpick{display:flex;gap:8px;margin-left:auto}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card p,.card li{font-size:15px;color:var(--ink2)}
+.card ol,.card ul{margin:0;padding-left:20px}
+.card li{margin-bottom:6px}
+.q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:14px}
+.q p{font-size:15px;color:var(--ink2);margin-bottom:10px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button,.pbtn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.opts button[aria-pressed=true],.pbtn[aria-pressed=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--bg))}
+.opts button:focus-visible,.pbtn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pick{font-size:13px;color:var(--blue);font-weight:600;margin-left:6px}
+.pbtn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.copyrow{display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.build{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+.stage{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 1px 0 var(--line),0 18px 50px -24px rgba(0,0,0,.5)}
+.stage:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media(max-width:980px){.cols,.build{grid-template-columns:minmax(0,1fr)}.vpick{margin-left:0}}
+
+/* ===== the desk, in its own tokens ===== */
+.desk{--k-bg:#1b1b1b;--k-app:#232323;--k-raised:#2e2e2e;--k-hover:#363636;--k-line:#3a3a3a;--k-text:#e8e8e8;--k-text-2:#a8a8a8;--k-text-3:#8a8a8a;--accent:#4c8dff;--accent-2:#7aa9ff;--vo:#3fb7a6;--ph:#ff4d4d;--rec:#ff4d4d;--todo:#f2b84b;--g-bg:rgba(22,22,26,.56);--g-edge:rgba(255,255,255,.14);--g-fill:rgba(255,255,255,.07);--g-hover:rgba(255,255,255,.12);--e:cubic-bezier(.2,.8,.2,1);
+position:absolute;left:0;top:0;width:1440px;height:900px;overflow:hidden;transform-origin:0 0;background:var(--k-bg);color:var(--k-text);font:13px/1.4 Geist,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
+.desk.th{background:#000}
+.desk *{box-sizing:border-box}
+.desk button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.desk button:focus-visible{outline:2px solid var(--accent-2);outline-offset:1px}
+.desk svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{font-family:"Geist Mono",ui-monospace,Menlo,monospace}
+.sp{flex:1}
+.el{position:absolute;transition:left .5s var(--e),top .5s var(--e),width .5s var(--e),height .5s var(--e),opacity .3s,border-radius .45s,background-color .45s,border-color .45s}
+.el.off{opacity:0;pointer-events:none}
+.th .glass{background:var(--g-bg);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);border:1px solid var(--g-edge);border-radius:18px;box-shadow:0 18px 40px -16px rgba(0,0,0,.6)}
+/* top bar */
+#top{display:flex;align-items:center;gap:8px;padding:0 10px;white-space:nowrap;z-index:6}
+.cr #top,.tk #top{background:var(--k-app);border-bottom:1px solid var(--k-line)}
+.chip{display:flex;align-items:center;gap:8px;height:34px;padding:0 8px;border-radius:10px;border:1px solid transparent;transition:background-color .45s,border-color .45s}
+.th .chip{height:44px;padding:0 12px;border-radius:14px;background:var(--g-bg);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-color:var(--g-edge)}
+.logo{width:22px;height:22px;border-radius:6px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.logo svg{width:12px;height:12px;fill:#fff}
+.chip b{font-weight:600}.chip .d{color:var(--k-text-2)}
+.pill{font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid var(--k-line);color:var(--k-text-2)}
+.segc{padding:3px;gap:2px;border-color:var(--k-line);background:var(--k-bg)}
+.segc>span,.segc>button{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;color:var(--k-text-2);font-weight:500}
+.segc>.on{background:var(--k-raised);color:var(--k-text);font-weight:600}
+.views .on{background:var(--accent);color:#fff}
+.th .segc>.on{background:rgba(255,255,255,.92);color:#111}
+.th .views .on{background:var(--accent);color:#fff}
+.views button .lb{max-width:0;overflow:hidden;white-space:nowrap;transition:max-width .4s var(--e)}
+.views button.on .lb{max-width:110px}
+.ibtn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--k-text-2)}
+.th .rvb .bt{display:inline}.rvb .bt{display:none;color:var(--k-text-2);font-weight:500}
+/* review tabs */
+#rtabs{display:flex;align-items:center;gap:4px;padding:0 10px;background:var(--k-app);border-bottom:1px solid var(--k-line);z-index:5}
+.th #rtabs{opacity:0;pointer-events:none}
+.rt{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:8px;color:var(--k-text-2);font-weight:500;position:relative}
+.rt .n{font-family:"Geist Mono",monospace;font-size:12px}
+.rt .dt{width:6px;height:6px;border-radius:50%;background:var(--todo);position:absolute;right:4px;top:5px}
+.rt.on{background:var(--k-raised);color:var(--k-text);font-weight:600}
+.rt .rd{width:9px;height:9px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 2px rgba(255,77,77,.25)}
+/* tool strip */
+#tools{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;z-index:4}
+.cr #tools,.tk #tools{background:var(--k-app);border-right:1px solid var(--k-line)}
+.th #tools{opacity:0;pointer-events:none}
+#tools .ibtn.dim{opacity:.3}
+#tools .ibtn.on{background:var(--accent);color:#fff}
+#tools .sep{height:10px}
+/* monitor */
+#mon{z-index:1;background:#141414;border-bottom:1px solid var(--k-line)}
+.th #mon{background:#000;border:0}
+.mbar{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--k-text-2);font-size:12px;border-bottom:1px solid #262626;white-space:nowrap}
+.mbar b{color:var(--k-text);font-weight:600}
+.th .mbar,.tk .mbar{display:none}
+.frame{position:absolute;overflow:hidden;background:#000;transition:left .5s var(--e),top .5s var(--e),width .5s var(--e),height .5s var(--e),opacity .3s}
+.frame svg{position:absolute;inset:0;width:100%;height:100%}
+.frame .tag{position:absolute;right:10px;bottom:10px;font:12px "Geist Mono",monospace;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px}
+.th .frame .tag{bottom:244px;right:30px}
+.frame .silent{position:absolute;left:10px;bottom:10px;font-size:12px;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:6px;color:#d6d6d6}
+.th .frame .silent{left:30px;bottom:244px}
+.shade{position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0) 16%,rgba(0,0,0,0) 62%,rgba(0,0,0,.55));opacity:0;transition:opacity .4s;pointer-events:none}
+.th .shade{opacity:1}
+.count{position:absolute;inset:0;display:none;place-items:center;font:700 120px/1 Geist,sans-serif;color:#fff;background:rgba(0,0,0,.4);z-index:3}
+.count.on{display:grid}
+.nopic .frame{opacity:0}
+.slate{position:absolute;inset:0;display:grid;place-items:center;color:var(--k-text-3);font-size:13px;opacity:0;transition:opacity .3s}
+.nopic .slate{opacity:1}
+.th.nopic .slate{opacity:0}
+/* dock (Theatre) */
+#dock{z-index:2}
+.cr #dock,.tk #dock{opacity:0;pointer-events:none}
+/* transport */
+#tr{display:flex;align-items:center;gap:12px;padding:0 12px;z-index:3;white-space:nowrap}
+.cr #tr,.tk #tr{background:var(--k-app);border-bottom:1px solid var(--k-line)}
+.tc{font-size:14px}.tc small{color:var(--k-text-3);font-size:12px}
+.rec{width:34px;height:34px;border-radius:50%;border:2px solid var(--rec)!important;display:grid;place-items:center;flex:none}
+.rec i{width:18px;height:18px;border-radius:50%;background:var(--rec);transition:all .2s}
+.recording .rec i{width:12px;height:12px;border-radius:3px}
+.tb{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;background:var(--k-raised)!important;border:1px solid var(--k-line)!important;font-weight:500;color:var(--k-text)}
+.th .tb{background:var(--g-fill)!important;border-color:var(--g-edge)!important}
+.tb[aria-pressed=true]{background:rgba(76,141,255,.2)!important;border-color:var(--accent)!important}
+.tb:disabled{opacity:.35;cursor:default}
+.light{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--k-text-3);border:1px solid var(--k-line);border-radius:5px;padding:2px 6px}
+.recording .light{color:#fff;background:#d93636;border-color:#d93636}
+.micwrap{position:relative}
+.micb .dot{width:7px;height:7px;border-radius:50%;background:#55c082}
+.micb .dot.bt{background:var(--todo)}
+.meter{width:90px;height:6px;background:#333;border-radius:3px;overflow:hidden;position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--vo) 0 70%,var(--todo) 70% 88%,var(--rec) 88%);width:0}
+.menu{position:absolute;right:0;bottom:38px;width:300px;background:#262626;border:1px solid #444;border-radius:10px;padding:5px;display:none;z-index:20;box-shadow:0 16px 40px -12px rgba(0,0,0,.7);white-space:normal}
+.menu.on{display:block}
+.menu button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:7px}
+.menu button:hover,.menu button[aria-checked=true]{background:#333}
+.menu small{display:block;color:var(--k-text-3)}
+.menu .foot{padding:7px 10px 3px;color:var(--k-text-3);font-size:12px;border-top:1px solid #3a3a3a;margin-top:4px}
+/* tracks */
+#lanes{z-index:2;display:flex;flex-direction:column}
+.cr #lanes,.tk #lanes{background:var(--k-bg)}
+.row{display:grid;grid-template-columns:var(--lw,168px) minmax(0,1fr);border-bottom:1px solid #262626;position:relative}
+.th .row{border-color:rgba(255,255,255,.08)}
+.th .lab{border-color:rgba(255,255,255,.08)}
+.lab{display:flex;align-items:center;gap:8px;padding:0 10px;border-right:1px solid #262626;overflow:hidden;white-space:nowrap}
+.lab b{font-weight:600}.lab small{color:var(--k-text-3)}
+.lab .sw{width:8px;height:8px;border-radius:2px;background:var(--vo);flex:none}
+.trk{position:relative;margin:0 12px}
+.ruler{height:24px}
+.ruler .tk2{position:absolute;top:6px;font:11px "Geist Mono",monospace;color:var(--k-text-3);border-left:1px solid #3a3a3a;padding-left:4px;height:14px;line-height:14px}
+.srow{height:32px}
+.tall .srow{height:42px}
+.sec{position:absolute;top:7px;bottom:7px;border-radius:5px;background:rgba(63,183,166,.2);border:1px solid rgba(63,183,166,.55);color:#bfeee6;font:11px "Geist Mono",monospace;display:flex;align-items:center;padding:0 6px;overflow:hidden;white-space:nowrap}
+.sec.from{background:rgba(255,77,77,.2);border-color:var(--rec);color:#ffd0d0}
+.krow{height:32px}
+.tall .krow{height:var(--kh,58px)}
+.krow.used .lab b{color:var(--vo)}
+.kpick{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--k-text-3)!important;flex:none;position:relative}
+.kpick[aria-checked=true]{border-color:var(--vo)!important}
+.kpick[aria-checked=true]::before{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--vo)}
+.kplay{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--k-text-2);margin-left:auto}
+.wv{position:absolute;top:5px;bottom:5px;border-radius:5px;background:rgba(63,183,166,.1);border:1px solid rgba(63,183,166,.35);overflow:hidden}
+.krow.live .wv{background:rgba(255,77,77,.12);border-color:rgba(255,77,77,.5)}
+.krow:not(.used) .wv svg rect{fill:#5f8f88}
+.wv svg{position:absolute;inset:0;width:100%;height:100%}
+.prow{height:40px;display:none}
+.nopic .prow{display:grid}
+.shot{position:absolute;top:5px;bottom:5px;border-radius:4px;overflow:hidden}
+.shot span{position:absolute;left:4px;bottom:3px;font:11px "Geist Mono",monospace;background:rgba(0,0,0,.65);padding:0 4px;border-radius:3px}
+.more{padding:6px 12px;color:var(--k-text-3);font-size:12px;display:flex;gap:16px}
+.th .more{padding:6px 14px}
+.ph{position:absolute;top:0;bottom:0;width:1.5px;background:var(--ph);pointer-events:none;z-index:2}
+.th .ph{background:#fff}
+#plh{position:absolute;top:0;bottom:0;left:0;right:0;pointer-events:none}
+/* prompter */
+#prompt{z-index:3;display:flex;flex-direction:column;overflow:hidden}
+.cr #prompt,.tk #prompt{background:var(--k-app);border-left:1px solid var(--k-line)}
+.th #prompt{background:rgba(14,14,17,.74)}
+.phd{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-bottom:1px solid var(--k-line);white-space:nowrap;flex:none}
+.th .phd{border-color:var(--g-edge)}
+.phd b{font-size:14px}
+.phd .m{margin-left:auto;color:var(--k-text-3);font-size:12px}
+.ptx{position:relative;flex:1;overflow:hidden;cursor:pointer;background:#141414}
+.th .ptx{background:transparent}
+.lines{position:absolute;left:0;right:0;top:0;padding:0 clamp(26px,6%,64px);will-change:transform}
+.ln{font-size:var(--pf,30px);line-height:1.3;font-weight:500;color:#5e5e5e;padding:9px 0;transition:color .25s}
+.th .ln{color:rgba(255,255,255,.38)}
+.ln .dir{display:block;font-size:12.5px;font-style:italic;color:#6d8f8a;font-weight:400;margin-bottom:2px}
+.ln.cur{color:#fff}.ln.cur .dir{color:#7fd6c8}
+.ln.past{color:#3b3b3b}.th .ln.past{color:rgba(255,255,255,.18)}
+.ln .cue{display:block;height:3px;background:#333;border-radius:2px;margin-top:8px;overflow:hidden;opacity:0}
+.ln .cue i{display:block;height:100%;width:0;background:var(--vo)}
+.ln.next .cue{opacity:1}
+.guide{position:absolute;left:0;right:0;top:32%;border-top:1px dashed rgba(63,183,166,.55);pointer-events:none;z-index:2}
+.guide::before{content:"";position:absolute;left:8px;top:-7px;border:7px solid transparent;border-left-color:var(--vo)}
+.fade{position:absolute;left:0;right:0;height:48px;pointer-events:none;z-index:1}
+.fade.t{top:0;background:linear-gradient(#141414,rgba(20,20,20,0))}.fade.b{bottom:0;background:linear-gradient(rgba(20,20,20,0),#141414)}
+.th .fade{display:none}
+.held{position:absolute;right:12px;top:10px;z-index:3;background:var(--todo);color:#201500;font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px;display:none}
+.isheld .held{display:block}
+.pft{flex:none;border-top:1px solid var(--k-line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.th .pft{border-color:var(--g-edge)}
+.pseg{display:flex;padding:2px;border-radius:9px;background:var(--k-bg);border:1px solid var(--k-line)}
+.th .pseg{background:rgba(0,0,0,.3);border-color:var(--g-edge)}
+.pseg button{height:28px;padding:0 10px;border-radius:7px;color:var(--k-text-2);font-weight:500}
+.pseg button[aria-pressed=true]{background:var(--k-raised);color:var(--k-text);font-weight:600}
+.th .pseg button[aria-pressed=true]{background:rgba(255,255,255,.92);color:#111}
+.pace{display:flex;align-items:center;gap:4px}
+.pace button{width:28px;height:28px;border-radius:7px;background:var(--k-raised);border:1px solid var(--k-line);font-size:16px;font-weight:600}
+.th .pace button{background:var(--g-fill);border-color:var(--g-edge)}
+.pace button:disabled{opacity:.3;cursor:default}
+.pace .v{min-width:86px;text-align:center;font-size:12px;line-height:1.2}
+.pace .v small{display:block;color:var(--k-text-3);font-size:11px;font-family:Geist,sans-serif}
+/* the line between picture and prompter */
+#div{z-index:8;cursor:col-resize;display:grid;place-items:center;touch-action:none;outline:none}
+#div::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--k-line);transition:background .2s,width .2s}
+.th #div::before{background:transparent}
+#div i{position:relative;width:6px;height:44px;border-radius:3px;background:#4a4a4a;transition:background .2s}
+.th #div i{background:rgba(255,255,255,.35)}
+#div:hover::before,#div:focus-visible::before,.dragging #div::before{background:var(--accent);width:2px}
+#div:hover i,#div:focus-visible i,.dragging #div i{background:var(--accent)}
+#divtip{position:absolute;top:50%;left:50%;transform:translate(-50%,40px);white-space:nowrap;font:12px "Geist Mono",monospace;background:#000;border:1px solid #444;color:#ddd;padding:3px 8px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s}
+.dragging #divtip,#div:focus-visible #divtip{opacity:1}
+.dragging .el,.dragging .frame{transition:none!important}
+.dragging{cursor:col-resize}
+.narrow .tc small,.narrow .lab small{display:none}
+.narrow .meter{width:56px}
+.tc{flex:none}
+.tb.ico{width:30px;padding:0;justify-content:center}
+.tb.micb{width:auto;padding:0 8px;gap:5px}
+.chev{font-size:10px;color:var(--k-text-3)}
+.ibtn.tg[aria-pressed=true]{background:var(--k-raised);color:var(--k-text)}
+.th .ibtn.tg[aria-pressed=true]{background:rgba(255,255,255,.16);color:#fff}
+.cr .frame .silent,.tk .frame .silent{display:none}
+.mbar{overflow:hidden;text-overflow:ellipsis}
+.lab b{flex:none}
+.lab small{overflow:hidden;text-overflow:ellipsis}
+.sec{justify-content:center;padding:0}
+.nopic .menu{bottom:auto;top:38px}
+.menu .mh{padding:8px 10px 4px;font-size:11px;font-weight:600;color:var(--k-text-3)}
+.mseg{display:flex;gap:4px;padding:2px 6px 6px}
+.mseg button{flex:1;height:28px;border-radius:7px;background:#2e2e2e;text-align:center;padding:0}
+.mseg button[aria-pressed=true]{background:var(--accent);color:#fff}
+/* status, toast */
+#status{display:flex;align-items:center;gap:14px;padding:0 12px;font:12px "Geist Mono",monospace;color:var(--k-text-3);background:var(--k-app);border-top:1px solid var(--k-line);z-index:5}
+.th #status{opacity:0}
+#status .a{color:var(--accent-2)}
+#toast{z-index:30;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;border:1px solid rgba(242,184,75,.5);background:rgba(32,24,8,.92);color:#f3d39a;font-size:12.5px;opacity:0;pointer-events:none;transition:opacity .3s,top .5s var(--e)}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.el,.frame,.ln{transition:none}}
+
+/* ===== v5: the controls live under the script ===== */
+.lines{padding:0 clamp(26px,6%,64px) 0 clamp(52px,8%,80px)}
+.ln{position:relative}
+.ln .num{position:absolute;left:-40px;top:calc(9px + var(--pf,30px)*.18);width:26px;height:22px;border-radius:6px;font:500 12px "Geist Mono",monospace;color:#6a6a6a;border:1px solid #333!important;display:grid;place-items:center}
+.th .ln .num{border-color:rgba(255,255,255,.18)!important;color:rgba(255,255,255,.5)}
+.ln.cur .num{color:var(--vo);border-color:var(--vo)!important}
+.ln .num:hover{color:#fff;border-color:#888!important}
+.badge{position:absolute;right:12px;top:10px;z-index:3;font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px;display:none;background:var(--todo);color:#201500}
+.badge.on{display:block}
+.badge.take{background:var(--vo);color:#03201c}
+.phd .secpos{color:var(--k-text-2);font-size:12px;font-family:"Geist Mono",monospace}
+.recst{font:700 11px "Geist Mono",monospace;letter-spacing:.04em;color:#fff;background:#d93636;border-radius:5px;padding:2px 7px;display:none}
+.recst.on{display:inline-block}
+.recst.wait{background:#7a5a1c}
+.pft{flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}
+.ptr{display:flex;align-items:center;justify-content:center;gap:10px}
+.tbig{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--k-raised)!important;border:1px solid var(--k-line)!important;color:var(--k-text)}
+.th .tbig{background:var(--g-fill)!important;border-color:var(--g-edge)!important}
+.tbig:disabled{opacity:.3;cursor:default}
+.tbig.play{width:52px;height:52px;border-radius:50%;background:#f2f2f2!important;border-color:#f2f2f2!important;color:#111}
+.tbig.play svg.i{width:20px;height:20px;fill:currentColor;stroke:none}
+.tbig svg.i{width:18px;height:18px}
+.tgap{width:14px}
+.rec{width:52px;height:52px}
+.rec i{width:26px;height:26px}
+.recording .rec i{width:18px;height:18px;border-radius:4px}
+.prow2{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pace .v{min-width:52px}
+#tr .who{color:var(--k-text-3);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.frame .waits{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.45);color:#e8e8e8;font-weight:600;font-size:14px}
+.scriptonly .frame .waits{display:grid}
+/* editor */
+.ped{flex:1;display:none;flex-direction:column;min-height:0;background:#141414}
+.th .ped{background:transparent}
+.editing .ped{display:flex}
+.editing .ptx,.editing .pft{display:none}
+.ped textarea{flex:1;resize:none;border:0;outline:0;background:transparent;color:#f0f0f0;font:500 17px/1.55 Geist,sans-serif;padding:18px clamp(20px,5%,44px);user-select:text}
+.ped textarea::selection{background:rgba(76,141,255,.45)}
+.pedf{flex:none;border-top:1px solid var(--k-line);padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.th .pedf{border-color:var(--g-edge)}
+.pedf .hint{flex:1 1 220px;color:var(--k-text-3);font-size:12px;line-height:1.4;white-space:normal}
+.pedf .hint b{color:var(--k-text-2);font-weight:600}
+.tb.pri{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff}
+.krow .lab small.ns{color:var(--todo)}
+.kplay[aria-pressed=true]{background:var(--vo);color:#03201c}
+.narrow .ruler .tk2:nth-child(even){display:none}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Rushes Booth</h1>
+<p class="lede">Version 5, after your first go. Every control you need while reading now sits under the script, because that's where your eyes are. One switch says whether the picture rolls with the script or the script runs on its own. The pencil opens the text as one block that splits into sections, the way Camera Hub does it.</p>
+<div class="keys">
+<span><kbd>Space</kbd> or click: play / pause</span><span><kbd>Return</kbd> record / stop</span><span><kbd>Esc</kbd> stop</span><span>Scroll or <kbd>↑</kbd><kbd>↓</kbd> one line</span><span><kbd>←</kbd><kbd>→</kbd> section</span><span><kbd>B</kbd> with picture / script only</span><span><kbd>E</kbd> edit text</span><span><kbd>P</kbd> picture</span><span><kbd>[</kbd><kbd>]</kbd> move the line</span>
+<div class="vpick" role="group" aria-label="View"><button class="pbtn" data-v="th">Theatre</button><button class="pbtn" data-v="cr" aria-pressed="true">Cutting room</button><button class="pbtn" data-v="tk">Tracks</button></div>
+</div>
+<div class="stage" id="stage" tabindex="0" aria-label="Booth prototype: click, then use the keys">
+<div class="desk cr" id="desk">
+  <div class="el" id="dock"></div>
+  <div class="el" id="mon">
+    <div class="mbar"><b>Cut v12</b>&nbsp;Sound pass · no sound</div>
+    <div class="frame" id="frame">
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3a6b"/><stop offset="1" stop-color="#e8a66a"/></linearGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4f7a"/><stop offset="1" stop-color="#10243d"/></linearGradient></defs>
+        <rect width="1600" height="900" fill="url(#sky)"/><circle cx="1000" cy="520" r="90" fill="#ffd59a"/><rect y="560" width="1600" height="340" fill="url(#sea)"/>
+        <g id="pan"><path d="M0 600 C300 470 520 520 760 590 S1300 450 1700 560 S2400 470 3200 600 V900 H0Z" fill="#203049"/><path d="M0 700 C260 620 500 660 820 720 S1500 600 1900 690 S2700 640 3200 720 V900 H0Z" fill="#141f30"/><path d="M0 800 C400 740 700 780 1100 820 S1900 760 2400 800 S2900 790 3200 820 V900 H0Z" fill="#0a111b"/></g>
+      </svg>
+      <div class="shade"></div>
+      <span class="silent">Picture only · no sound</span>
+      <span class="tag" id="tag">f0 · shot 01</span>
+      <div class="waits">Script only · the picture waits</div>
+      <div class="count" id="count">3</div>
+    </div>
+    <div class="slate">Picture off · press P to bring it back</div>
+  </div>
+  <div class="el" id="top">
+    <div class="chip"><span class="logo"><svg viewBox="0 0 10 10"><path d="M2 1.5 8.5 5 2 8.5Z"/></svg></span><b>Rushes demo</b><span class="d">Film</span><b>Meet the desk</b><span class="d">Cut <span class="mono" style="color:var(--accent-2)">v12</span> Sound pass</span><span class="pill">Latest</span></div>
+    <div class="sp"></div>
+    <div class="chip segc"><span><svg class="i"><use href="#i-list"/></svg>Plan</span><span class="on rvb"><svg class="i"><use href="#i-film"/></svg>Review<span class="bt">· Booth</span></span><span><svg class="i"><use href="#i-grid"/></svg>Assets</span></div>
+    <div class="sp"></div>
+    <div class="chip"><button class="ibtn tg" id="picb" aria-pressed="true" title="Picture · P" aria-label="Picture"><svg class="i"><use href="#i-pic"/></svg></button><span class="ibtn"><svg class="i"><use href="#i-eye"/></svg></span></div>
+    <div class="chip segc views"><button data-v="th" aria-label="Theatre"><svg class="i"><use href="#i-th"/></svg><span class="lb">&nbsp;Theatre</span></button><button data-v="cr" class="on" aria-label="Cutting room"><svg class="i"><use href="#i-cr"/></svg><span class="lb">&nbsp;Cutting room</span></button><button data-v="tk" aria-label="Tracks"><svg class="i"><use href="#i-tk"/></svg><span class="lb">&nbsp;Tracks</span></button></div>
+    <div class="chip"><span class="ibtn"><svg class="i"><use href="#i-note"/></svg></span><span class="ibtn">⋯</span></div>
+  </div>
+  <div class="el" id="rtabs">
+    <span class="rt"><svg class="i"><use href="#i-film"/></svg>Timeline</span>
+    <span class="rt"><svg class="i"><use href="#i-mic"/></svg>Voice <span class="n">3</span></span>
+    <span class="rt on"><span class="rd"></span>Booth</span>
+    <span class="rt"><svg class="i"><use href="#i-music"/></svg>Music <span class="n">1</span></span>
+    <span class="rt"><svg class="i"><use href="#i-bolt"/></svg>Effects <span class="n">1</span></span>
+  </div>
+  <div class="el glass" id="tools">
+    <span class="ibtn on"><svg class="i"><use href="#i-ptr"/></svg></span><span class="ibtn"><svg class="i"><use href="#i-note"/></svg></span><span class="ibtn"><svg class="i"><use href="#i-range"/></svg></span>
+    <span class="ibtn dim"><svg class="i"><use href="#i-box"/></svg></span><span class="ibtn dim"><svg class="i"><use href="#i-pin"/></svg></span><span class="ibtn dim"><svg class="i"><use href="#i-pen"/></svg></span><span class="ibtn dim"><svg class="i"><use href="#i-cam"/></svg></span>
+    <span class="sep"></span><span class="ibtn"><svg class="i"><use href="#i-undo"/></svg></span>
+  </div>
+  <div class="el" id="tr">
+    <span class="tc mono" id="clock">0:00.0<small> / 0:40.00</small></span>
+    <span class="who" id="who">Takes</span>
+    <span class="sp"></span>
+    <span class="meter" title="Input level"><i id="lvl"></i></span>
+    <div class="micwrap"><button class="tb ico micb" id="micb" title="Microphone and count-in" aria-label="Microphone and count-in" aria-haspopup="true" aria-expanded="false"><span class="dot" id="micdot"></span><svg class="i"><use href="#i-mic"/></svg><span class="chev">▾</span></button><div class="menu" id="menu" role="menu"></div></div>
+  </div>
+  <div class="el" id="lanes">
+    <div class="row ruler"><div class="lab"></div><div class="trk" id="ruler"></div></div>
+    <div class="row srow"><div class="lab" title="Click a section to start from it"><span class="sw"></span><b>Script</b><small id="fromlbl">from the top</small></div><div class="trk" id="secs"></div></div>
+    <div id="krows"></div>
+    <div class="row prow"><div class="lab"><b>Picture</b><small>v12 · 5 shots</small></div><div class="trk" id="shots"></div></div>
+    <div class="more"><span id="older"></span></div>
+    <div id="plh"></div>
+  </div>
+  <div class="el glass" id="prompt">
+    <div class="phd"><b>Prompter</b><span class="secpos" id="secpos">Section 1 of 6</span><span class="sp"></span><span class="recst" id="recst">REC 0:00</span><button class="tb ico" id="editb" title="Edit the text · E" aria-label="Edit the text"><svg class="i"><use href="#i-pen"/></svg></button></div>
+    <div class="ptx" id="ptx"><div class="fade t"></div><div class="guide"></div><div class="badge" id="badge">Paused</div><div class="lines" id="lines"></div><div class="fade b"></div></div>
+    <div class="ped" id="ped">
+      <textarea id="ta" spellcheck="true" aria-label="Prompter text: a blank line starts a new section"></textarea>
+      <div class="pedf"><span class="hint"><b id="secn">6 sections.</b> A blank line starts a new one, Shift+Return splits one where you are, and a first line in [brackets] is a direction.</span><button class="tb" id="reset">Use the film's script</button><button class="tb pri" id="done">Done</button></div>
+    </div>
+    <div class="pft">
+      <div class="ptr">
+        <button class="tbig" id="prev" title="Back a section · ←" aria-label="Back a section"><svg class="i"><use href="#i-prev"/></svg></button>
+        <button class="tbig play" id="play" title="Play · Space" aria-label="Play"><svg class="i" id="playi"><use href="#i-play"/></svg></button>
+        <button class="tbig" id="stopb" title="Stop · Esc" aria-label="Stop" disabled><svg class="i"><use href="#i-stop"/></svg></button>
+        <button class="tbig" id="next" title="Next section · →" aria-label="Next section"><svg class="i"><use href="#i-next"/></svg></button>
+        <span class="tgap"></span>
+        <button class="rec" id="rec" title="Record a take · Return" aria-label="Record a take (Return)"><i></i></button>
+      </div>
+      <div class="prow2">
+        <div class="pseg" role="group" aria-label="What Play runs"><button id="mBoth" aria-pressed="true" title="Play runs the picture and the script together · B">With picture</button><button id="mScript" aria-pressed="false" title="Play runs the script on its own; the picture waits · B">Script only</button></div>
+        <span class="sp"></span>
+        <div class="pace" id="pace"><button id="slow" aria-label="Slower">−</button><span class="v mono" id="pacev"></span><button id="fast" aria-label="Faster">+</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="el" id="div" role="separator" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0" aria-label="Line between picture and prompter: drag, or use the arrow keys"><i></i><span id="divtip">50 · 50</span></div>
+  <div class="el" id="status"><span class="a">16:9</span><span>25 fps</span><span>v12</span><span>48 kHz WAV</span><span class="sp"></span><span>v0.25.1</span></div>
+  <div class="el" id="toast"><span>⚠</span><span id="toastt">AirPods add about a fifth of a second of delay and sound like a phone call while the mic is open. Plug in a mic or use the built-in one for a usable read.</span></div>
+</div>
+</div>
+<p class="small" style="margin-top:10px">The script, takes, cut and mic names are samples. Nothing here opens your mic. Try the pencil: paste a block of text and see it split.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-list" viewBox="0 0 16 16"><path d="M5 4h8M5 8h8M5 12h8M2.5 4h0M2.5 8h0M2.5 12h0"/></symbol>
+<symbol id="i-film" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M5 3v10M11 3v10M2 6.5h3M2 9.5h3M11 6.5h3M11 9.5h3"/></symbol>
+<symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></symbol>
+<symbol id="i-eye" viewBox="0 0 16 16"><path d="M2 8s2.3-4 6-4 6 4 6 4-2.3 4-6 4-6-4-6-4Z"/><path d="M3 13 13 3"/></symbol>
+<symbol id="i-th" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M7 6.5v3l2.5-1.5Z"/></symbol>
+<symbol id="i-cr" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10M10 3v6M10 9h4"/></symbol>
+<symbol id="i-tk" viewBox="0 0 16 16"><path d="M3 4h10M3 8h7M3 12h9"/></symbol>
+<symbol id="i-note" viewBox="0 0 16 16"><path d="M3 3h10v6.5L9.5 13H3Z"/><path d="M9.5 13V9.5H13"/></symbol>
+<symbol id="i-mic" viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="7.5" rx="2"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14"/></symbol>
+<symbol id="i-music" viewBox="0 0 16 16"><path d="M6 12V3.5l7-1.5V10.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="10.5" r="1.5"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 16 16"><path d="M9 2 4 9h4l-1 5 5-7H8Z"/></symbol>
+<symbol id="i-ptr" viewBox="0 0 16 16"><path d="M4 2.5 12 8l-3.5.8L10.5 13l-1.6.7-2-4.2L4 12Z"/></symbol>
+<symbol id="i-range" viewBox="0 0 16 16"><path d="M3 3v10M13 3v10M5 8h6M6.5 6.5 5 8l1.5 1.5M9.5 6.5 11 8l-1.5 1.5"/></symbol>
+<symbol id="i-box" viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="9" rx="1" stroke-dasharray="2 2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 16 16"><path d="M8 14s4.5-4 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14Z"/><circle cx="8" cy="6.5" r="1.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 16 16"><path d="M3 13l1-3.5 6.5-6.5 2.5 2.5L6.5 12Z"/></symbol>
+<symbol id="i-cam" viewBox="0 0 16 16"><path d="M2.5 5.5h2.5l1.2-1.8h3.6L11 5.5h2.5v7h-11Z"/><circle cx="8" cy="9" r="2"/></symbol>
+<symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 6H10.5a3 3 0 0 1 0 6H6M5 6l2.5-2.5M5 6l2.5 2.5"/></symbol>
+<symbol id="i-pic" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="m3.5 11.5 3-3.5 2.5 2.5 1.5-1.5 2 2.5"/><circle cx="10.5" cy="6" r="1"/></symbol>
+<symbol id="i-redo" viewBox="0 0 16 16"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3M12.5 2.5v2.7H9.8"/></symbol>
+<symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 16 16"><rect x="4" y="3" width="3" height="10" rx=".8"/><rect x="9" y="3" width="3" height="10" rx=".8"/></symbol>
+<symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.2"/></symbol>
+<symbol id="i-prev" viewBox="0 0 16 16"><path d="M4 3.5v9M12.5 3.5 6.5 8l6 4.5Z"/></symbol>
+<symbol id="i-next" viewBox="0 0 16 16"><path d="M12 3.5v9M3.5 3.5 9.5 8l-6 4.5Z"/></symbol>
+</defs></svg>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+<h2>What changed after your first go</h2>
+<div class="cols">
+  <div class="card"><h3>Controls under the script</h3><p>Back a section, Play and Pause, Stop, Next section and Record now sit at the bottom of the prompter. Nothing you need while reading is under the picture any more. That side keeps only the clock, the level meter and the mic menu.</p></div>
+  <div class="card"><h3>With picture, or Script only</h3><p>One switch under the controls. <b>With picture</b>: Play runs the picture and the script together, and the script follows the cut's timing. Pause, Stop and the section buttons move both. <b>Script only</b>: Play runs just the script at your pace, with − and +. The picture stays where it is. No second set of buttons.</p></div>
+  <div class="card"><h3>Stopping a take you're playing back</h3><p>A take's play button turns into a stop button while it plays, and the Stop under the script stops it too. Space pauses it. Playing a take runs the picture and the script with it, so you hear it where it sits in the film.</p></div>
+</div>
+<div class="cols">
+  <div class="card" style="border-color:var(--blue)"><h3>Adding and editing the text</h3><p>The pencil (or E) turns the prompter into one big text box, like Camera Hub. Paste a whole script and every blank line starts a new section. Shift+Return splits a section where your cursor is. A first line in [square brackets] becomes the section's direction, shown small above it. Done puts it back on the prompter, numbered. Rushes fills it from the film's script to begin with. If there's no script yet, you start with an empty box.</p></div>
+  <div class="card"><h3>Moving around</h3><p>Click the script to play or pause. Each scroll notch moves one line on screen, and halfway through a line the first notch up goes back to its start. ← and → (or the buttons) jump a section. Partway into a section, ← goes back to its start first, which is how you redo a section. The numbers in the margin jump straight to a section.</p></div>
+  <div class="card"><h3>Stop goes back to where you began</h3><p>Stop ends what's running (saving the take if you were recording) and puts the script, and the picture if it was rolling, back where you pressed Play. Press Play again for another run at the same section. With the picture on, Play starts 2 s before the section so you get a run-up.</p></div>
+</div>
+<div class="cols">
+  <div class="card"><h3>Pausing in the middle of a take</h3><p>With the picture: Pause stops the picture and the mic together, and Play picks both up from the same frame, so the take stays in sync. Going back a section while recording works the same way: the picture jumps back, you read it again, and the new part replaces the old one in that take.</p></div>
+  <div class="card"><h3>Script only takes</h3><p>Script only just records: no picture, no lining up, no warning. The take is a free read from 0:00, a voiceover track to re-time against the picture later, or the picture against it (Red, 6 Dec 2026).</p></div>
+  <div class="card"><h3>Where your edits go</h3><p>The Booth keeps its own copy of the text for each film, so the script you approved in Plan doesn't change while you tweak a line to read it better. "Use the film's script" in the editor brings the script back. See call 1 below.</p></div>
+</div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+<h2>Three calls for you</h2>
+<p class="small">My pick is marked, and the Booth above already works that way. Choose, then copy your answers into the chat.</p>
+<div id="qs"></div>
+<div class="copyrow"><button class="pbtn pri" id="copy">Copy my answers</button><span class="small" id="copied"></span></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+<h2>What changes in the build</h2>
+<div class="build">
+  <div class="card"><h3>On the booth branch</h3><ul>
+  <li>The prompter bar: back, play and pause, stop, next and record; the picture side keeps the clock, the meter and the mic menu</li>
+  <li>The With picture / Script only switch, replacing Follow the cut / My pace</li>
+  <li>A take's play button stops it, and Stop and Space work on it too</li>
+  <li>The editor: one text box, blank lines make sections, Shift+Return splits, [direction] lines, kept per film</li>
+  <li>Sections numbered in the margin, ← and → between them, a scroll notch moving one line on screen</li>
+  <li>Pause and go back mid-take with the picture, keeping the take in sync</li>
+  </ul></div>
+  <div class="card"><h3>Still later</h3><ul>
+  <li>Sending your edits back to the film's script, if you pick that in call 1</li>
+  <li>Choosing the best section from each take to build one read</li>
+  <li>A foot pedal or Stream Deck driving the same controls (they'd use the same keys)</li>
+  <li>Recording from a guest link, once share links are on https</li>
+  </ul></div>
+</div>
+<p class="small" style="margin-top:14px">How Camera Hub does it, from Elgato's notes: pasted text breaks into chapters at blank lines, Shift+Return splits one, and chapters can be reordered (<a href="https://help.elgato.com/hc/en-us/articles/25121757962509-Elgato-Camera-Hub-1-9-Release-Notes">Camera Hub 1.9 release notes</a>). Its hotkeys cover play and pause and next and previous chapter (<a href="https://help.elgato.com/hc/en-us/articles/30331550673037-Elgato-Prompter-Global-Hotkeys">Prompter hotkeys</a>).</p>
+</div></div>
+
+<script>
+{
+const LEN = 40, WPS = 2.6, RUN = 2;
+const SCRIPT = [
+  [0.5, 7.8, "Every film starts as a page of words. You write what you want to say, and the agent builds a first cut around it.", "Warm, unhurried"],
+  [8.3, 14.6, "Then you watch it, stop where it feels wrong, and say so in plain English.", ""],
+  [15.0, 21.0, "A note on a frame. A box around the thing that's off. A line that runs too long.", "Light, a little wry"],
+  [21.5, 29.5, "Press send, and every note goes back to the agent in one go. The next cut comes back with each change marked, so you know what moved.", "Lift here"],
+  [30.0, 35.0, "Voice, music and effects get the same treatment, take by take.", ""],
+  [35.5, 39.5, "And when it's right, you lock it, and it's done.", "Land it, slower"]
+];
+const fromScript = () => SCRIPT.map(s => ({ start: s[0], end: s[1], text: s[2], dir: s[3] }));
+let S = fromScript(), words = [], cum = [], lnEls = [];
+const SHOTS = [[0, 9.2, "#2b4a78", "#e0a46c"], [9.2, 19.8, "#1f3550", "#9fb6d8"], [19.8, 27.4, "#3a2f55", "#e48d72"], [27.4, 34.6, "#16324a", "#6fb0c9"], [34.6, 40, "#2a2440", "#f2c27a"]];
+const MICS = [{ n: "MacBook Pro Microphone", d: "Built-in", bt: false }, { n: "Shure MV7+", d: "USB", bt: false }, { n: "AirPods Pro", d: "Bluetooth", bt: true }];
+const DV = 10;
+const st = { cin: 3, split: 0.5, view: "cr", mode: "both", pace: 1, pic: true, run: null, paused: false, t: 0, w: 0, origin: null, runTo: null, count: 0, mic: 0, used: 2, n: 3, lvl: 0, editing: false, takeN: 0, takeEnd: 0, cur: null, seg: null, takes: [
+  { n: 1, segs: [{ from: 0, dur: 39.6 }], at: "14:02", sec: -1, synced: true, seed: 7 },
+  { n: 2, segs: [{ from: 0, dur: 39.8 }], at: "14:06", sec: -1, synced: true, seed: 19 },
+  { n: 3, segs: [{ from: 13, dur: 8.4 }], at: "14:09", sec: 2, synced: true, seed: 31 }
+] };
+const $ = id => document.getElementById(id);
+const desk = $("desk"), stage = $("stage"), linesEl = $("lines"), ta = $("ta");
+const pct = t => t / LEN * 100 + "%";
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const wc = s => Math.max(1, s.split(/\s+/).filter(Boolean).length);
+const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, "0")}`; };
+$("ruler").innerHTML = [0, 5, 10, 15, 20, 25, 30, 35].map(t => `<span class="tk2" style="left:${pct(t)}">0:${String(t).padStart(2, "0")}</span>`).join("");
+$("shots").innerHTML = SHOTS.map((s, i) => `<div class="shot" style="left:${pct(s[0])};width:calc(${(s[1] - s[0]) / LEN * 100}% - 2px);background:linear-gradient(180deg,${s[3]},${s[2]})"><span>0${i + 1}</span></div>`).join("");
+
+function rebuild() {
+  words = S.map(s => wc(s.text));
+  cum = words.map((_, i) => words.slice(0, i).reduce((a, b) => a + b, 0));
+  linesEl.innerHTML = S.map((s, i) => `<div class="ln"><button class="num" data-sec="${i}" aria-label="Go to section ${i + 1}" title="Go to section ${i + 1}">${i + 1}</button>${s.dir ? `<span class="dir">${esc(s.dir)}</span>` : ""}<span class="tx">${esc(s.text)}</span><span class="cue"><i></i></span></div>`).join("");
+  lnEls = [...linesEl.children];
+  $("secs").innerHTML = S.map((s, i) => `<button class="sec" data-i="${i}" style="left:${pct(s.start)};width:${(s.end - s.start) / LEN * 100}%" title="Section ${i + 1}: ${esc(s.text)} Click to start from here." aria-label="Start from section ${i + 1}">${i + 1}</button>`).join("");
+}
+function wave(seed, from, dur) {
+  let s = seed * 9301 + 49297, out = "";
+  const n = Math.max(4, Math.round(dur * 4));
+  for (let i = 0; i < n; i++) {
+    s = s * 16807 % 2147483647;
+    const x = from + i / n * dur, on = S.some(q => x >= q.start && x <= q.end);
+    const h = on ? 20 + (s % 100) * 0.7 : 3;
+    out += `<rect x="${i / n * 1000 + 1}" y="${50 - h / 2}" width="${1000 / n * 0.55}" height="${h}" fill="#3fb7a6"/>`;
+  }
+  return `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+}
+const segsHtml = (k, live) => k.segs.map(g => `<div class="wv" style="left:${pct(g.from)};width:${g.dur / LEN * 100}%">${live ? "" : wave(k.seed + Math.round(g.from), g.from, g.dur)}</div>`).join("");
+const recLen = k => k ? k.segs.reduce((a, g) => a + g.dur, 0) : 0;
+function drawTakes() {
+  const live = st.run === "rec" && st.count === 0 && st.cur;
+  const cap = Math.max(1, st.cap || 3);
+  const shown = st.takes.slice().reverse();
+  let h = "";
+  if (live) h += `<div class="row krow live"><div class="lab"><span class="kpick" style="border-color:var(--rec)!important"></span><b style="color:#ff8a8a">Take ${st.cur.n}</b><small>${st.paused ? "paused" : "recording"}</small></div><div class="trk" id="livetrk">${segsHtml(st.cur, true)}</div></div>`;
+  h += shown.slice(0, live ? cap - 1 : cap).map(k => {
+    const playing = st.run === "take" && st.takeN === k.n;
+    const where = k.sec >= 0 ? `from section ${k.sec + 1}` : "whole film";
+    return `<div class="row krow${st.used === k.n ? " used" : ""}"><div class="lab" title="Take ${k.n} · ${where}${k.synced ? "" : " · a free read, recorded with the script only"} · recorded ${k.at} · ${recLen(k).toFixed(1)} s"><button class="kpick" role="radio" aria-checked="${st.used === k.n}" data-use="${k.n}" aria-label="Use take ${k.n} in Voice"></button><b>Take ${k.n}</b>${k.synced ? `<small>${k.sec >= 0 ? `from ${k.sec + 1}` : "whole"}</small>` : `<small>free read</small>`}<button class="kplay" data-play="${k.n}" aria-pressed="${playing}" aria-label="${playing ? "Stop" : "Play"} take ${k.n}" title="${playing ? "Stop" : "Play"} take ${k.n}"><svg class="i"><use href="#i-${playing ? "stop" : "play"}"/></svg></button></div><div class="trk">${segsHtml(k, false)}</div></div>`;
+  }).join("");
+  $("krows").innerHTML = h;
+  const hidden = st.takes.length - (live ? cap - 1 : cap);
+  const u = st.takes.find(k => k.n === st.used);
+  $("older").textContent = (u ? `Take ${u.n} is in Voice` : "No take in Voice yet") + (hidden > 0 ? ` · ${hidden} older in Voice's Booth round` : "");
+}
+function drawMics() {
+  $("menu").innerHTML = `<div class="mh">Microphone</div>` + MICS.map((m, i) => `<button role="menuitemradio" aria-checked="${st.mic === i}" data-mic="${i}">${m.n}<small>${m.d}</small></button>`).join("") + `<div class="mh">Count-in</div><div class="mseg">${[3, 2, 0].map(c => `<button data-cin="${c}" aria-pressed="${st.cin === c}">${c ? c + " s" : "Off"}</button>`).join("")}</div><div class="foot">Mics are read from this Mac when you open the Booth. Your choices are kept on this Mac.</div>`;
+  $("micb").title = `${MICS[st.mic].n} · count-in ${st.cin ? st.cin + " s" : "off"}`;
+  $("micdot").className = "dot" + (MICS[st.mic].bt ? " bt" : "");
+  $("toast").classList.toggle("on", MICS[st.mic].bt);
+}
+function geo() {
+  const g = {};
+  if (st.view === "th") {
+    const Lw = Math.round((1440 - DV) * st.split), Rx = Lw + DV;
+    const dockH = st.pic ? 214 : 808, dockY = st.pic ? 900 - 16 - dockH : 76;
+    Object.assign(g, { top: [0, 0, 1440, 64], rtabs: [0, 64, 1440, 0], tools: [16, 268, 48, 332], mon: [0, 0, Lw, 900], tr: [16, dockY, Lw - 32, 46], lanes: [16, dockY + 46, Lw - 32, dockH - 48], prompt: [Rx, 76, 1440 - Rx - 16, 808], status: [0, 900, 1440, 0], dock: [16, dockY, Lw - 32, dockH], div: [Lw, 76, DV, 808] });
+    g.frame = [0, 0, Lw, 900];
+    g.toast = [Lw / 2, st.pic ? dockY - 52 : 90, Lw - 60];
+    return g;
+  }
+  const X0 = 48, Y0 = 84, W = 1392, H = 790, trh = 42, tray = st.view === "tk" ? 340 : 214;
+  const Lw = Math.round((W - DV) * st.split), monH = H - trh - tray;
+  Object.assign(g, { top: [0, 0, 1440, 44], rtabs: [0, 44, 1440, 40], tools: [0, 84, 48, 790], status: [0, 874, 1440, 26], dock: [X0, Y0, Lw, 0], div: [X0 + Lw, Y0, DV, H], prompt: [X0 + Lw + DV, Y0, W - Lw - DV, H] });
+  if (st.pic) Object.assign(g, { mon: [X0, Y0, Lw, monH], tr: [X0, Y0 + monH, Lw, trh], lanes: [X0, Y0 + monH + trh, Lw, tray] });
+  else Object.assign(g, { mon: [X0, Y0, Lw, 0], tr: [X0, Y0, Lw, trh], lanes: [X0, Y0 + trh, Lw, H - trh] });
+  const bw = Lw - 16, bh = Math.max(0, monH - 46), fw = Math.min(bw, bh * 16 / 9), fh = fw * 9 / 16;
+  g.frame = [(Lw - fw) / 2, 38 + (bh - fh) / 2, fw, fh];
+  g.toast = [X0 + Lw / 2, st.pic ? Y0 + 44 : Y0 + trh + 12, Lw - 60];
+  return g;
+}
+function place(instant) {
+  const g = geo();
+  for (const k of ["top", "rtabs", "tools", "mon", "tr", "lanes", "prompt", "status", "dock", "div"]) {
+    const r = g[k], el = $(k);
+    el.style.left = r[0] + "px"; el.style.top = r[1] + "px"; el.style.width = r[2] + "px"; el.style.height = r[3] + "px";
+  }
+  const f = $("frame"), fr = g.frame;
+  f.style.left = fr[0] + "px"; f.style.top = fr[1] + "px"; f.style.width = fr[2] + "px"; f.style.height = fr[3] + "px";
+  const t = $("toast"); t.style.left = g.toast[0] + "px"; t.style.top = g.toast[1] + "px"; t.style.maxWidth = g.toast[2] + "px";
+  const tall = g.lanes[3] > 300, rowH = tall ? 58 : 32;
+  const avail = g.lanes[3] - 24 - (tall ? 42 : 32) - 30 - (st.pic ? 0 : 40);
+  st.cap = Math.floor(avail / rowH);
+  desk.style.setProperty("--kh", Math.round(Math.min(96, Math.max(58, avail / Math.min(st.cap, st.takes.length + 1)))) + "px");
+  desk.style.setProperty("--pf", Math.round(Math.min(42, Math.max(24, g.prompt[2] / 22))) + "px");
+  const scriptRolling = st.mode === "script" && (st.run === "play" || st.run === "rec");
+  desk.className = `desk ${st.view}${st.pic ? "" : " nopic"}${st.run === "rec" ? " recording" : ""}${tall ? " tall" : ""}${g.tr[2] < 520 ? " narrow" : ""}${drag ? " dragging" : ""}${st.editing ? " editing" : ""}${scriptRolling ? " scriptonly" : ""}`;
+  $("tools").classList.toggle("off", st.view === "th");
+  $("dock").className = "el" + (st.view === "th" ? " glass" : "");
+  const pc = Math.round(st.split * 100);
+  $("divtip").textContent = st.pic ? `Picture ${pc} · Prompter ${100 - pc}` : `Tracks ${pc} · Prompter ${100 - pc}`;
+  $("div").setAttribute("aria-valuenow", pc);
+  document.querySelectorAll("[data-v]").forEach(b => { const on = b.dataset.v === st.view; b.classList.toggle("on", on); if (b.classList.contains("pbtn")) b.setAttribute("aria-pressed", on); });
+  controls();
+  drawTakes();
+  if (instant) render(); else setTimeout(render, 520);
+}
+function controls() {
+  const going = st.run && !st.paused && st.count === 0;
+  $("playi").innerHTML = `<use href="#i-${going ? "pause" : "play"}"/>`;
+  $("play").setAttribute("aria-label", going ? "Pause" : "Play"); $("play").title = going ? "Pause · Space" : "Play · Space";
+  $("stopb").disabled = !st.run;
+  $("mBoth").setAttribute("aria-pressed", st.mode === "both"); $("mScript").setAttribute("aria-pressed", st.mode === "script");
+  $("mBoth").disabled = $("mScript").disabled = st.run === "rec" || st.run === "take";
+  $("pace").style.display = st.mode === "script" ? "flex" : "none";
+  $("pacev").textContent = `${st.pace.toFixed(2)}×`;
+  $("pace").title = `${Math.round(WPS * 60 * st.pace)} words a minute · − and =`;
+  $("editb").disabled = !!st.run;
+  $("rec").setAttribute("aria-label", st.run === "rec" ? "Stop and keep the take (Return)" : "Record a take (Return)");
+  $("who").textContent = st.run === "take" ? `Playing take ${st.takeN}` : st.run === "rec" ? `Take ${st.cur ? st.cur.n : ""}` : "";
+}
+// Where the script is: section i plus how far through it. With the picture it follows the cut; on its own it follows the words read.
+const linked = () => st.mode === "both" || st.run === "take";
+function pos() {
+  if (linked()) {
+    const t = st.t;
+    if (st.runTo != null && t < S[st.runTo].start) return Math.max(0, followAt(t));
+    return followAt(t);
+  }
+  let i = 0;
+  while (i < S.length - 1 && st.w >= cum[i + 1]) i++;
+  return Math.min(S.length - 0.02, i + Math.max(0, (st.w - cum[i]) / words[i]));
+}
+function followAt(t) {
+  if (t <= S[0].start) return 0;
+  let i = 0;
+  while (i < S.length - 1 && t >= S[i + 1].start) i++;
+  return i + Math.min(0.98, Math.max(0, (t - S[i].start) / (S[i].end - S[i].start)));
+}
+// The section you're on, counting a run-up into the next as that next one.
+function here() { const f = pos(); if (linked() && st.runTo != null && st.t < S[st.runTo].start) return { i: st.runTo, into: 0, f }; const i = Math.floor(f); return { i, into: f - i, f }; }
+const openSeg = () => { if (!st.cur) return; st.seg = { from: st.t, dur: 0 }; st.cur.segs.push(st.seg); };
+const closeSeg = () => { if (st.seg && st.seg.dur < 0.05) st.cur.segs.splice(st.cur.segs.indexOf(st.seg), 1); st.seg = null; };
+function seek(t) {
+  t = Math.max(0, Math.min(LEN, t));
+  const cut = st.run === "rec" && st.mode === "both" && !st.paused && st.count === 0;
+  if (cut) closeSeg();
+  st.t = t;
+  if (cut) openSeg();
+}
+// Move to f (section + share of it), with a run-up before a section start when the picture is rolling.
+function goTo(f, runUp) {
+  const i = Math.min(S.length - 1, Math.max(0, Math.floor(f))), fr = Math.max(0, f - i);
+  if (linked()) {
+    if (runUp && fr === 0) { st.runTo = i; seek(Math.max(0, S[i].start - RUN)); }
+    else { st.runTo = null; seek(S[i].start + fr * (S[i].end - S[i].start)); }
+  } else st.w = cum[i] + fr * words[i];
+  render();
+}
+function render() {
+  const f = pos(), i = Math.floor(f), fr = f - i;
+  const ph = $("ptx").clientHeight;
+  if (lnEls[i]) {
+    const a = lnEls[i].offsetTop, b = i + 1 < lnEls.length ? lnEls[i + 1].offsetTop : a + lnEls[i].offsetHeight;
+    linesEl.style.transform = `translateY(${ph * 0.32 - 9 - (a + fr * (b - a))}px)`;
+  }
+  lnEls.forEach((el, j) => { el.className = "ln" + (j === i ? " cur" : j < i ? " past" : j === i + 1 ? " next" : ""); });
+  if (lnEls[i + 1]) {
+    const p = linked() && st.t > S[i].end ? Math.min(1, (st.t - S[i].end) / Math.max(0.1, S[i + 1].start - S[i].end)) : 0;
+    lnEls[i + 1].querySelector(".cue i").style.width = p * 100 + "%";
+  }
+  const h = here();
+  $("secpos").textContent = `Section ${h.i + 1} of ${S.length}`;
+  $("clock").innerHTML = `${fmt(st.t)} <small>/ 0:40.00</small>`;
+  const shot = SHOTS.findIndex(s => st.t >= s[0] && st.t < s[1]);
+  $("tag").textContent = `f${Math.floor(st.t * 25)} · shot 0${(shot < 0 ? 4 : shot) + 1}`;
+  $("pan").setAttribute("transform", `translate(${-st.t / LEN * 1600} 0)`);
+  $("lvl").style.width = st.lvl * 100 + "%";
+  const tr = $("secs"), lr = $("lanes").getBoundingClientRect(), rr = tr.getBoundingClientRect(), sc = lr.width / $("lanes").offsetWidth || 1;
+  $("plh").innerHTML = `<span class="ph" style="left:${(rr.left - lr.left) / sc + st.t / LEN * tr.offsetWidth}px"></span>`;
+  const lt = $("livetrk");
+  if (lt && st.cur) lt.innerHTML = segsHtml(st.cur, true);
+  const rs = $("recst"), recOn = st.run === "rec" && st.count === 0;
+  rs.classList.toggle("on", recOn); rs.classList.toggle("wait", recOn && st.paused);
+  if (recOn) rs.textContent = `${st.paused ? "PAUSED" : "REC"} ${fmt(recLen(st.cur))}`;
+  const bd = $("badge"), take = st.run === "take";
+  bd.className = "badge" + (st.run && st.count === 0 && (st.paused || take) ? " on" : "") + (take && !st.paused ? " take" : "");
+  bd.textContent = st.paused ? (st.run === "rec" ? "Paused · picture and mic wait" : "Paused") : take ? `Playing take ${st.takeN}` : "";
+  if (!st.run) {
+    document.querySelectorAll(".sec").forEach(b => b.classList.toggle("from", +b.dataset.i === h.i && h.into < 0.01 && !(h.i === 0 && st.t < S[0].start)));
+    $("fromlbl").textContent = h.i === 0 && h.into < 0.01 ? "from the top" : `from section ${h.i + 1}`;
+  }
+}
+// Play and pause: whatever is running, a read, a take you're recording, or a take you're playing back.
+function playPause() {
+  if (st.editing || st.count > 0) return;
+  if (!st.run) { begin("play"); return; }
+  st.paused = !st.paused;
+  if (st.run === "rec" && st.mode === "both") { if (st.paused) closeSeg(); else openSeg(); }
+  place(true);
+}
+function begin(kind) {
+  if (st.run) stop();
+  const h = here();
+  st.origin = { t: st.t, w: st.w };
+  if (st.mode === "both" && h.into < 0.01 && !(h.i === 0 && st.t < S[0].start)) { st.runTo = h.i; st.t = Math.max(0, S[h.i].start - RUN); }
+  st.run = kind; st.paused = false;
+  if (kind === "rec") {
+    st.cur = { n: st.n + 1, segs: [], sec: h.i === 0 && h.into < 0.01 ? -1 : h.i, synced: st.mode === "both", seed: (st.n + 1) * 13 };
+    if (st.cin) { st.count = st.cin; $("count").textContent = st.cin; $("count").classList.add("on"); }
+    else startRec();
+  }
+  place(true);
+}
+function startRec() {
+  if (st.mode === "both") openSeg();
+  else { st.seg = { from: 0, dur: 0 }; st.cur.segs.push(st.seg); }
+  place(true);
+}
+// Stop: keep the take if recording, then put everything back where you pressed Play.
+function stop() {
+  if (!st.run) return;
+  const was = st.run;
+  if (was === "rec" && st.count === 0 && recLen(st.cur) > 1) {
+    closeSeg();
+    const d = new Date();
+    st.cur.at = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    st.takes.push(st.cur); st.n = st.cur.n;
+    toast(`Take ${st.cur.n} is saved, in Voice under Booth.`);
+  }
+  st.run = null; st.paused = false; st.count = 0; st.seg = null; st.cur = null; st.takeN = 0;
+  $("count").classList.remove("on");
+  if (st.origin) { st.t = st.origin.t; st.w = st.origin.w; }
+  st.runTo = null; st.origin = null;
+  place(true);
+}
+function record() { if (st.editing) return; if (st.run === "rec") { stop(); return; } begin("rec"); }
+function playTake(n) {
+  if (st.run === "take" && st.takeN === n) { stop(); return; }
+  if (st.run) stop();
+  const k = st.takes.find(x => x.n === n);
+  st.origin = { t: st.t, w: st.w };
+  st.run = "take"; st.takeN = n; st.paused = false; st.runTo = null;
+  st.t = k.segs[0].from; st.takeEnd = Math.max(...k.segs.map(g => g.from + g.dur));
+  place(true);
+}
+// Back a section (to the start of this one first, if you're partway in) or on to the next.
+function section(dir) {
+  if (st.editing || st.count > 0) return;
+  const h = here();
+  const to = Math.max(0, Math.min(S.length - 1, dir < 0 ? (h.into > 0.2 ? h.i : h.i - 1) : h.i + 1));
+  goTo(to, !!st.run);
+}
+// Visual lines: where each line on screen begins, as section + share of it.
+function lineMarks() {
+  const sc = desk.getBoundingClientRect().width / 1440 || 1, out = [];
+  lnEls.forEach((el, i) => {
+    const a = el.offsetTop, b = i + 1 < lnEls.length ? lnEls[i + 1].offsetTop : a + el.offsetHeight;
+    const r = document.createRange(); r.selectNodeContents(el.querySelector(".tx"));
+    const tops = [...r.getClientRects()].map(q => q.top / sc).sort((x, y) => x - y).filter((y, k, arr) => k === 0 || y - arr[k - 1] > 6);
+    out.push(i);
+    tops.slice(1).forEach(y => out.push(i + Math.min(0.96, (y - tops[0]) / (b - a))));
+  });
+  return out;
+}
+// One notch, or ↑ ↓, is one line on screen. Partway into a line, the first step up goes to its start.
+function stepLine(dir) {
+  if (st.editing || st.count > 0) return;
+  const T = lineMarks(), f = pos();
+  let L = 0;
+  while (L < T.length - 1 && T[L + 1] <= f + 1e-4) L++;
+  const nx = L + 1 < T.length ? T[L + 1] : S.length - 0.02;
+  const into = (f - T[L]) / Math.max(1e-3, nx - T[L]);
+  const to = Math.max(0, Math.min(T.length - 1, dir < 0 ? (into > 0.2 ? L : L - 1) : L + 1));
+  goTo(T[to], false);
+}
+function setMode(m) {
+  if (st.run === "rec" || st.run === "take" || m === st.mode) return;
+  const f = pos(), i = Math.floor(f), fr = f - i;
+  st.mode = m; st.runTo = null;
+  if (m === "script") st.w = cum[i] + fr * words[i];
+  else st.t = S[i].start + fr * (S[i].end - S[i].start);
+  place(true);
+}
+function bump(d) { if (st.mode !== "script") return; st.pace = Math.min(1.6, Math.max(0.6, Math.round((st.pace + d) * 20) / 20)); controls(); }
+function pic(on) { st.pic = on; $("picb").setAttribute("aria-pressed", on); $("picb").title = on ? "Picture on · P" : "Picture off · P"; place(); }
+let toastT = 0;
+function toast(msg) { $("toastt").textContent = msg; $("toast").classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => { $("toast").classList.remove("on"); drawMics(); }, 2600); }
+// The editor: one block of text, a blank line between sections, like Camera Hub.
+function toText(list) { return list.map(s => (s.dir ? `[${s.dir}]\n` : "") + s.text).join("\n\n"); }
+function parse(v) {
+  return v.split(/\n[ \t]*\n/).map(b => b.trim()).filter(Boolean).map(b => {
+    const m = b.match(/^\[([^\]\n]*)\][ \t]*(?:\n([\s\S]*))?$/);
+    return { dir: m ? m[1].trim() : "", text: (m ? m[2] || "" : b).replace(/\s*\n\s*/g, " ").trim() };
+  }).filter(s => s.text);
+}
+// Sections you didn't change keep their place in the cut; new or changed ones share out the time around them by words.
+function timed(P) {
+  const out = P.map(p => { const o = S.find(x => x.text === p.text) || SCRIPT.map(s => ({ start: s[0], end: s[1], text: s[2] })).find(x => x.text === p.text); return { ...p, start: o ? o.start : null, end: o ? o.end : null }; });
+  const ordered = out.filter(s => s.start != null).every((s, k, a) => k === 0 || s.start >= a[k - 1].end);
+  if (!ordered) out.forEach(s => { s.start = s.end = null; });
+  let k = 0;
+  while (k < out.length) {
+    if (out[k].start != null) { k++; continue; }
+    let j = k; while (j < out.length && out[j].start == null) j++;
+    const a = k > 0 ? out[k - 1].end + 0.4 : 0.5, b = j < out.length ? out[j].start - 0.4 : LEN - 0.5;
+    const ws = out.slice(k, j).map(s => wc(s.text)), tot = ws.reduce((x, y) => x + y, 0);
+    let t = a;
+    for (let q = k; q < j; q++) { const d = Math.max(0.6, (b - a) * ws[q - k] / tot); out[q].start = t; out[q].end = t + Math.max(0.4, d - 0.4); t += d; }
+    k = j;
+  }
+  return out;
+}
+function countSecs() { const n = parse(ta.value).length; $("secn").textContent = n === 1 ? "1 section." : `${n} sections.`; }
+function edit(on) {
+  if (on && st.run) return;
+  if (!on && st.editing) { const P = parse(ta.value); if (P.length) { S = timed(P); rebuild(); st.t = 0; st.w = 0; } }
+  st.editing = on;
+  if (on) { ta.value = toText(S); countSecs(); }
+  place(true);
+  if (on) setTimeout(() => { ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0; }, 30);
+  else stage.focus({ preventScroll: true });
+}
+ta.addEventListener("input", countSecs);
+ta.addEventListener("keydown", e => {
+  e.stopPropagation();
+  if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); const a = ta.selectionStart, b = ta.selectionEnd; ta.setRangeText("\n\n", a, b, "end"); countSecs(); }
+  else if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); edit(false); }
+});
+$("reset").onclick = () => { ta.value = toText(fromScript()); countSecs(); ta.focus(); };
+$("done").onclick = () => edit(false);
+$("editb").onclick = () => edit(!st.editing);
+
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const hot = st.run === "rec" && st.count === 0 && !st.paused;
+  st.lvl += ((hot ? 0.35 + Math.random() * 0.45 : 0.04 + Math.random() * 0.06) - st.lvl) * 0.25;
+  if (st.count > 0) {
+    st.count -= dt;
+    $("count").textContent = Math.max(1, Math.ceil(st.count));
+    if (st.count <= 0) { st.count = 0; $("count").classList.remove("on"); startRec(); }
+  } else if (st.run && !st.paused) {
+    if (linked()) {
+      st.t += dt;
+      if (st.runTo != null && st.t >= S[st.runTo].start) st.runTo = null;
+      if (st.seg && st.mode === "both") st.seg.dur = st.t - st.seg.from;
+      if (st.run === "take" && st.t >= st.takeEnd) stop();
+      else if (st.t >= LEN) { st.t = LEN; stop(); }
+    } else {
+      st.w += dt * WPS * st.pace;
+      if (st.seg) st.seg.dur = Math.min(LEN - st.seg.from, st.seg.dur + dt);
+      if (st.w >= cum[S.length - 1] + words[S.length - 1]) stop();
+    }
+  }
+  render();
+  requestAnimationFrame(tick);
+}
+function setSplit(v, instant) { st.split = Math.min(0.7, Math.max(0.3, v)); place(instant); }
+function setView(v) { st.view = v; place(); }
+function scale() { const w = stage.clientWidth; desk.style.transform = `scale(${w / 1440})`; stage.style.height = w * 900 / 1440 + "px"; render(); }
+$("play").onclick = playPause;
+$("stopb").onclick = stop;
+$("rec").onclick = record;
+$("prev").onclick = () => section(-1);
+$("next").onclick = () => section(1);
+$("mBoth").onclick = () => setMode("both");
+$("mScript").onclick = () => setMode("script");
+$("slow").onclick = () => bump(-0.05);
+$("fast").onclick = () => bump(0.05);
+$("picb").onclick = () => pic(!st.pic);
+document.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => setView(b.dataset.v)));
+$("secs").onclick = e => { const b = e.target.closest(".sec"); if (b && !st.run) goTo(+b.dataset.i, false); };
+const dv = $("div");
+let drag = false;
+const deskX = e => { const r = desk.getBoundingClientRect(); return (e.clientX - r.left) / (r.width / 1440); };
+dv.addEventListener("pointerdown", e => { drag = true; dv.setPointerCapture(e.pointerId); e.preventDefault(); place(true); });
+dv.addEventListener("pointermove", e => { if (!drag) return; const x = deskX(e); setSplit(st.view === "th" ? (x - DV / 2) / (1440 - DV) : (x - 48 - DV / 2) / (1392 - DV), true); });
+const endDrag = () => { if (!drag) return; drag = false; place(true); desk.classList.remove("dragging"); };
+dv.addEventListener("pointerup", endDrag);
+dv.addEventListener("pointercancel", endDrag);
+dv.addEventListener("dblclick", () => setSplit(0.5));
+dv.addEventListener("keydown", e => { if (e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); setSplit(st.split - 0.02); } if (e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); setSplit(st.split + 0.02); } });
+const ptx = $("ptx");
+ptx.addEventListener("click", e => { const n = e.target.closest(".num"); if (n) { e.stopPropagation(); goTo(+n.dataset.sec, !!st.run); return; } playPause(); });
+// A notched wheel sends one big delta per click; a trackpad sends many small ones. Add them up and step at 40 px, at most every 180 ms.
+let wAcc = 0, wLast = 0;
+ptx.addEventListener("wheel", e => {
+  e.preventDefault();
+  const now = performance.now(), d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+  if (now - wLast > 400) wAcc = 0;
+  wAcc += d;
+  if (Math.abs(wAcc) >= 40 && now - wLast > 180) { stepLine(Math.sign(wAcc)); wAcc = 0; wLast = now; }
+}, { passive: false });
+$("micb").onclick = e => { e.stopPropagation(); const m = $("menu"), on = !m.classList.contains("on"); m.classList.toggle("on", on); $("micb").setAttribute("aria-expanded", on); };
+$("menu").onclick = e => { const c = e.target.closest("[data-cin]"); if (c) { st.cin = +c.dataset.cin; drawMics(); return; } const b = e.target.closest("[data-mic]"); if (!b) return; st.mic = +b.dataset.mic; drawMics(); $("menu").classList.remove("on"); $("micb").setAttribute("aria-expanded", "false"); };
+document.addEventListener("click", e => { if (!e.target.closest(".micwrap")) $("menu").classList.remove("on"); });
+$("krows").onclick = e => {
+  const u = e.target.closest("[data-use]"), p = e.target.closest("[data-play]");
+  if (u) { st.used = st.used === +u.dataset.use ? 0 : +u.dataset.use; drawTakes(); }
+  if (p && st.run !== "rec") playTake(+p.dataset.play);
+};
+stage.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || st.editing) return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); if (!e.repeat) playPause(); }
+  else if (k === "arrowup") { e.preventDefault(); stepLine(-1); }
+  else if (k === "arrowdown") { e.preventDefault(); stepLine(1); }
+  else if (k === "arrowleft" || k === "pageup") { e.preventDefault(); section(-1); }
+  else if (k === "arrowright" || k === "pagedown") { e.preventDefault(); section(1); }
+  else if (k === "enter") { e.preventDefault(); record(); }
+  else if (k === "escape") stop();
+  else if (k === "b") setMode(st.mode === "both" ? "script" : "both");
+  else if (k === "e") { e.preventDefault(); edit(true); }
+  else if (k === "p") pic(!st.pic);
+  else if (k === "-" || k === "_") bump(-0.05);
+  else if (k === "=" || k === "+") bump(0.05);
+  else if (k === "1") setView("th");
+  else if (k === "2") setView("cr");
+  else if (k === "3") setView("tk");
+  else if (k === "[") setSplit(st.split - 0.05);
+  else if (k === "]") setSplit(st.split + 0.05);
+});
+stage.addEventListener("pointerdown", e => { if (!e.target.closest("textarea")) stage.focus({ preventScroll: true }); });
+const ro = new ResizeObserver(scale); ro.observe(stage);
+rebuild(); drawMics(); place(); scale(); requestAnimationFrame(tick);
+
+const Q = [
+  { q: "Where do your edits to the prompter text go?", why: "The prompter starts from the film's script. Changes you make while reading are often small fixes for the mouth, but the script is the one you approve in Plan and the agent works from.", o: ["The Booth keeps its own copy for each film; the script in Plan stays as it is", "Edits change the film's script, and Plan shows them for you to approve"], pick: 0 },
+  { q: "Pausing in the middle of a take, with the picture on?", why: "If the picture and the mic pause together, the take stays in sync when you carry on, and going back a section re-records just that part. If only the script pauses, the picture and the mic keep running and you trim the gap later.", o: ["Pause both, and carry on in the same take", "Pause the script only; the picture and the mic keep running"], pick: 0 },
+  { q: "Where does a Script only take go?", why: "With no picture running, Rushes can't tell where the read belongs in the film. Red, 6 Dec 2026: Script only is how he records most often, and he re-times it later.", o: ["At the start of the section you began on, marked \"not in sync\", for you to nudge", "At 0:00 of the film, as a free read, with no warning"], pick: 1 }
+];
+const ans = Q.map(x => x.pick);
+function drawQs() {
+  $("qs").innerHTML = Q.map((x, i) => `<div class="q"><h3>${i + 1}. ${x.q}</h3><p>${x.why}</p><div class="opts">${x.o.map((o, j) => `<button data-q="${i}" data-o="${j}" aria-pressed="${ans[i] === j}">${o}${x.pick === j ? `<span class="pick">my pick</span>` : ""}</button>`).join("")}</div></div>`).join("");
+}
+$("qs").onclick = e => { const b = e.target.closest("[data-q]"); if (!b) return; ans[+b.dataset.q] = +b.dataset.o; drawQs(); };
+$("copy").onclick = async () => {
+  const t = "Booth v5 answers:\n" + Q.map((x, i) => `${i + 1}. ${x.q} → ${x.o[ans[i]]}`).join("\n");
+  try { await navigator.clipboard.writeText(t); $("copied").textContent = "Copied. Paste it into the chat."; }
+  catch { $("copied").textContent = t; }
+};
+drawQs();
+}
+</script>
+</body>
+</html>

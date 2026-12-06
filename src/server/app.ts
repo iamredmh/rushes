@@ -409,6 +409,17 @@ const LogLineBody = z.object({
 // Big enough for a full-quality frame of a 4K original from the frame endpoint (§19.5), which
 // Picture posts here as the grab: 3840×2160 RGB is 24.9 MB before PNG compression.
 const MAX_GRAB_BYTES = 64 * 1024 * 1024;
+// §44: a Booth take, mono 24-bit at 48 kHz, is about 8.6 MB a minute; this is half an hour.
+const MAX_TAKE_BYTES = 256 * 1024 * 1024;
+const BOOTH_LANE = "booth";
+const BoothTakeQuery = z.object({
+  video: z.string({ error: "Name the film (video)" }).min(1).max(200),
+  version: z.string({ error: "Name the cut (version)" }).min(1).max(64),
+  from: z.coerce.number<string>().min(0).max(24 * 3600).default(0),
+  line: z.coerce.number<string>().int().min(0).max(10000).optional(),
+  // §44: recorded with the script only: a free read, not lined up with the picture. It starts at 0:00 and is re-timed later.
+  free: z.enum(["1"]).optional(),
+});
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Where the built dashboard lives: <package>/web-dist, next to dist/ and src/. */
@@ -709,7 +720,9 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     }
     if (c.req.method !== "GET" && c.req.method !== "HEAD") {
       const type = (c.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
-      if (type !== "application/json") {
+      // §44: a Booth take's body is the WAV itself. audio/wav is not a type a plain form can send, so it still needs a
+      // preflight from any other page, and the origin check below still applies.
+      if (type !== "application/json" && !(type === "audio/wav" && c.req.path.endsWith("/api/booth/takes"))) {
         return c.json({ error: "unsupported_media_type", message: "Requests that change data must send Content-Type: application/json" }, 415);
       }
       const origin = c.req.header("origin");
@@ -872,6 +885,54 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     await writeFile(tmp, bytes);
     await renameRetry(tmp, fromManifestPath(store.root, grab));
     return c.json({ grab }, 201);
+  });
+
+  // §44: a take recorded in the Booth. The body is the WAV itself (audio/wav, the one non-JSON body Rushes takes, which
+  // a browser only sends cross-origin after a preflight Rushes never answers). It is saved under audio/voiceover/booth and
+  // registered as a voice read in the "Booth" round, on its film, made for the cut it was recorded against.
+  app.post("/api/booth/takes", async (c) => {
+    const q = BoothTakeQuery.safeParse({ video: c.req.query("video"), version: c.req.query("version"), from: c.req.query("from"), line: c.req.query("line"), free: c.req.query("free") });
+    if (!q.success) throw new InvalidError(q.error.issues.map((i) => i.message).join("; "));
+    const declared = Number(c.req.header("content-length") ?? 0);
+    if (declared > MAX_TAKE_BYTES) throw new InvalidError(`A take is over ${MAX_TAKE_BYTES / 1024 / 1024} MB`);
+    const bytes = Buffer.from(await c.req.arrayBuffer());
+    if (bytes.length > MAX_TAKE_BYTES) throw new InvalidError(`A take is over ${MAX_TAKE_BYTES / 1024 / 1024} MB`);
+    if (bytes.length < 44 || bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8, 12) !== "WAVE") throw new InvalidError("A take must be a WAV file");
+    const before = await store.read("project");
+    const film = resolveVideo(before, q.data.video);
+    const cut = film.versions.find((v) => v.id === q.data.version);
+    if (!cut) throw new NotFoundError("version", q.data.version);
+    const dir = join(store.root, "audio", "voiceover", "booth");
+    await mkdir(dir, { recursive: true });
+    const taken = before.lanes.find((l) => l.id === BOOTH_LANE)?.variants.filter((v) => (v.videos ?? (v.video ? [v.video] : [])).includes(film.id)).length ?? 0;
+    let n = taken + 1;
+    while (existsSync(join(dir, `${film.id}-take-${n}.wav`))) n++;
+    const file = `audio/voiceover/booth/${film.id}-take-${n}.wav`;
+    const tmp = join(dir, `.${film.id}-take-${n}.${process.pid}.${randomUUID()}.tmp`);
+    await writeFile(tmp, bytes);
+    await renameRetry(tmp, fromManifestPath(store.root, file));
+    const free = q.data.free === "1";
+    const { line } = q.data;
+    const from = free ? 0 : q.data.from;
+    // The take's whole length (from 0:00 of the film, silence included), from the header: data bytes over bytes a second.
+    const byteRate = bytes.readUInt32LE(28);
+    const length = byteRate > 0 ? Math.round(((bytes.length - 44) / byteRate) * 1000) / 1000 : 0;
+    const where = line === undefined ? (from > 0 ? `from ${from.toFixed(1)} s` : "from the start") : `from section ${line + 1}`;
+    const { result } = await store.update("project", (p) => {
+      const added = addVariant(p, {
+        stage: "voice",
+        round: "Booth",
+        name: `Take ${n}`,
+        file,
+        video: film.id,
+        description: free ? `Read in the Booth with the script only ${where}, while ${cut.id} was the cut: a free read, not yet lined up with the picture` : `Recorded in the Booth ${where}, against ${cut.id}`,
+        meta: { from, length, ...(line === undefined ? {} : { line: line + 1 }), ...(free ? { free: 1 } : {}) },
+      });
+      (added.variant.madeFor ??= {})[film.id] = cut.id;
+      return added;
+    });
+    await log.add(() => variantEvent(result.lane, result.variant), by(c));
+    return c.json(result, 201);
   });
 
   // ---- assets: the Assets tab and rushes_list_assets ----

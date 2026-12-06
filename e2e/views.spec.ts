@@ -108,7 +108,7 @@ test("in Theatre the Review tabs open under Review on hover or focus; a click to
   // Hover: the flyout, with each tab's count and its new takes.
   await reviewButton(page).hover();
   await expect(flyout(page)).toBeVisible();
-  await expect(flyout(page).getByRole("menuitemradio")).toHaveText([/^Timeline/, /^Voice\s*1 new/, /^Music/, /^Effects/]);
+  await expect(flyout(page).getByRole("menuitemradio")).toHaveText([/^Timeline/, /^Voice\s*1 new/, /^Booth/, /^Music/, /^Effects/]);
   await expect(flyout(page).getByRole("menuitemradio", { name: /^Timeline/ })).toHaveAttribute("aria-checked", "true");
   // Escape closes it while the pointer is still there; it comes back when the pointer does.
   await page.keyboard.press("Escape");
