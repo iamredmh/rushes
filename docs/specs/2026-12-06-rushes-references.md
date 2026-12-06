@@ -35,11 +35,12 @@ moments he likes, keeps the agent's study of each one, and lets him play the ref
 
 ## §47.1 On disk
 
-- `.rushes/references/refs.json` (`ReferencesFileSchema`) and the files beside it in `.rushes/references/files/`.
+- `.rushes/references.json` (`ReferencesFileSchema`, a store file like the others, so the desk hears of every change) and
+  the files in `.rushes/references/<id>.<ext>`, with one JPEG a shot in `.rushes/references/<id>-shots/`.
 
 ```json
 { "schema": 1, "rev": 4, "refs": [
-  { "id": "ref_8k2m", "title": "Lovable launch", "kind": "video", "file": "files/ref_8k2m.mp4",
+  { "id": "ref_8k2m", "title": "Lovable launch", "kind": "video", "file": ".rushes/references/ref_8k2m.mp4",
     "link": "https://x.com/…", "films": [], "addedBy": "user", "addedAt": "…",
     "measured": { "duration": 62.4, "width": 1920, "height": 1080, "cutsPerMin": 31, "avgShot": 1.9,
                   "shortestShot": 0.4, "lufs": -14.2, "shots": [0, 1.6, 3.1] },
@@ -113,8 +114,9 @@ would make the film a copy (their characters, their exact layouts, their music).
 
 ## §47.8 Routes and tools
 
-- `GET /api/references?video=<film>`, `POST /api/references` (adding a file follows whatever route Bring in uses for
-  files today; the plan settles which), `PATCH /api/references/:id`,
+- `GET /api/references?video=<film>`, `POST /api/references` (a link, or a file the desk is about to send: its name and
+  size), `POST /api/references/:id/bytes` (the file in 8 MB pieces, base64 in JSON, so every write stays JSON),
+  `POST /api/references/add-file` (the agent's file by path), `PATCH /api/references/:id`,
   `DELETE /api/references/:id`, pins under `/api/references/:id/pins`.
 - MCP: `rushes_get_references`, `rushes_study_reference`, `rushes_add_reference`.
 - CLI: `rushes refs [list|add <file|url>]`.

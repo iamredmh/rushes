@@ -45,13 +45,13 @@ async function connect(opts: { files?: string[]; probe?: Probe; formatProbe?: Vi
 }
 
 describe("MCP tools", () => {
-  it("lists the thirty-four tools", async () => {
+  it("lists the thirty-seven tools", async () => {
     const t = await connect();
     const { tools } = await t.client.listTools();
     expect(tools.map((x) => x.name).sort()).toEqual([
-      "rushes_add_file", "rushes_add_format", "rushes_add_take", "rushes_add_variant", "rushes_add_version", "rushes_add_visual", "rushes_attention", "rushes_bring_in", "rushes_desks", "rushes_doctor", "rushes_export_notes",
-      "rushes_get_batch", "rushes_get_brand", "rushes_get_log", "rushes_get_picks", "rushes_get_rules", "rushes_get_script", "rushes_list_assets", "rushes_list_brands", "rushes_list_notes",
-      "rushes_lock_picture", "rushes_log", "rushes_open", "rushes_render", "rushes_reply", "rushes_scan", "rushes_set_films", "rushes_set_live", "rushes_set_script", "rushes_set_shots", "rushes_status", "rushes_suggest_rule",
+      "rushes_add_file", "rushes_add_format", "rushes_add_reference", "rushes_add_take", "rushes_add_variant", "rushes_add_version", "rushes_add_visual", "rushes_attention", "rushes_bring_in", "rushes_desks", "rushes_doctor", "rushes_export_notes",
+      "rushes_get_batch", "rushes_get_brand", "rushes_get_log", "rushes_get_picks", "rushes_get_references", "rushes_get_rules", "rushes_get_script", "rushes_list_assets", "rushes_list_brands", "rushes_list_notes",
+      "rushes_lock_picture", "rushes_log", "rushes_open", "rushes_render", "rushes_reply", "rushes_scan", "rushes_set_films", "rushes_set_live", "rushes_set_script", "rushes_set_shots", "rushes_status", "rushes_study_reference", "rushes_suggest_rule",
       "rushes_use_brand",
       "rushes_working_on",
     ]);

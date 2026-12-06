@@ -93,6 +93,9 @@ Usage
   rushes brand list                                 the brand packs on this computer and their styles
   rushes brand use <pack>[/<style>] | none          set (or clear) the brand pack and style the project uses
   rushes brand import <folder> [--name NAME]        make a brand pack from a brand folder: its logos, fonts and guidelines
+  rushes refs [--film NAME] [--json]                the references for a film: files, measured figures, pins and studies
+  rushes refs add <file|url> [--name TITLE] [--film NAME]
+                                                    add a reference: a video or image is copied in, a url is kept as a link
   rushes assets [--kind K] [--json]                 cuts, takes, variants, screenshots and library files
   rushes scan [--film NAME] [--json]                look through the folder for the files that go with the cut; also brings in the current set
   rushes bring-in <file>... [--kind voice|music|sfx|cut|doc] [--round NAME] [--film NAME]
@@ -696,6 +699,32 @@ export async function main(argv: string[], io: Io): Promise<number> {
         if (o.json) return io.out(JSON.stringify(rules, null, 2)), 0;
         if (!rules.length) return io.out("No house rules yet."), 0;
         for (const r of rules) io.out(`${r.id}  ${r.status.padEnd(7)} ${stripControl(r.text)}${r.from.length ? `  (from ${r.from.length} ${r.from.length === 1 ? "note" : "notes"})` : ""}`);
+        return 0;
+      }
+      case "refs": {
+        // §47: the project's references. A file is copied into the project; a url is kept as a link.
+        const refsUsage = "rushes refs [--film NAME] [--json] | rushes refs add <file|url> [--name TITLE] [--film NAME]";
+        const [what, arg] = rest;
+        const c = await client();
+        if (what === "add") {
+          if (!arg) return usage(io, refsUsage);
+          const films = o.film ? [o.film] : undefined;
+          const isUrl = /^https?:\/\//i.test(arg);
+          const r = await c.post<{ ref: { id: string; title: string } }>(isUrl ? "/api/references" : "/api/references/add-file", isUrl ? { link: arg, title: o.name, films } : { path: resolve(arg), title: o.name, films });
+          io.out(`Added reference ${r.ref.id}: ${stripControl(r.ref.title)}`);
+          return 0;
+        }
+        if (what !== undefined) return usage(io, refsUsage);
+        const r = await c.get<{ refs: { id: string; title: string; file: string | null; link: string | null; measured: { line: string } | null; pins: { t: number; text: string }[]; study: unknown }[] }>(`/api/references/agent${o.film ? `?video=${encodeURIComponent(o.film)}` : ""}`);
+        if (o.json) return io.out(JSON.stringify(r, null, 2)), 0;
+        if (!r.refs.length) return io.out("No references yet."), 0;
+        for (const x of r.refs) {
+          io.out(`${x.id}  ${stripControl(x.title)}${x.study ? "  (studied)" : ""}`);
+          if (x.file) io.out(`  ${x.file}`);
+          if (x.link) io.out(`  ${stripControl(x.link)}`);
+          if (x.measured?.line) io.out(`  ${x.measured.line}`);
+          for (const p of x.pins) io.out(`  pin ${p.t.toFixed(1)} s  ${stripControl(p.text)}`);
+        }
         return 0;
       }
       case "brand": {

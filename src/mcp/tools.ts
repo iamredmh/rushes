@@ -637,6 +637,44 @@ export function createMcpServer(ctx: ToolContext): McpServer {
   );
 
   server.registerTool(
+    "rushes_get_references",
+    {
+      title: "Get the references",
+      description:
+        "The films the user wants this one to learn from (§47), for `film` (its own and the project-wide ones): each with its `file` (absolute path), `link`, what Rushes `measured` (length, shape, shot starts, cuts a minute, average and shortest shot, loudness), the moments the user `pins` (a word or two each: what they like), your `study` if you wrote one, and `shots`: a folder of one JPEG a shot, so you can look without video input. Read them before changing pace, type or motion. They are for study only: never use their footage, characters, exact layouts or music.",
+      inputSchema: { project, film: filmArg },
+    },
+    safe(async ({ project, film }) => (await ctx.client(project)).get(`/api/references/agent${film ? `?video=${encodeURIComponent(film)}` : ""}`)),
+  );
+
+  server.registerTool(
+    "rushes_study_reference",
+    {
+      title: "Write a reference's study",
+      description:
+        "Write your study of a reference (§47.5) after reading it with rushes_get_references. `sections` in this order: Pace, Type, Motion, Colour and light, Sound, End card, What to take, What not to copy; each a `head` and a short `body`. \"What to take\" is instructions you can follow on this film; \"What not to copy\" covers anything that would make it a copy. Name the pins you used. It shows on the References page and stays with the film; writing it again keeps the old one in the reference's history.",
+      inputSchema: { project, id: z.string().min(1).max(32), sections: z.array(z.object({ head: z.string().min(1).max(60), body: z.string().max(4000) })).min(1).max(20) },
+    },
+    safe(async ({ project, id, sections }) => (await ctx.client(project)).put(`/api/references/${encodeURIComponent(id)}/study`, { sections })),
+  );
+
+  server.registerTool(
+    "rushes_add_reference",
+    {
+      title: "Add a reference",
+      description:
+        "Add a reference the user gave you or you fetched (§47.4): `path` to a video or image on this computer (copied into the project), or `url` alone for a link Rushes keeps without a file. `title` names it (\"Launch film\"); `films` are the films it's for (leave out for every film). It shows on Plan › References as added by you, and Rushes measures it.",
+      inputSchema: { project, path: z.string().min(1).max(4096).optional(), url: z.string().max(2000).optional(), title: z.string().max(200).optional(), films: z.array(z.string()).max(100).optional() },
+    },
+    safe(async ({ project, path, url, title, films }) => {
+      const c = await ctx.client(project);
+      if (path) return c.post("/api/references/add-file", { path, ...(url ? { link: url } : {}), ...(title ? { title } : {}), ...(films ? { films } : {}) });
+      if (url) return c.post("/api/references", { link: url, ...(title ? { title } : {}), ...(films ? { films } : {}) });
+      throw new Error("Give a path to a file, or a url");
+    }),
+  );
+
+  server.registerTool(
     "rushes_suggest_rule",
     {
       title: "Offer a house rule",

@@ -38,6 +38,8 @@ function defaults(key: FileKey, name: string): FileData[FileKey] {
       return { schema: 1, rev: 0, rules: [] };
     case "brand":
       return { schema: 1, rev: 0, pack: null, style: null, setBy: null, setAt: null };
+    case "references":
+      return { schema: 1, rev: 0, refs: [] };
   }
 }
 
@@ -45,7 +47,7 @@ function defaults(key: FileKey, name: string): FileData[FileKey] {
  * Files `init` doesn't write (found.json, log.json, brief.json, storyboard.json). Each is created by its first write, and reads
  * as its default until then, so a project made before the file existed needs nothing done to it.
  */
-const CREATED_ON_WRITE: ReadonlySet<FileKey> = new Set<FileKey>(["found", "log", "brief", "storyboard", "visuals", "agent", "scriptVersions", "rules", "brand"]);
+const CREATED_ON_WRITE: ReadonlySet<FileKey> = new Set<FileKey>(["found", "log", "brief", "storyboard", "visuals", "agent", "scriptVersions", "rules", "brand", "references"]);
 
 export interface ChangeEvent {
   file: FileKey;
