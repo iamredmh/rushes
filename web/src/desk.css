@@ -1811,3 +1811,15 @@ span.knm, span.knm:hover { cursor: default; background: none; }
   .top .sharebtn .sharelbl { display: none; }
   .shell > .top .sharebtn { padding: 0 9px; }
 }
+
+/* §45.1: the Desks menu, from the project's name. */
+.proj.desks { position: relative; display: inline-flex; min-width: 0; }
+.proj.desks .pbtn { font-weight: 600; }
+.dmenu.desksmenu { min-width: 320px; }
+.desksmenu .drow { display: flex; align-items: center; gap: 2px; }
+.desksmenu .drow .nm { display: grid; }
+.desksmenu .drow .nm small { color: var(--text-3); font-size: var(--t-small); font-weight: 400; }
+.desksmenu .drow .c { flex: none; color: var(--text-3); font-size: var(--t-small); }
+.desksmenu .drow .c.run { color: var(--done-ink); }
+.desksmenu .dnote { padding: 6px 8px; color: var(--text-3); font-size: var(--t-small); }
+.desksmenu .dnote.err { color: var(--over); }
