@@ -56,6 +56,16 @@ export function toBlock(lines: readonly Block[]): string {
   return lines.map((s) => (s.dir ? `[${s.dir}]\n` : "") + s.text).join("\n\n");
 }
 
+/**
+ * The section editor's boxes as sections: a box whose text holds blank lines becomes several sections (the first keeps
+ * the box's direction), line breaks inside a section become spaces, and empty boxes are dropped.
+ */
+export function fromBoxes(boxes: readonly Block[]): Block[] {
+  return boxes.flatMap((b) =>
+    parseBlock(b.text).map((s, i) => ({ dir: i === 0 ? b.dir.trim() || s.dir : s.dir, text: s.text })),
+  );
+}
+
 /** Two lists say the same thing, section for section. */
 export const sameBlocks = (a: readonly Block[], b: readonly Block[]) => a.length === b.length && a.every((s, i) => s.text === b[i].text && s.dir === b[i].dir);
 

@@ -7,8 +7,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { boothTake, mediaUrl, projectId, setPick } from "../api.js";
 import { BoothRecorder } from "../audio/boothRecorder.js";
 import {
-  RUN_UP, bumpPace, clampSplit, composeParts, encodeWav, followPos, isBluetooth, joinParts, linesFrom, markStep, pacePos, parseBlock, sameBlocks, sampleAt, sectionStep, syncStartSample,
-  timeAt, timeSections, toBlock, wheelStepper, wordsAt, type Block, type Line, type Part,
+  RUN_UP, bumpPace, clampSplit, composeParts, encodeWav, followPos, isBluetooth, joinParts, linesFrom, markStep, pacePos, sameBlocks, sampleAt, sectionStep, syncStartSample,
+  fromBoxes, timeAt, timeSections, wheelStepper, wordsAt, type Block, type Line, type Part,
 } from "../booth.js";
 import { filmLanes, filmPicks } from "../lib.js";
 import type { State, Version, Video } from "../types.js";
@@ -189,6 +189,153 @@ interface Open {
   end: number;
 }
 
+interface Box extends Block {
+  id: number;
+}
+let boxIds = 0;
+const box = (b: Block): Box => ({ id: ++boxIds, dir: b.dir, text: b.text });
+
+/**
+ * The prompter's editor (Red, 6 Dec 2026, as Camera Hub does it): a box for each section, with + to add a section below
+ * and − to take one away. Pasting a block with blank lines into a box splits it into sections there. Every change is
+ * kept: Done, Esc and the pencil all close it.
+ */
+function SectionEditor({ from, film, onDone }: { from: readonly Block[]; film: readonly Block[]; onDone(blocks: Block[]): void }) {
+  const [boxes, setBoxes] = useState<Box[]>(() => from.map(box));
+  const [focus, setFocus] = useState<{ id: number; at: number } | null>(() => (from.length ? { id: -1, at: 0 } : null));
+  const list = useRef<HTMLDivElement>(null);
+  const latest = useRef(boxes);
+  latest.current = boxes;
+  const finish = () => onDone(fromBoxes(latest.current));
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  // Focus a box after it is added or split: the first on opening, else the one named, with the cursor at `at`.
+  useLayoutEffect(() => {
+    if (!focus || !list.current) return;
+    const el = focus.id === -1 ? list.current.querySelector<HTMLTextAreaElement>("textarea") : list.current.querySelector<HTMLTextAreaElement>(`[data-box="${focus.id}"] textarea`);
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(focus.at, focus.at);
+    el.closest(".bbox")?.scrollIntoView({ block: "nearest" });
+    setFocus(null);
+  }, [focus]);
+  // Each box grows with its text, so a section reads whole.
+  useLayoutEffect(() => {
+    list.current?.querySelectorAll<HTMLTextAreaElement>("textarea").forEach((t) => {
+      t.style.height = "auto";
+      t.style.height = `${t.scrollHeight}px`;
+    });
+  });
+
+  const set = (id: number, patch: Partial<Block>) => setBoxes((all) => all.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+  const addAfter = (i: number, blocks: Block[] = [{ dir: "", text: "" }]) => {
+    const made = blocks.map(box);
+    setBoxes((all) => [...all.slice(0, i + 1), ...made, ...all.slice(i + 1)]);
+    setFocus({ id: made[0].id, at: 0 });
+  };
+  const remove = (i: number) => {
+    const next = boxes.filter((_, k) => k !== i);
+    setBoxes(next);
+    const near = next[Math.min(i, next.length - 1)];
+    if (near) setFocus({ id: near.id, at: near.text.length });
+  };
+  /** Replaces box i with sections: a pasted block or a split. The cursor goes to the start of the box after the first. */
+  const replace = (i: number, blocks: Block[]) => {
+    if (blocks.length === 0) return;
+    const made = blocks.map(box);
+    setBoxes((all) => [...all.slice(0, i), ...made, ...all.slice(i + 1)]);
+    const to = made[Math.min(1, made.length - 1)];
+    setFocus({ id: to.id, at: made.length > 1 ? 0 : to.text.length });
+  };
+  const n = fromBoxes(boxes).length;
+
+  return (
+    <div class="bped">
+      <div
+        class="bboxes"
+        ref={list}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
+            e.preventDefault();
+            e.stopPropagation();
+            finishRef.current();
+          }
+        }}
+      >
+        {boxes.map((b, i) => (
+          <div key={b.id} class="bbox" data-box={b.id}>
+            <div class="bboxh">
+              <span class="bboxn mono">{i + 1}</span>
+              <input
+                class="bboxdir"
+                value={b.dir}
+                placeholder="Direction (optional)"
+                aria-label={`Section ${i + 1} direction`}
+                onInput={(e) => set(b.id, { dir: (e.currentTarget as HTMLInputElement).value })}
+              />
+              <button type="button" class="bboxb" onClick={() => addAfter(i)} aria-label={`Add a section after section ${i + 1}`} data-tip="Add a section below">
+                +
+              </button>
+              <button type="button" class="bboxb" onClick={() => remove(i)} aria-label={`Remove section ${i + 1}`} data-tip="Remove this section">
+                −
+              </button>
+            </div>
+            <textarea
+              value={b.text}
+              rows={2}
+              spellcheck
+              aria-label={`Section ${i + 1} text`}
+              placeholder="The words to read. Paste a whole script here and each blank line starts a new section."
+              onInput={(e) => set(b.id, { text: (e.currentTarget as HTMLTextAreaElement).value })}
+              onPaste={(e) => {
+                const text = e.clipboardData?.getData("text/plain") ?? "";
+                if (!/\n[ \t]*\n/.test(text.replace(/\r\n?/g, "\n"))) return;
+                // A block with blank lines splits into sections where it lands.
+                e.preventDefault();
+                const ta = e.currentTarget as HTMLTextAreaElement;
+                const whole = ta.value.slice(0, ta.selectionStart) + text + ta.value.slice(ta.selectionEnd);
+                replace(i, fromBoxes([{ dir: b.dir, text: whole }]));
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !e.shiftKey) return;
+                // Shift+Return splits the section where the cursor is.
+                e.preventDefault();
+                const ta = e.currentTarget as HTMLTextAreaElement;
+                const before = ta.value.slice(0, ta.selectionStart).trim();
+                const after = ta.value.slice(ta.selectionEnd).trim();
+                replace(i, [{ dir: b.dir, text: before }, { dir: "", text: after }]);
+              }}
+            />
+          </div>
+        ))}
+        <button type="button" class="baddend" onClick={() => addAfter(boxes.length - 1)}>
+          + Add a section
+        </button>
+      </div>
+      <div class="bpedf">
+        <span class="bhint">
+          <b>{n === 1 ? "1 section." : `${n} sections.`}</b> + adds a section below, − takes one away. Paste a block with blank lines and it splits into sections.
+        </span>
+        <button
+          type="button"
+          class="btb"
+          disabled={film.length === 0}
+          onClick={() => {
+            setBoxes(film.map(box));
+            setFocus({ id: -1, at: 0 });
+          }}
+        >
+          Use the film's script
+        </button>
+        <button type="button" class="btb pri" onClick={finish}>
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export interface BoothProps {
   state: State;
   video: Video;
@@ -220,8 +367,9 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
   const [mode, setModeNow] = useState<Mode>(prefs.mode);
   const [takeId, setTakeId] = useState<string | null>(null);
   const [atSec, setAtSec] = useState(0);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  /** The sections the editor opened with, while it's open. */
+  const [editFrom, setEditFrom] = useState<Block[] | null>(null);
+  const editing = editFrom !== null;
   const [mic, setMic] = useState<Mic>(() => (typeof window !== "undefined" && !window.isSecureContext ? "insecure" : "off"));
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [menu, setMenu] = useState(false);
@@ -233,7 +381,6 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
   const aud = useRef<HTMLAudioElement>(null);
   const linesEl = useRef<HTMLDivElement>(null);
   const ptx = useRef<HTMLDivElement>(null);
-  const area = useRef<HTMLTextAreaElement>(null);
   const clockEl = useRef<HTMLSpanElement>(null);
   const meterEl = useRef<HTMLSpanElement>(null);
   const headEl = useRef<HTMLSpanElement>(null);
@@ -647,13 +794,10 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
   // ---- the editor: one block of text, a blank line between sections ----
   const edit = (from?: readonly Block[]) => {
     if (L.run) return;
-    setDraft(toBlock(from ?? lines));
-    setEditing(true);
+    setEditFrom((from ?? lines).map((l) => ({ dir: l.dir, text: l.text })));
   };
-  const done = (keep: boolean) => {
-    setEditing(false);
-    if (!keep) return;
-    const blocks = parseBlock(draft);
+  const done = (blocks: Block[]) => {
+    setEditFrom(null);
     const next = blocks.length === 0 || sameBlocks(blocks, filmLines) ? null : { base: signature(filmLines), blocks };
     writeCopy(video.id, next);
     setCopy(next);
@@ -661,14 +805,8 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
     L.runTo = null;
     if (vid.current) vid.current.currentTime = 0;
     setAtSec(0);
+    root.current?.focus({ preventScroll: true });
   };
-  useEffect(() => {
-    if (!editing) return;
-    const ta = area.current;
-    ta?.focus();
-    ta?.setSelectionRange(0, 0);
-    if (ta) ta.scrollTop = 0;
-  }, [editing]);
 
   // The latest handlers, for the frame loop and listeners set up once.
   const fns = useRef({ stop, here, pos });
@@ -831,11 +969,11 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
   const playing = takes.find((t) => t.id === takeId);
   const who = run === "take" && playing ? `Playing ${playing.name}` : recording ? (mode === "script" ? "Recording a free read" : "Recording with the picture") : atSec === 0 ? "From the top" : `From section ${atSec + 1}`;
   const badge = !run || run === "count" ? "" : paused ? (run === "rec" ? (mode === "both" ? "Paused · picture and mic wait" : "Paused · mic waits") : "Paused") : run === "take" && playing ? `Playing ${playing.name}` : "";
-  const nDraft = editing ? parseBlock(draft).length : 0;
 
   return (
     <div
       ref={root}
+      tabIndex={-1}
       class={`booth bv-${view}${prefs.pic ? "" : " nopic"}${recording ? " recording" : ""}${paused ? " ispaused" : ""}${dragging ? " dragging" : ""}${editing ? " editing" : ""}${scriptOnly ? " scriptonly" : ""}`}
       style={{ "--split": String(prefs.split) }}
     >
@@ -1027,49 +1165,12 @@ export function Booth({ state, video, version, view, toast, onChanged }: BoothPr
           )}
           <span class="bsp" />
           {run === "rec" && <span class={`brecst${paused ? " wait" : ""}`} ref={recEl}>REC 0:00.0</span>}
-          <button type="button" class="bib" aria-pressed={editing} disabled={!!run} onClick={() => (editing ? done(true) : edit())} aria-label="Edit the text" data-tip="Edit the text · E">
+          <button type="button" class="bib" aria-pressed={editing} disabled={!!run} onClick={() => (editing ? root.current?.querySelector<HTMLButtonElement>(".bpedf .pri")?.click() : edit())} aria-label="Edit the text" data-tip="Edit the text · E">
             <Icon name="pen" />
           </button>
         </div>
-        {editing ? (
-          <div class="bped">
-            <textarea
-              ref={area}
-              value={draft}
-              spellcheck
-              aria-label="Prompter text: a blank line starts a new section"
-              placeholder={"Paste or type the script. A blank line starts a new section.\n\n[A direction, on its own first line]\nThe words of that section."}
-              onInput={(e) => setDraft((e.currentTarget as HTMLTextAreaElement).value)}
-              onKeyDown={(e) => {
-                const ta = e.currentTarget as HTMLTextAreaElement;
-                if (e.key === "Enter" && e.shiftKey) {
-                  e.preventDefault();
-                  ta.setRangeText("\n\n", ta.selectionStart, ta.selectionEnd, "end");
-                  setDraft(ta.value);
-                } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  done(true);
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  done(false);
-                }
-              }}
-            />
-            <div class="bpedf">
-              <span class="bhint">
-                <b>{nDraft === 1 ? "1 section." : `${nDraft} sections.`}</b> A blank line starts a new one, Shift+Return splits one where you are, and a first line in [brackets] is a direction.
-              </span>
-              <button type="button" class="btb" disabled={filmLines.length === 0} onClick={() => setDraft(toBlock(filmLines))}>
-                Use the film's script
-              </button>
-              <button type="button" class="btb" onClick={() => done(false)}>
-                Cancel
-              </button>
-              <button type="button" class="btb pri" onClick={() => done(true)}>
-                Done
-              </button>
-            </div>
-          </div>
+        {editFrom ? (
+          <SectionEditor from={editFrom} film={filmLines} onDone={done} />
         ) : (
           <>
             <div

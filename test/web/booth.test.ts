@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  bumpPace, clampSplit, composeParts, encodeWav, followPos, isBluetooth, joinParts, linesFrom, markStep, pacePos, parseBlock, sameBlocks, sampleAt, sectionStep, startFor, syncStartSample, takeSamples,
+  bumpPace, clampSplit, composeParts, fromBoxes, encodeWav, followPos, isBluetooth, joinParts, linesFrom, markStep, pacePos, parseBlock, sameBlocks, sampleAt, sectionStep, startFor, syncStartSample, takeSamples,
   timeAt, timeSections, toBlock, wheelStepper, wordsAt,
 } from "../../web/src/booth.js";
 
@@ -73,6 +73,19 @@ describe("the prompter text as one block", () => {
     const b = [{ dir: "Lift here", text: "Press send." }, { dir: "", text: "And it's done." }];
     expect(toBlock(b)).toBe("[Lift here]\nPress send.\n\nAnd it's done.");
     expect(sameBlocks(parseBlock(toBlock(b)), b)).toBe(true);
+  });
+  it("turns the editor's boxes into sections: a pasted block splits, empty boxes go, line breaks become spaces", () => {
+    expect(
+      fromBoxes([
+        { dir: "Warm", text: "One\nline.\n\nTwo." },
+        { dir: "", text: "   " },
+        { dir: "", text: "[Lift]\nThree." },
+      ]),
+    ).toEqual([
+      { dir: "Warm", text: "One line." },
+      { dir: "", text: "Two." },
+      { dir: "Lift", text: "Three." },
+    ]);
   });
   it("reads a section's direction from the film's script", () => {
     expect(linesFrom([{ start: 0, end: 1, current: "Hi", direction: "Bright" }])[0].dir).toBe("Bright");

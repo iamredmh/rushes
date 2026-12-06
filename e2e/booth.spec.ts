@@ -147,24 +147,47 @@ test("a take playing back stops with its own button, with Stop, and pauses with 
   await expect(page.getByRole("button", { name: "Play Take 1" })).toBeVisible();
 });
 
-test("the text is edited as one block: blank lines make sections, a [direction] line is kept, and the copy is the film's own", async ({ page, rushes }) => {
+test("the text is edited a section at a time: + adds one below, − takes one away, a pasted block splits, and the copy is the film's own", async ({ page, rushes }) => {
   await open(page, rushes);
   await expect(page.locator(".blines .ln")).toHaveCount(3);
   await page.keyboard.press("e");
-  const text = page.getByRole("textbox", { name: /Prompter text/ });
-  await expect(text).toBeFocused();
-  await expect(text).toHaveValue(SCRIPT.map((s) => s.current).join("\n\n"));
-  await text.fill("Every film starts as a page of words.\n\n[Bright]\nA new line, read with a smile.\n\nThen you watch it, and say what feels wrong.");
+  const box = (n: number) => page.getByRole("textbox", { name: `Section ${n} text` });
+  await expect(box(1)).toBeFocused();
+  await expect(box(1)).toHaveValue(SCRIPT[0].current);
+  await expect(box(3)).toHaveValue(SCRIPT[2].current);
+  // + adds an empty section below, ready to type in.
+  await page.getByRole("button", { name: "Add a section after section 1" }).click();
+  await expect(box(2)).toBeFocused();
+  await expect(box(2)).toHaveValue("");
+  await page.keyboard.type("A new line, read with a smile.");
+  await page.getByRole("textbox", { name: "Section 2 direction" }).fill("Bright");
+  // − takes the old second section away.
+  await expect(box(3)).toHaveValue(SCRIPT[1].current);
+  await page.getByRole("button", { name: "Remove section 3" }).click();
+  await expect(box(3)).toHaveValue(SCRIPT[2].current);
   await expect(page.locator(".bhint b")).toHaveText("3 sections.");
-  // Shift+Return splits where the cursor is.
-  await text.press("End");
-  await text.press("Shift+Enter");
-  await text.pressSequentially("The end.");
-  await expect(page.locator(".bhint b")).toHaveText("4 sections.");
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.locator(".blines .ln")).toHaveCount(4);
+  // Shift+Return splits a section where the cursor is.
+  await page.getByRole("button", { name: "Add a section after section 3" }).click();
+  await page.keyboard.type("One.");
+  await page.keyboard.press("Shift+Enter");
+  await expect(box(5)).toBeFocused();
+  await page.keyboard.type("Two.");
+  // A pasted block with blank lines splits into sections where it lands.
+  await page.getByRole("button", { name: "Add a section after section 5" }).click();
+  await expect(box(6)).toBeFocused();
+  await box(6).evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Pasted one.\n\nPasted two.");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(box(6)).toHaveValue("Pasted one.");
+  await expect(box(7)).toHaveValue("Pasted two.");
+  await expect(page.locator(".bhint b")).toHaveText("7 sections.");
+  // Esc closes the editor and keeps every change.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".blines .ln")).toHaveCount(7);
   await expect(page.locator(".blines .bdir")).toHaveText("Bright");
-  await expect(page.locator(".bsecpos")).toHaveText("Section 1 of 4");
+  await expect(page.locator(".bsecpos")).toHaveText("Section 1 of 7");
   // Plan's script is untouched.
   const script = (await rushes.api("GET", "/api/state")) as { script: { sections: { current: string }[] } };
   expect(script.script.sections.map((s) => s.current)).toEqual(SCRIPT.map((s) => s.current));
@@ -172,12 +195,12 @@ test("the text is edited as one block: blank lines make sections, a [direction] 
   await page.reload();
   await videoReady(page);
   await page.keyboard.press("Shift+Digit6");
-  await expect(page.locator(".blines .ln")).toHaveCount(4);
+  await expect(page.locator(".blines .ln")).toHaveCount(7);
   // The number in the margin jumps to a section; ← and → step through them.
   await page.getByRole("button", { name: "Go to section 3" }).click();
-  await expect(page.locator(".bsecpos")).toHaveText("Section 3 of 4");
+  await expect(page.locator(".bsecpos")).toHaveText("Section 3 of 7");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".bsecpos")).toHaveText("Section 2 of 4");
+  await expect(page.locator(".bsecpos")).toHaveText("Section 2 of 7");
   // Back to the film's script.
   await page.getByRole("button", { name: "Edit the text" }).click();
   await page.getByRole("button", { name: "Use the film's script" }).click();
@@ -186,18 +209,19 @@ test("the text is edited as one block: blank lines make sections, a [direction] 
   await expect(page.locator(".blines .bdir")).toHaveCount(0);
 });
 
-test("with no script, the pencil starts one from a pasted block, and Escape leaves the editor without changes", async ({ page, rushes }) => {
+test("with no script, the editor starts empty and Add a section begins one", async ({ page, rushes }) => {
   await open(page, rushes, false);
   await expect(page.locator(".bnoscript")).toBeVisible();
   await page.getByRole("button", { name: "Edit the text" }).click();
-  const text = page.getByRole("textbox", { name: /Prompter text/ });
-  await text.fill("One.\n\nTwo.");
-  await text.press("Escape");
-  await expect(page.locator(".bnoscript")).toBeVisible();
-  await page.keyboard.press("e");
-  await text.fill("One.\n\nTwo.");
-  await text.press("Meta+Enter");
+  await page.getByRole("button", { name: "+ Add a section" }).click();
+  const first = page.getByRole("textbox", { name: "Section 1 text" });
+  await expect(first).toBeFocused();
+  await page.keyboard.type("One.");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Two.");
+  await page.keyboard.press("Meta+Enter");
   await expect(page.locator(".blines .ln")).toHaveCount(2);
+  await expect(page.locator(".blines .btx")).toHaveText(["One.", "Two."]);
 });
 
 test("[ and ] move the divider and P puts the picture away, in the Booth only", async ({ page, rushes }) => {

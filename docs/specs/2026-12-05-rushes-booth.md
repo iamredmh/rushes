@@ -93,10 +93,13 @@ From v5 (Red, 6 Dec 2026):
 ## The text
 
 - The prompter starts from the film's script: each script section is a section, with its direction shown small above it.
-- **The pencil** (or E) turns the prompter into one text box holding the whole script, a blank line between sections.
-  Paste a whole script and each blank line starts a new section. Shift+Return splits a section where the cursor is. A
-  first line in [square brackets] is the section's direction. Done (or ⌘Return) puts it back on the prompter; Cancel
-  (or Esc) leaves it as it was. "Use the film's script" fills the box with the script from Plan again.
+- **The pencil** (or E) opens the editor, as Camera Hub does it (Red, 6 Dec 2026, after the one-box editor didn't work
+  for him): a box for each section, numbered, with a direction field and two buttons. **+** adds an empty section
+  below and puts the cursor in it; **−** takes the section away. "+ Add a section" at the end adds one there (the only
+  button when there's no script). Pasting a block with blank lines into a box splits it into sections where it lands.
+  Shift+Return splits a section where the cursor is. To replace a section: + below it, paste, then − the old one.
+- Every change is kept: Done, Esc, ⌘Return and the pencil all close the editor. "Use the film's script" refills the
+  boxes with the script from Plan.
 - The edited text is the Booth's own copy for that film, kept in this browser. Plan's script is never changed. When the
   text matches the film's script again, the copy is dropped. When the film's script changes after the copy was made,
   the header shows "Script changed in Plan", which opens the editor with the new script.
