@@ -45,7 +45,7 @@ So nothing on either Mac can say "these are your projects, and these are running
 
 ```json
 { "schema": 1, "desks": [
-  { "id": "nyx7ne2n", "name": "Caffeine: What's new", "root": "/Users/mac_mini/Documents/…/2026-11-18-caffeine-whats-new",
+  { "id": "nyx7ne2n", "name": "Lumen: What's new", "root": "/Users/you/Films/2026-11-18-lumen-whats-new",
     "films": 3, "port": 4580, "running": true, "openedAt": "…", "changedAt": "…" }
 ] }
 ```

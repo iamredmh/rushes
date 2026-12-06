@@ -364,7 +364,7 @@ describe("undeliveredBatches (I3, Send again)", () => {
     const old = { id: "b_9", stage: null, noteIds: [], sectionIds: [], sentAt: "2026-11-19T11:35:33.200Z", prompt: "p" } as Batch;
     expect(undeliveredBatches([old, b("b_11", refused)], notes)).toEqual([]);
   });
-  it("offers a batch copied while Send to AI was off only once it is on, and says it was copied (30 Nov, the ChatT desk)", () => {
+  it("offers a batch copied while Send to AI was off only once it is on, and says it was copied (30 Nov, one of Red's desks)", () => {
     const notes = [n({ id: "a", batch: "b_1" }), n({ id: "b", batch: "b_1" }), n({ id: "c", batch: "b_1" }), n({ id: "d", batch: "b_1" }), n({ id: "e", batch: "b_1" })];
     const copied = b("b_1", { at: "2026-11-30T20:46:28.900Z", why: "Send to AI is off", copied: true });
     // Off: the prompt was the user's to paste, so nothing is offered.

@@ -8,7 +8,7 @@ Plan holds Brief, Script and Storyboard. All three were built for the agent: the
 
 Three things are missing outright:
 
-1. **Films after the first have no brief.** Each film can have `films/<film-id>/brief.md` (§31.3), but in the Cloud Engines shorts only the first film has one; the briefs for EU only and North America stayed in chat, which Rushes cannot read.
+1. **Films after the first have no brief.** Each film can have `films/<film-id>/brief.md` (§31.3), but in one six-film project of Red's only the first film has one; the briefs for EU only and North America stayed in chat, which Rushes cannot read.
 2. **A storyboard still cannot be marked up.** Picture and Visuals let you drag a box or drop a pin and write a note that goes to the agent with Send. Storyboard has no notes at all (§24.12 ruled them out); you can only edit text.
 3. **The script has no history.** The agent overwrites it. You cannot see the version before, or bring a line back from it.
 

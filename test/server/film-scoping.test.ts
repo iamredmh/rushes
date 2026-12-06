@@ -17,7 +17,7 @@ const BRIEF = (title: string) => `# Brief: ${title}\n\nStatus: draft\n\n## Purpo
 const BOARD = (len: number) => `# Storyboard: x\n\n## Shot 01 · Open\nTag: ESTABLISH\nLength: ${len}\nStatus: draft\n\nA wide.\n\n## Shot 02 · Close\nLength: 2\nStatus: draft\n\nA close.\n`;
 
 async function project(films: string[] = ["Meet your agents", "Five views"]) {
-  const { root, store } = await tmpProject("caffeine");
+  const { root, store } = await tmpProject("lumen");
   await store.update("project", (p) => {
     for (const f of films) addVersion(p, { video: f, file: `renders/${f}.mp4`, duration: 20, fps: 25 });
   });
@@ -152,7 +152,7 @@ describe("each film's brief and storyboard (§31.3)", () => {
   });
 
   it("seeds only a film's own first cut from its own storyboard", async () => {
-    const { root, store } = await tmpProject("caffeine");
+    const { root, store } = await tmpProject("lumen");
     await writeFile(join(root, "storyboard.md"), BOARD(3));
     await mkdir(join(root, "films", "five-views"), { recursive: true });
     await writeFile(join(root, "films", "five-views", "storyboard.md"), BOARD(6));
@@ -180,7 +180,7 @@ async function seedOnNoFilm(store: Store) {
 
 describe("the one-time move (§31.4)", () => {
   it("gives the first film every note, take, file and the script on no film, writes one line, and does nothing the second time", async () => {
-    const { store } = await tmpProject("caffeine");
+    const { store } = await tmpProject("lumen");
     await store.update("project", (p) => {
       addVersion(p, { video: "Meet your agents", file: "renders/a.mp4" });
     });
@@ -212,7 +212,7 @@ describe("the one-time move (§31.4)", () => {
   });
 
   it("leaves a one-film project exactly as it is (§31.7)", async () => {
-    const { store } = await tmpProject("caffeine");
+    const { store } = await tmpProject("lumen");
     await store.update("project", (p) => {
       addVersion(p, { video: "Hero", file: "renders/a.mp4" });
     });
@@ -224,7 +224,7 @@ describe("the one-time move (§31.4)", () => {
   });
 
   it("runs when a project gains its second film", async () => {
-    const { root, store } = await tmpProject("caffeine");
+    const { root, store } = await tmpProject("lumen");
     const app = createApp(store);
     const post = (path: string, json: unknown) => app.request(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(json) });
     await post("/api/versions", { video: "Hero", file: `${root}/renders/a.mp4` });
@@ -270,7 +270,7 @@ describe("Send per film (§31.2.2)", () => {
     const t = await project(["Hero"]);
     await t.call("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "whole", text: "A note" });
     const batch = (await t.call("POST", "/api/batches", { video: "hero" })).json.batch;
-    expect(batch.prompt.startsWith("Work through picture batch b_1 on caffeine: 1 note.")).toBe(true);
+    expect(batch.prompt.startsWith("Work through picture batch b_1 on lumen: 1 note.")).toBe(true);
     expect(batch.prompt).not.toContain("about the film");
   });
 });

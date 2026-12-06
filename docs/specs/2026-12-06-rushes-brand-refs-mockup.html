@@ -157,7 +157,7 @@ ol.rules,ul.rules{margin:0;padding-left:20px;display:grid;gap:4px;color:var(--t2
 
 <div class="desk">
   <div class="top">
-    <button class="proj" id="projBtn" aria-haspopup="true">Caffeine: Meet your agents <small id="onWhere"></small> ▾</button>
+    <button class="proj" id="projBtn" aria-haspopup="true">Lumen: Product tour <small id="onWhere"></small> ▾</button>
     <div class="seg" role="group" aria-label="Workspace">
       <button data-ws="plan">Plan</button><button data-ws="review">Review</button><button data-ws="assets">Assets</button>
     </div>
@@ -172,16 +172,16 @@ ol.rules,ul.rules{margin:0;padding-left:20px;display:grid;gap:4px;color:var(--t2
   <section class="view cols" id="v-brand" aria-label="Assets, Brand">
     <nav class="side" aria-label="Folders">
       <h3>Assets</h3>
-      <a class="on">Brand <span>Caffeine</span></a>
+      <a class="on">Brand <span>Lumen</span></a>
       <a>Cuts <span>7</span></a><a>Voice <span>14</span></a><a>Music <span>3</span></a><a>Sound effects <span>22</span></a><a>Visuals <span>9</span></a><a>Files <span>5</span></a>
     </nav>
     <div class="main">
       <div class="offer" id="offer">
-        <p><b>Claude offers:</b> save the end card from Cut v4 to Caffeine · Demo video, so every demo video ends this way.</p>
+        <p><b>Claude offers:</b> save the end card from Cut v4 to Lumen · Demo video, so every demo video ends this way.</p>
         <button class="pri" data-o="Kept. The end card is now part of Demo video.">Keep</button><button data-o="Showing it on the stage.">Look first</button><button class="ghost" data-o="Declined. Nothing changed.">No thanks</button>
       </div>
       <div class="hd">
-        <span class="word">Caffeine</span>
+        <span class="word">Lumen</span>
         <h2>Brand</h2>
         <div class="seg" role="group" aria-label="Style">
           <button data-st="demo" aria-pressed="true">Demo video</button><button data-st="card" aria-pressed="false">Announcement card</button>
@@ -194,8 +194,8 @@ ol.rules,ul.rules{margin:0;padding-left:20px;display:grid;gap:4px;color:var(--t2
         <div>
           <div class="stage" id="stage">
             <div class="shot"><div class="app"><div class="sb"><i></i><i></i><i></i><i></i></div><div class="bd"><b></b><div class="cards"><i></i><i></i><i></i></div></div></div></div>
-            <div class="lt" id="lt"><span class="dot"></span><span class="n" id="ltn">Maya Chen</span><span class="r" id="ltr">Operations lead, Northwind Clinics</span></div>
-            <div class="end"><span class="w">caffeine</span><span class="s" id="ends">Build it by asking.</span><span class="u">caffeine.ai</span></div>
+            <div class="lt" id="lt"><span class="dot"></span><span class="n" id="ltn">Sam Rivera</span><span class="r" id="ltr">Operations lead, Harbour Studio</span></div>
+            <div class="end"><span class="w">lumen</span><span class="s" id="ends">See it all in one place.</span><span class="u">lumen.example</span></div>
           </div>
           <div class="stagebar">
             <button id="play" aria-pressed="true">Pause</button>
@@ -311,11 +311,11 @@ $("#sfx").innerHTML=sfx.map((s,i)=>`<div><button data-s="${i}" aria-label="Play 
 let ac;
 $$("#sfx button").forEach(b=>b.onclick=()=>{try{ac=ac||new AudioContext();const[, , ,f,d]=sfx[b.dataset.s];const o=ac.createOscillator(),g=ac.createGain();o.type=d>.2?"triangle":"sine";o.frequency.setValueAtTime(f,ac.currentTime);if(d>.2)o.frequency.exponentialRampToValueAtTime(f*2.2,ac.currentTime+d);g.gain.setValueAtTime(.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d+.02)}catch(e){toast("Sound isn't allowed in this view")}});
 $("#play").onclick=e=>{const p=$("#stage").classList.toggle("paused");e.target.textContent=p?"Play":"Pause";e.target.setAttribute("aria-pressed",!p)};
-const styles={demo:{n:"Maya Chen",r:"Operations lead, Northwind Clinics",s:"Build it by asking.",h:"2.5 s"},card:{n:"New in Caffeine",r:"Teams, shared spaces",s:"Now with teams.",h:"3.0 s"}};
+const styles={demo:{n:"Sam Rivera",r:"Operations lead, Harbour Studio",s:"See it all in one place.",h:"2.5 s"},card:{n:"New in Lumen",r:"Teams, shared spaces",s:"Now with teams.",h:"3.0 s"}};
 $$("[data-st]").forEach(b=>b.onclick=()=>{$$("[data-st]").forEach(x=>x.setAttribute("aria-pressed",x===b));const s=styles[b.dataset.st];$("#ltn").textContent=s.n;$("#ltr").textContent=s.r;$("#ends").textContent=s.s;$("#endline").textContent=s.s;$("#hold").textContent=s.h});
 $$("#offer button").forEach(b=>b.onclick=()=>{$("#offer").innerHTML=`<p>${esc(b.dataset.o)}</p>`});
 $("#addrule").onclick=()=>{const li=document.createElement("li");li.contentEditable="true";li.textContent="New rule";$("#srules").append(li);li.focus();document.getSelection().selectAllChildren(li)};
-$("#change").onclick=()=>toast("Picker: Caffeine · DFINITY · OISY · Red · None");
+$("#change").onclick=()=>toast("Picker: Lumen · Aster · None · Make a brand pack…");
 
 /* REFERENCES */
 const pal=[["#1d2b4a","#3d7eff"],["#f4efe6","#e0703a"],["#0f2e24","#6fd39b"],["#2a1d3a","#c58cff"],["#efe9ff","#5a4bd6"],["#151515","#ffd257"],["#e9f3ff","#2b69f6"],["#3a1a1a","#ff8a5c"]];
@@ -362,14 +362,14 @@ $("#rplay").onclick=()=>{playing=!playing;$("#rplay").textContent=playing?"Pause
 const addPin=()=>{cur.pins.push([+t.toFixed(1),"new pin"]);cur.pins.sort((a,b)=>a[0]-b[0]);renderPins();const p=$$("#ruler .pin").find(x=>x.textContent==="new pin");if(p){p.contentEditable="true";p.focus();document.getSelection().selectAllChildren(p);p.onblur=()=>{const k=cur.pins.find(q=>q[1]==="new pin");if(k)k[1]=p.textContent.trim()||"pin";renderPins()};p.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();p.blur()}}}};
 $("#addpin").onclick=addPin;
 document.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="m"&&!e.metaKey&&!e.ctrlKey&&$("#v-references").classList.contains("on")&&!e.target.isContentEditable&&e.target.tagName!=="INPUT"){e.preventDefault();addPin()}});
-$("#toStyle").onclick=()=>{location.hash="brand";setTimeout(()=>{$("#offer").innerHTML=`<p><b>Claude offers 3 parts</b> from the Launch film study for Caffeine · Demo video: motion rules, the push-in timing, the end card hold.</p><button class="pri">Keep all</button><button>One by one</button><button class="ghost">No thanks</button>`;$$("#offer button").forEach(b=>b.onclick=()=>{$("#offer").innerHTML="<p>Saved to Demo video.</p>"})},60)};
+$("#toStyle").onclick=()=>{location.hash="brand";setTimeout(()=>{$("#offer").innerHTML=`<p><b>Claude offers 3 parts</b> from the Launch film study for Lumen · Demo video: motion rules, the push-in timing, the end card hold.</p><button class="pri">Keep all</button><button>One by one</button><button class="ghost">No thanks</button>`;$$("#offer button").forEach(b=>b.onclick=()=>{$("#offer").innerHTML="<p>Saved to Demo video.</p>"})},60)};
 let ct;
 $("#cmp").onclick=()=>{$("#compare").hidden=false;let x=4;clearInterval(ct);ct=setInterval(()=>{x=(x+.5)%cur.len;$("#cf1").style.background=bgOf(shotAt(x),cur.seed);$("#cf2").style.background=bgOf(shotAt(x)+2,3)},500)};
 $("#cclose").onclick=()=>{$("#compare").hidden=true;clearInterval(ct)};
 renderList();renderRef();
 
 /* COMPUTERS */
-const here=[["Caffeine: Meet your agents","3 films · notes 2 h ago",true,true],["UNDP four countries","4 films · cut 40 min ago",true,false],["OISY stock grid","2 films · 5 days ago",false,false],["Cloud One news card","1 film · 6 days ago",false,false]];
+const here=[["Lumen: Product tour","3 films · notes 2 h ago",true,true],["Aster: Four cities","4 films · cut 40 min ago",true,false],["Aster: Stock grid","2 films · 5 days ago",false,false],["Lumen: News card","1 film · 6 days ago",false,false]];
 const mbp=[["Rushes launch film","2 films · notes yesterday",true],["Booth test","1 film · 2 days ago",false]];
 const row=(r,where)=>`<div class="drow${r[3]?" here":""}"><span>${r[3]?"✓":""}</span><div><b>${esc(r[0])}</b><small>${esc(r[1])}</small></div><span class="${r[2]?"run":"stop"}">${r[2]?"Running":"Stopped"}</span><button data-w="${where}" data-n="${esc(r[0])}" data-run="${r[2]}">${r[2]?"Open":"Start"}</button></div>`;
 $("#here").innerHTML=here.map(r=>row(r,"here")).join("");

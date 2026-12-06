@@ -377,7 +377,7 @@ export class AgentRunner {
    * Marks a batch refused while nothing started, its notes still waiting with it, for Send again. Refused while Send to
    * AI really was on (the user's agent, switched on: not signed in, not installed), or `copied`: refused because it was
    * off or not set up, so the desk copied the prompt. A copied batch is offered to the agent once Send to AI is on, so
-   * turning it on after a Send never strands the notes (30 Nov, the ChatT desk). The mark is written to batches.json,
+   * turning it on after a Send never strands the notes (30 Nov, one of Red's desks). The mark is written to batches.json,
    * so it outlives this server. A failed write is logged, not thrown: the answer to the desk still says why.
    */
   private async noteRefusal(id: string, r: SendResult): Promise<SendResult> {

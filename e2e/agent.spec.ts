@@ -2033,7 +2033,7 @@ test("set up on one project, a new project starts on with no sheet, and Send goe
   expect((await rushes.api("GET", "/api/agent")).status).toMatchObject({ on: true, agent: "claude", asked: true, always: [] });
 });
 
-// 30 Nov, the ChatT desk: Send while Send to AI was off copied the prompt and filed the notes; turning it on afterwards
+// 30 Nov, one of Red's desks: Send while Send to AI was off copied the prompt and filed the notes; turning it on afterwards
 // left them "With your agent" with nothing running, no Send and no Send again.
 test("notes copied while Send to AI was off are offered to the agent once it is turned on", async ({ page, startWithAgent }) => {
   const rushes = await startWithAgent({ turns: [[{ stop: "end_turn" }], [{ stop: "end_turn" }]] });

@@ -80,7 +80,7 @@ Everything above applies; the Timeline's list simply covers the one film.
 
 ## 35.7 A run that ends without answering a note
 
-Red, 22 Nov 2026, on Cloud Engines shorts, film "EU only": he sent batches b_5, b_6 and b_7. Claude Code's closing render hit its 10-minute command limit and its turn ended with a message in its own session ("Not done yet, and neither note is replied to…"). Rushes logged "Claude Code finished 2 notes", put the three notes back to to do, and Send read "Send (2)" again. He couldn't tell why, and re-sent, which queued another run on the same work.
+Red, 22 Nov 2026, on a six-film project of Red's, film "EU only": he sent batches b_5, b_6 and b_7. Claude Code's closing render hit its 10-minute command limit and its turn ended with a message in its own session ("Not done yet, and neither note is replied to…"). Rushes logged "Claude Code finished 2 notes", put the three notes back to to do, and Send read "Send (2)" again. He couldn't tell why, and re-sent, which queued another run on the same work.
 
 **When a turn ends** (any stop reason; not a failure, a Stop or Rushes closing, which still give the notes back):
 

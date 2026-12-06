@@ -7,8 +7,8 @@ section, as their own page under Plan. The mockup is `docs/specs/2026-12-06-rush
 
 ## Why
 
-Most of Red's films start from a reference: a Lovable launch, a Cleo Abram short, his own Opus 5.5 Caffeine film. Today
-the reference is a file in a chat or a path in a brief, the agent's reading of it is lost when the conversation ends,
+Most films start from a reference: another company's launch film, a creator's explainer short, an earlier film of the
+user's own. Today the reference is a file in a chat or a path in a brief, the agent's reading of it is lost when the conversation ends,
 and nobody can point at the exact moment they mean. A References page keeps them with the film, lets Red mark the
 moments he likes, keeps the agent's study of each one, and lets him play the reference beside the cut.
 
@@ -40,7 +40,7 @@ moments he likes, keeps the agent's study of each one, and lets him play the ref
 
 ```json
 { "schema": 1, "rev": 4, "refs": [
-  { "id": "ref_8k2m", "title": "Lovable launch", "kind": "video", "file": ".rushes/references/ref_8k2m.mp4",
+  { "id": "ref_8k2m", "title": "Launch film", "kind": "video", "file": ".rushes/references/ref_8k2m.mp4",
     "link": "https://x.com/…", "films": [], "addedBy": "user", "addedAt": "…",
     "measured": { "duration": 62.4, "width": 1920, "height": 1080, "cutsPerMin": 31, "avgShot": 1.9,
                   "shortestShot": 0.4, "lufs": -14.2, "shots": [0, 1.6, 3.1] },
@@ -80,7 +80,7 @@ moments he likes, keeps the agent's study of each one, and lets him play the ref
 ## §47.4 What the agent gets
 
 - **Send** and Plan requests for a film with references: one line after the brand block (§46.4): "References for this
-  film: Lovable launch (3 pins), Cleo Abram short (studied). Read them with rushes_get_references before changing pace,
+  film: Launch film (3 pins), Explainer short (studied). Read them with rushes_get_references before changing pace,
   type or motion."
 - **`rushes_get_references`**: each reference with its absolute file path, link, measured figures, shot times, pins and
   study, plus a folder of one JPEG per shot (made on first ask, kept in the cache) so an agent without video input can
@@ -104,7 +104,7 @@ would make the film a copy (their characters, their exact layouts, their music).
 - Locked to the cut's playhead from a starting point the user sets ("line up here"), or free. Muted by default; a speaker
   button gives it the sound.
 - A note left while it's showing records which reference and time were beside it, so the agent sees "compare with
-  Lovable launch at 0:12".
+  Launch film at 0:12".
 
 ## §47.7 Save as style
 

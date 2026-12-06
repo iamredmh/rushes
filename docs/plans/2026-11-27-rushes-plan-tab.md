@@ -120,4 +120,4 @@
 
 - [ ] Spec gets a "38.10 As built" section with any deviations; CHANGELOG/README lines if the repo keeps them.
 - [ ] Full: `npm run typecheck`, `npx vitest run`, `npm run test:e2e` (both browsers). Fix failures.
-- [ ] Run a copy of the Cloud Engines shorts project on a spare port and look at Brief, Storyboard (always-running), Script on a project with a script.
+- [ ] Run a copy of a six-film project of Red's on a spare port and look at Brief, Storyboard (always-running), Script on a project with a script.

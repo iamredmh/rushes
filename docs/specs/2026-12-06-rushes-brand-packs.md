@@ -1,26 +1,26 @@
 # Rushes §46: Brand packs, styles and kits
 
 Asked for by Red on 6 Dec 2026, after we looked at Scarlet's Styles and Kits (github.com/Forward-Future/scarlet, MIT).
-Red's calls: one brand pack per brand (DFINITY, Caffeine, OISY, his own), as he already keeps them for Claude; a project
-loads only its own brand, never all of them; shown visually, under Assets rather than House rules; kits without LUTs or
-anything for grading, because Rushes makes and reviews video, it doesn't grade it. The mockup is
+Red's calls: one brand pack per brand the user works with or represents, added by the user (Rushes ships with none and
+names no brand anywhere); a project loads only its own brand, never all of them; shown visually, under Assets rather
+than House rules; kits without LUTs or anything for grading, because Rushes makes and reviews video, it doesn't grade it. The mockup is
 `docs/specs/2026-12-06-rushes-brand-refs-mockup.html`, published as the "Rushes brand mockup" page (https://claude.ai/artifact/B6N5DPhD7UUQUYyHzp2pKQ) (page "Brand").
 
 ## Why
 
-Every Caffeine demo video should use the same lower third, the same end card and the same sound effects at the same
-levels. Today that lives in Red's own folders (`brand.md`, `frame.md`, logos, fonts) and in house rules written one line
-at a time, and the agent has to be told where to look on every project. A brand pack puts it in one place the desk can
+Every demo video for one brand should use the same lower third, the same end card and the same sound effects at the
+same levels. Today that lives in the user's own folders (brand guidelines, logos, fonts) and in house rules written one
+line at a time, and the agent has to be told where to look on every project. A brand pack puts it in one place the desk can
 show and the agent can read, and a project says which one it uses.
 
 ## Goals
 
-- A **brand pack** per brand, kept on the user's computer, outside every project: colours, type, logos, fonts and the
+- A **brand pack** per brand the user adds (none come with Rushes), kept on the user's computer, outside every project: colours, type, logos, fonts and the
   brand's written guidelines.
-- **Styles** inside a pack, one per kind of film: Caffeine › Demo video, Caffeine › Announcement card. A style holds the
+- **Styles** inside a pack, one per kind of film: Lumen › Demo video, Lumen › Announcement card. A style holds the
   pieces a film reuses: lower third, end card, captions, sound effects with their levels, motion rules, examples.
 - A project **uses** one pack and one style. The agent gets that one only.
-- The agent can set it: Red tells Claude "this is a Caffeine demo video" and the project uses Caffeine › Demo video.
+- The agent can set it: the user tells the agent "this is a Lumen demo video" and the project uses Lumen › Demo video.
 - **Brand** in Assets shows it working: the lower third and end card playing over the film's own picture, swatches,
   type, logos, sound effects you can play, and the rules.
 - Made from what you already have: point Rushes at a brand folder and it builds the pack.
@@ -46,11 +46,11 @@ show and the agent can read, and a project says which one it uses.
 - A pack names no path outside its own folder, so it works on any computer (Rushes portability rule, 2 Dec 2026).
 
 ```json
-{ "schema": 1, "slug": "caffeine", "name": "Caffeine", "rev": 7,
+{ "schema": 1, "slug": "lumen", "name": "Lumen", "rev": 7,
   "colours": [{ "name": "Canvas", "hex": "#FAFAF9" }, { "name": "Ink", "hex": "#1C1917" }, { "name": "Accent", "hex": "#2B69F6" }],
   "type": [{ "role": "Display", "family": "Source Serif 4", "file": "files/SourceSerif4.woff2" },
            { "role": "UI", "family": "Inter", "file": "files/Inter.woff2" }],
-  "logos": [{ "name": "Wordmark, ink", "file": "files/caffeine-wordmark-ink.svg", "on": "light" }],
+  "logos": [{ "name": "Wordmark, ink", "file": "files/lumen-wordmark-ink.svg", "on": "light" }],
   "guidelines": [{ "name": "brand.md", "file": "files/brand.md" }, { "name": "frame.md", "file": "files/frame.md" }],
   "styles": [{ "slug": "demo-video", "name": "Demo video", "...": "§46.2" }] }
 ```
@@ -74,26 +74,26 @@ Every part is optional. A style with only rules is fine.
 
 ## §46.3 A project uses one pack and style
 
-- `.rushes/brand.json`: `{ "schema": 1, "pack": "caffeine", "style": "demo-video", "setBy": "agent", "setAt": "…" }`.
+- `.rushes/brand.json`: `{ "schema": 1, "pack": "lumen", "style": "demo-video", "setBy": "agent", "setAt": "…" }`.
   A name only: the pack itself stays in the user's library.
-- **Who sets it:** the user from Assets › Brand ("Use a brand pack"), the CLI (`rushes brand use caffeine/demo-video`),
+- **Who sets it:** the user from Assets › Brand ("Use a brand pack"), the CLI (`rushes brand use lumen/demo-video`),
   or the agent (`rushes_use_brand`). It isn't a permission, so the agent may set it straight away (Red, 6 Dec 2026:
-  mention Caffeine and the project should load Caffeine). The desk shows a toast "Claude set this project's brand to
-  Caffeine · Demo video" with **Change**, and an Activity line (area Project, kind `brand`).
-- A pack the project names but this computer doesn't have: Brand says "This project uses Caffeine · Demo video, which
+  mention Lumen and the project should load Lumen). The desk shows a toast "Claude set this project's brand to
+  Lumen · Demo video" with **Change**, and an Activity line (area Project, kind `brand`).
+- A pack the project names but this computer doesn't have: Brand says "This project uses Lumen · Demo video, which
   isn't on this computer" with **Import a kit**. The agent gets nothing brand-related until it's there.
 - The pack follows edits live: change the lower third and every project on that style gets the new one. Activity says
-  "Brand pack Caffeine changed: lower third" on each project that uses it, when its desk next opens.
+  "Brand pack Lumen changed: lower third" on each project that uses it, when its desk next opens.
 
 ## §46.4 What the agent gets
 
 - **Send** and Plan requests: the style's Rules lines join the house rules, numbered after them and each marked
-  "(Caffeine · Demo video)", with "Where a house rule and a brand rule disagree, the house rule wins." when both are
-  there. Then one line: "Brand: Caffeine · Demo video. Use its lower third, end card, captions and sound effects. Read
+  "(Lumen · Demo video)", with "Where a house rule and a brand rule disagree, the house rule wins." when both are
+  there. Then one line: "Brand: Lumen · Demo video. Use its lower third, end card, captions and sound effects. Read
   it with rushes_get_brand before changing anything visual or adding sound." (naming only the parts the style has).
 - **`rushes_get_brand`**: the pack's colours, type, logo list, and the style's parts, each with an absolute path to its
   file in the user's library so the agent can copy a template into the film, plus the guidelines' paths.
-- **`rushes_save_to_brand`**: the agent offers a piece it made ("save this end card to Caffeine › Demo video"). Like a
+- **`rushes_save_to_brand`**: the agent offers a piece it made ("save this end card to Lumen › Demo video"). Like a
   rule offer (§41), it waits on the desk with **Keep**, **Look first** and **No thanks**; nothing changes a pack until
   the user keeps it. At most three offers waiting.
 - `rushes_get_batch` carries `brand: { pack, style, rules }`.
@@ -101,7 +101,7 @@ Every part is optional. A style with only rules is fine.
 ## §46.5 The desk: Assets › Brand
 
 - **Brand** is the first folder in the Assets sidebar, above the film's folders, with the pack's name as its count
-  label ("Caffeine").
+  label ("Lumen").
 - Header: the pack's name and logo, a style switch (Demo video · Announcement card), and **Change** (pick another pack or
   style, or None).
 - **The stage**: a 16:9 frame (or the film's own shape) showing a still from the film's latest cut, with the lower third
@@ -117,7 +117,7 @@ Every part is optional. A style with only rules is fine.
 
 - Every pack on this computer, with its styles and the projects using each. New pack, Rename, Duplicate, Delete (not
   while a project uses it: it says which).
-- **Make from a folder**: pick a folder (Red's `Content Studio/brands/caffeine`, or anyone's). Rushes copies in what it
+- **Make from a folder**: pick a folder (any brand folder the user keeps). Rushes copies in what it
   recognises: logos (SVG and PNG with logo, mark or wordmark in the name), fonts (.ttf, .otf, .woff2), Markdown and PDF
   guidelines. Then **Fill it in with the agent**: the agent reads the guidelines and proposes colours, type and a first
   style; the user keeps or edits each before it's saved. No brand-specific parsing in Rushes.

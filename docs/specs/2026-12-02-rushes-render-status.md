@@ -29,7 +29,7 @@ could load them, was dropped for that reason (see Non-goals).
 - No change to how the agent works through a batch. It still renders in the foreground of its turn (`AGENT_LINES`), and
   Red can keep writing notes meanwhile, as he can today.
 - No support in Live for files outside the page's folder. The page's own folder rule stays (§42.3). For Red's symlinked
-  projects, `tools/html-render/live-mirror.mjs` and the house rules cover it. The ChatT project also links sound files
+  projects, `tools/html-render/live-mirror.mjs` and the house rules cover it. One of Red's projects also links sound files
   that live in other projects (11 absolute paths); they are left as they are.
 - No new settings.
 
