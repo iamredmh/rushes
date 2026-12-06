@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rushes brand mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a desk mockup Red clicks through and marks up
+   IDEA the real Rushes desk, dark chrome, with the three new surfaces working inside it
+   PICTURE the Brand stage playing a lower third and end card; the reference player with pins; the Desks menu
+   COLOUR desk tokens: #121315 ground, #1b1c1f panels, #3d7eff accent, #ffd257 marks; sample brand light #FAFAF9 / #2B69F6
+   TYPE Geist + Geist Mono for the desk; Source Serif 4 + Inter only inside brand samples
+   LAYOUT mockup tabs on top; desk top bar; per view a sidebar + main; below 760px sidebars stack above */
+:root{color-scheme:dark;--black:#0a0a0a;--bg:#121315;--bar:#17181a;--app:#1b1c1f;--field:#232428;--btn:#2a2c31;--hover:#2c2d32;--on:#2a2f3c;--line:#2a2b2f;--line2:#34363c;--text:#fff;--t2:#c9cbd0;--t3:#8b8d93;--t4:#6b6d73;--acc:#3d7eff;--acc2:#7fa8ff;--accs:rgba(61,126,255,.18);--mark:#ffd257;--done:#6fd39b;--dones:rgba(127,224,168,.16);--over:#f07167;--cv:#FAFAF9;--ci:#1C1917;--ca:#2B69F6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--black);color:var(--text);font:14px/1.5 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button{font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line2);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:32px}
+button:hover{background:var(--hover)}button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500}button.pri:hover{background:#5a92ff}
+button.ghost{background:none;border-color:transparent;color:var(--t2)}
+input{font:inherit;font-size:16px;color:var(--text);background:var(--field);border:1px solid var(--line2);border-radius:6px;padding:4px 8px}
+.mono{font-family:"Geist Mono",monospace;font-variant-numeric:tabular-nums}
+.mk{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px max(2vw,16px);background:var(--black);border-bottom:1px solid var(--line)}
+.mk h1{font-size:15px;font-weight:600;margin:0 8px 0 0}
+.mk nav{display:flex;gap:4px;flex-wrap:wrap}
+.mk nav a{color:var(--t2);text-decoration:none;padding:6px 12px;border-radius:8px;border:1px solid var(--line2)}
+.mk nav a[aria-current=page]{background:var(--acc);border-color:var(--acc);color:#fff}
+.mk p{margin:0 0 0 auto;color:var(--t3);font-size:13px}
+.desk{background:var(--bg);min-height:calc(100vh - 58px);display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--bar);border-bottom:1px solid var(--line);flex-wrap:wrap;position:relative}
+.proj{background:none;border-color:transparent;font-weight:600;display:flex;gap:6px;align-items:center}
+.proj small{color:var(--t3);font-weight:400}
+.seg{display:inline-flex;background:var(--field);border-radius:8px;padding:2px;gap:2px}
+.seg button{border:0;background:none;min-height:28px;padding:4px 12px;color:var(--t2)}
+.seg button[aria-pressed=true]{background:#33353b;color:#fff}
+.top .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--field);color:var(--t2);font-size:12.5px}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--done)}
+.icon{width:32px;padding:0;display:grid;place-items:center}
+.view{display:none;flex:1}.view.on{display:grid}
+.cols{grid-template-columns:220px minmax(0,1fr)}
+.side{background:var(--app);border-right:1px solid var(--line);padding:12px 8px}
+.side h3{font-size:12.5px;color:var(--t3);font-weight:500;margin:6px 8px 8px}
+.side a{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:7px;color:var(--t2);text-decoration:none;cursor:pointer}
+.side a.on{background:var(--on);color:#fff}.side a span{color:var(--t3);font-size:12.5px}
+.main{padding:18px clamp(14px,2.4vw,28px) 40px;display:flex;flex-direction:column;gap:16px}
+.hd{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.hd h2{font-size:22px;margin:0;font-weight:600;letter-spacing:-.01em}
+.hd .grow{flex:1}
+.word{font-family:"Source Serif 4",serif;font-weight:600;font-size:18px;color:var(--ci);background:var(--cv);border-radius:6px;padding:2px 10px}
+.offer{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px;border:1px solid rgba(255,210,87,.4);background:rgba(255,210,87,.08);border-radius:10px}
+.offer p{margin:0;flex:1 1 280px}.offer b{color:var(--mark);font-weight:500}
+.stagewrap{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}
+.stage{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#d9dde3;border:1px solid var(--line)}
+.shot{position:absolute;inset:0;background:linear-gradient(160deg,#eef1f5,#cfd6df)}
+.app{position:absolute;left:9%;top:12%;width:66%;height:70%;background:#fff;border-radius:10px;box-shadow:0 18px 40px rgba(28,25,23,.18);display:grid;grid-template-columns:22% 1fr;overflow:hidden}
+.app .sb{background:#f3f2f0;border-right:1px solid #e6e4e1;padding:10%}
+.app .sb i{display:block;height:7%;margin-bottom:9%;border-radius:4px;background:#dedbd7}.app .sb i:first-child{background:var(--ca);width:60%}
+.app .bd{padding:6%;display:grid;gap:5%;grid-template-rows:auto 1fr}
+.app .bd b{display:block;height:12px;width:55%;background:var(--ci);border-radius:3px;opacity:.85}
+.app .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6%}.app .cards i{border-radius:8px;background:#f1efec;border:1px solid #e6e4e1}
+.app .cards i:nth-child(2){background:#e9f0ff;border-color:#c9d9ff}
+.lt{position:absolute;left:6%;bottom:9%;display:flex;flex-direction:column;gap:2px;padding:10px 18px 11px;background:var(--cv);border-radius:12px;box-shadow:0 8px 24px rgba(28,25,23,.16);animation:lt 12s infinite}
+.lt .n{font:600 clamp(14px,2.2vw,24px)/1.1 "Source Serif 4",serif;color:var(--ci)}
+.lt .r{font:500 clamp(10px,1.2vw,13px)/1.3 Inter,sans-serif;color:#57534e}
+.lt .dot{position:absolute;right:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--ca);border:3px solid var(--cv)}
+.end{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:8px;background:radial-gradient(120% 90% at 30% 20%,#ffffff,#e8eefc 55%,#dbe5fb);animation:end 12s infinite}
+.end .w{font:600 clamp(26px,5vw,56px)/1 "Source Serif 4",serif;color:var(--ci);letter-spacing:-.02em}
+.end .s{font:500 clamp(11px,1.4vw,15px) Inter,sans-serif;color:#44403c}
+.end .u{font:500 clamp(10px,1.2vw,13px) Inter,sans-serif;color:var(--ca)}
+@keyframes lt{0%,6%{opacity:0;transform:translateY(14px)}11%,44%{opacity:1;transform:none}49%,100%{opacity:0;transform:translateY(6px)}}
+@keyframes end{0%,56%{opacity:0}62%,94%{opacity:1}100%{opacity:0}}
+.stage.paused *{animation-play-state:paused}
+.stagebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;color:var(--t3);font-size:13px}
+.panel{background:var(--app);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.panel h4{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--t3)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}.kv dt{color:var(--t3)}.kv dd{margin:0;text-align:right}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:6px;min-width:70px;background:var(--field)}
+.sw button i{display:block;width:100%;height:34px;border-radius:5px;border:1px solid rgba(255,255,255,.12)}
+.sw button span{font-size:12px;color:var(--t2)}
+.ty{font-size:24px;color:var(--text);margin:2px 0}.ty.s{font-family:"Source Serif 4",serif;font-weight:600}.ty.i{font-family:Inter;font-weight:500;font-size:20px}
+.sub{color:var(--t3);font-size:12.5px}
+.cap{background:#2b2d33;border-radius:8px;padding:18px 10px;display:grid;place-items:center}
+.cap span{font:600 17px Inter,sans-serif;background:rgba(28,25,23,.86);color:#fff;padding:4px 10px;border-radius:6px}
+.sfx{display:grid;gap:6px}.sfx div{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center}
+.sfx button{width:32px;padding:0}
+ol.rules,ul.rules{margin:0;padding-left:20px;display:grid;gap:4px;color:var(--t2)}
+.rules li[contenteditable]{outline:none;border-radius:4px}.rules li[contenteditable]:focus{background:var(--field)}
+.docs a{display:block;color:var(--acc2);text-decoration:none;padding:3px 0}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2a2c31;border:1px solid var(--line2);padding:10px 14px;border-radius:10px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5);z-index:9;max-width:calc(100vw - 32px)}
+.toast[hidden]{display:none}
+/* references */
+.plansw{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 clamp(14px,2.4vw,28px);background:var(--bar);flex-wrap:wrap}
+.plansw button{border:0;border-radius:0;background:none;color:var(--t3);padding:10px 12px;border-bottom:2px solid transparent;min-height:40px}
+.plansw button[aria-selected=true]{color:#fff;border-bottom-color:var(--acc)}
+.plansw button .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--mark);margin-left:6px;vertical-align:middle}
+.refs{display:grid;grid-template-columns:240px minmax(0,1fr)}
+.rcard{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.rcard.on{background:var(--on);border-color:#3b4560}
+.rcard .po{aspect-ratio:16/10;border-radius:5px}
+.rcard b{display:block;font-weight:500;font-size:13.5px}.rcard small{color:var(--t3);font-size:12px}
+.st{font-size:11.5px;padding:1px 7px;border-radius:99px;background:var(--field);color:var(--t2)}.st.ok{background:var(--dones);color:#9ff0c0}
+.drop{margin:10px 6px 0;border:1px dashed var(--line2);border-radius:8px;padding:14px 10px;text-align:center;color:var(--t3);font-size:12.5px}
+.player{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+.screen{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#000}
+.screen .f{position:absolute;inset:0;transition:background .12s}
+.screen .tc{position:absolute;right:10px;bottom:8px;font:12px "Geist Mono";background:rgba(0,0,0,.55);padding:2px 6px;border-radius:4px}
+.ruler{position:relative;height:46px;margin-top:8px;background:var(--app);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.ruler .shots{position:absolute;left:0;right:0;top:0;height:14px;display:flex}.ruler .shots i{border-right:1px solid var(--bg);opacity:.75}
+.ruler .ph{position:absolute;top:0;bottom:0;width:2px;background:#ff4d4d}
+.ruler .pin{position:absolute;bottom:4px;transform:translateX(-50%);background:var(--mark);color:#201500;font-size:11.5px;font-weight:500;padding:1px 6px;border-radius:5px;white-space:nowrap;border:0;min-height:0;cursor:pointer}
+.ctrls{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.meas{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--t2)}.meas b{color:#fff;font-weight:500}
+.strip{display:flex;gap:3px;overflow-x:auto;padding-bottom:4px}.strip button{flex:none;width:58px;aspect-ratio:16/10;padding:0;border-radius:4px;border:1px solid var(--line)}
+.study{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.study .panel p{margin:0;color:var(--t2);font-size:13.5px}
+.compare{position:fixed;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;z-index:8;padding:16px}.compare[hidden]{display:none}
+.cbox{background:var(--app);border:1px solid var(--line2);border-radius:12px;padding:14px;width:min(1100px,100%)}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+/* computers */
+.dim{background:repeating-linear-gradient(135deg,#141518 0 14px,#16171a 14px 28px);position:relative;min-height:560px}
+.pop{position:absolute;left:14px;top:8px;width:min(460px,calc(100% - 28px));background:#1f2024;border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:8px;z-index:3}
+.pop h5{margin:10px 10px 4px;font-size:12.5px;color:var(--t3);font-weight:500;display:flex;gap:8px;align-items:center}
+.drow{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 10px;border-radius:8px}
+.drow:hover{background:var(--hover)}.drow.here{background:var(--on)}
+.drow b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drow small{color:var(--t3);font-size:12px}
+.run{font-size:12px;color:#9ff0c0}.stop{font-size:12px;color:var(--t3)}
+.drow button{min-height:28px;padding:3px 10px;font-size:12.5px}
+.grey{opacity:.5}
+.sheet{position:absolute;right:14px;top:8px;width:min(440px,calc(100% - 28px));background:#1f2024;border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:grid;grid-template-columns:130px 1fr;overflow:hidden;z-index:2}
+.sheet nav{background:var(--app);padding:10px 6px;border-right:1px solid var(--line)}
+.sheet nav a{display:block;padding:6px 10px;border-radius:7px;color:var(--t2);font-size:13px}.sheet nav a.on{background:var(--on);color:#fff}
+.step{padding:16px;display:grid;gap:10px;align-content:start}
+.step h4{margin:0;font-size:17px;font-weight:600;line-height:1.25}.step p{margin:0;color:var(--t2);font-size:13.5px}
+.bar{height:6px;background:var(--field);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.dots{display:flex;gap:6px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line2)}.dots i.on{background:var(--acc)}
+.comp{display:grid;gap:6px}.comp div{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;background:var(--field);border-radius:7px;font-size:13px}
+@media(max-width:1000px){.stagewrap,.player{grid-template-columns:1fr}.sheet{position:relative;right:auto;top:auto;margin:420px 14px 14px}}
+@media(max-width:760px){.cols,.refs{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--line)}.mk p{margin:0}.sheet{grid-template-columns:1fr}.sheet nav{display:none}.cgrid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.lt,.end{animation-duration:0s}.lt{opacity:1}.end{display:none}}
+</style>
+</head>
+<body>
+<header class="mk">
+  <h1>Rushes §45–47 mockup</h1>
+  <nav aria-label="Mockup pages">
+    <a href="#brand" data-v="brand">Brand</a>
+    <a href="#references" data-v="references">References</a>
+    <a href="#computers" data-v="computers">Other computers</a>
+  </nav>
+  <p>Sample project and content. The buttons work.</p>
+</header>
+
+<div class="desk">
+  <div class="top">
+    <button class="proj" id="projBtn" aria-haspopup="true">Caffeine: Meet your agents <small id="onWhere"></small> ▾</button>
+    <div class="seg" role="group" aria-label="Workspace">
+      <button data-ws="plan">Plan</button><button data-ws="review">Review</button><button data-ws="assets">Assets</button>
+    </div>
+    <div class="right">
+      <span class="chip"><i></i>Send to AI · Claude</span>
+      <button class="icon" id="gear" aria-label="Settings" title="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="pri">Share</button>
+    </div>
+  </div>
+
+  <!-- BRAND -->
+  <section class="view cols" id="v-brand" aria-label="Assets, Brand">
+    <nav class="side" aria-label="Folders">
+      <h3>Assets</h3>
+      <a class="on">Brand <span>Caffeine</span></a>
+      <a>Cuts <span>7</span></a><a>Voice <span>14</span></a><a>Music <span>3</span></a><a>Sound effects <span>22</span></a><a>Visuals <span>9</span></a><a>Files <span>5</span></a>
+    </nav>
+    <div class="main">
+      <div class="offer" id="offer">
+        <p><b>Claude offers:</b> save the end card from Cut v4 to Caffeine · Demo video, so every demo video ends this way.</p>
+        <button class="pri" data-o="Kept. The end card is now part of Demo video.">Keep</button><button data-o="Showing it on the stage.">Look first</button><button class="ghost" data-o="Declined. Nothing changed.">No thanks</button>
+      </div>
+      <div class="hd">
+        <span class="word">Caffeine</span>
+        <h2>Brand</h2>
+        <div class="seg" role="group" aria-label="Style">
+          <button data-st="demo" aria-pressed="true">Demo video</button><button data-st="card" aria-pressed="false">Announcement card</button>
+        </div>
+        <span class="grow"></span>
+        <span class="sub">Used by this project · set by Claude, 6 Dec</span>
+        <button id="change">Change</button>
+      </div>
+      <div class="stagewrap">
+        <div>
+          <div class="stage" id="stage">
+            <div class="shot"><div class="app"><div class="sb"><i></i><i></i><i></i><i></i></div><div class="bd"><b></b><div class="cards"><i></i><i></i><i></i></div></div></div></div>
+            <div class="lt" id="lt"><span class="dot"></span><span class="n" id="ltn">Maya Chen</span><span class="r" id="ltr">Operations lead, Northwind Clinics</span></div>
+            <div class="end"><span class="w">caffeine</span><span class="s" id="ends">Build it by asking.</span><span class="u">caffeine.ai</span></div>
+          </div>
+          <div class="stagebar">
+            <button id="play" aria-pressed="true">Pause</button>
+            <span>Lower third, then end card, over a still from Cut v7</span>
+            <span class="grow" style="flex:1"></span>
+            <div class="seg" role="group" aria-label="Show on"><button aria-pressed="true">Latest cut</button><button aria-pressed="false">Blank</button></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h4>Lower third</h4>
+          <dl class="kv"><dt>In</dt><dd class="mono">0.5 s ease out</dd><dt>Holds</dt><dd class="mono">3.5 s</dd><dt>Out</dt><dd class="mono">0.4 s</dd><dt>Sits</dt><dd>lower left, 6% in</dd><dt>Slots</dt><dd>name, role</dd><dt>Sound</dt><dd>soft tick, −22 dB</dd></dl>
+          <h4 style="margin-top:14px">End card</h4>
+          <dl class="kv"><dt>Holds</dt><dd class="mono" id="hold">2.5 s</dd><dt>Line</dt><dd id="endline">Build it by asking.</dd><dt>Sound</dt><dd>logo sting, −16 dB</dd></dl>
+        </div>
+      </div>
+      <div class="tiles">
+        <div class="panel"><h4>Colours</h4><div class="sw" id="sw"></div></div>
+        <div class="panel"><h4>Type</h4><p class="ty s">Source Serif 4</p><p class="sub">Display, names, end card</p><p class="ty i">Inter</p><p class="sub">Roles, captions, UI</p></div>
+        <div class="panel"><h4>Captions</h4><div class="cap"><span>We built the rota in an afternoon.</span></div><p class="sub" style="margin-top:8px">Inter 600 · 42 px at 1080p · ink box 86% · 2 lines max</p></div>
+        <div class="panel"><h4>Sound effects</h4><div class="sfx" id="sfx"></div></div>
+        <div class="panel"><h4>Motion rules</h4><ul class="rules"><li>One focal point a shot.</li><li>Type holds still while it's read.</li><li>Push in, never zoom out to end.</li><li>Cursor moves on a curve, clicks land.</li></ul></div>
+        <div class="panel"><h4>Rules from this style</h4><ol class="rules" id="srules"><li contenteditable>End card holds 2.5 s before the cut ends.</li><li contenteditable>Lower thirds name the customer's own app.</li><li contenteditable>Music sits at −20 LUFS under voice.</li></ol><button class="ghost" id="addrule" style="margin-top:6px">Add a rule</button></div>
+        <div class="panel"><h4>Guidelines</h4><div class="docs"><a href="#brand">brand.md</a><a href="#brand">frame.md</a><a href="#brand">visual-system.md</a></div><p class="sub">The agent reads these with rushes_get_brand.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REFERENCES -->
+  <section class="view" id="v-references" aria-label="Plan, References" style="grid-template-rows:auto 1fr">
+    <div class="plansw" role="tablist" aria-label="Plan pages">
+      <button role="tab" aria-selected="false">Brief</button><button role="tab" aria-selected="false">Script</button><button role="tab" aria-selected="false">Storyboard</button><button role="tab" aria-selected="true" id="reftab">References</button><button role="tab" aria-selected="false">House rules</button>
+    </div>
+    <div class="refs">
+      <nav class="side" aria-label="References">
+        <h3>For this film and every film</h3>
+        <div id="rlist"></div>
+        <div class="drop">Drop a video or image,<br>or paste a link</div>
+      </nav>
+      <div class="main">
+        <div class="hd"><h2 id="rtitle">Launch film</h2><span class="st" id="rsrc">link + file</span><span class="grow"></span><button id="cmp">Compare with the cut</button><button id="toStyle">Save as style…</button></div>
+        <div class="player">
+          <div>
+            <div class="screen"><div class="f" id="frame"></div><span class="tc" id="tc">0:00.0</span></div>
+            <div class="ruler" id="ruler"><div class="shots" id="rshots"></div><div class="ph" id="ph"></div></div>
+            <div class="ctrls"><button id="rplay">Play</button><button id="addpin">Pin here <span class="sub">M</span></button><span class="sub">Pins tell the agent what you like.</span></div>
+          </div>
+          <div class="panel">
+            <h4>Measured by Rushes</h4>
+            <div class="meas" id="meas"></div>
+            <h4 style="margin-top:12px">One frame a shot</h4>
+            <div class="strip" id="strip"></div>
+          </div>
+        </div>
+        <div class="hd"><h2 style="font-size:17px">Claude's study</h2><span class="sub" id="studyBy"></span><span class="grow"></span><button id="study"></button></div>
+        <div class="study" id="studyBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- OTHER COMPUTERS -->
+  <section class="view" id="v-computers" aria-label="Desks and other computers">
+    <div class="dim">
+      <div class="pop" id="pop" role="dialog" aria-label="Desks">
+        <h5>This Mac · Mac mini</h5><div id="here"></div>
+        <h5>Red's MacBook Pro <span class="chip"><i></i>Online</span></h5><div id="mbp"></div>
+        <h5 class="grey">Studio PC <span class="chip">Last seen 3 days ago</span></h5><div id="pc"></div>
+      </div>
+      <div class="sheet" role="dialog" aria-label="Settings">
+        <nav><a class="on">Other computers</a><a>Brand packs</a><a>Agent</a><a>About</a></nav>
+        <div class="step" id="step"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="compare" id="compare" hidden role="dialog" aria-label="Compare with the cut">
+  <div class="cbox">
+    <div class="hd"><h2 style="font-size:17px">Beside the cut</h2><span class="sub">Locked from 0:04 · reference muted</span><span class="grow"></span><button id="cclose">Close</button></div>
+    <div class="cgrid"><div><div class="screen"><div class="f" id="cf1"></div><span class="tc">Reference</span></div></div><div><div class="screen"><div class="f" id="cf2"></div><span class="tc">Cut v7</span></div></div></div>
+    <p class="sub">A note left now records "beside Launch film at 0:12" so the agent knows what you compared.</p>
+  </div>
+</div>
+<div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tact">Change</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let toastT;
+const toast=(m,act)=>{$("#tmsg").textContent=m;$("#tact").hidden=!act;$("#toast").hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$("#toast").hidden=true,4200)};
+$("#tact").onclick=()=>{$("#toast").hidden=true;go("brand");$("#change").focus()};
+
+/* routing */
+const wsOf={brand:"assets",references:"plan",computers:"review"};
+function go(v){
+  if(!wsOf[v])v="brand";
+  $$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+  $$(".mk nav a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+  $$("[data-ws]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ws===wsOf[v]));
+  $("#onWhere").textContent="";
+}
+window.addEventListener("hashchange",()=>go(location.hash.slice(1)));
+$("#projBtn").onclick=()=>{location.hash="computers"};
+$("#gear").onclick=()=>{location.hash="computers"};
+$$("[data-ws]").forEach(b=>b.onclick=()=>{location.hash={assets:"brand",plan:"references",review:"computers"}[b.dataset.ws]});
+
+/* BRAND */
+const colours=[["Canvas","#FAFAF9"],["Ink","#1C1917"],["Accent","#2B69F6"],["Stone","#57534E"],["Mist","#E8EEFC"]];
+$("#sw").innerHTML=colours.map(([n,h])=>`<button data-hex="${h}" title="Copy ${h}"><i style="background:${h}"></i><span>${n}</span><span class="mono">${h}</span></button>`).join("");
+$$("#sw button").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.hex);toast("Copied "+b.dataset.hex)}catch(e){toast(b.dataset.hex+" (copy isn't allowed here)")}});
+const sfx=[["Soft tick","−22 dB","lower third in",1800,.05],["Logo sting","−16 dB","end card",520,.5],["UI click","−24 dB","cursor clicks",2600,.03],["Whoosh","−20 dB","push-ins",300,.35]];
+$("#sfx").innerHTML=sfx.map((s,i)=>`<div><button data-s="${i}" aria-label="Play ${s[0]}">▶</button><span>${s[0]} <span class="sub">· ${s[2]}</span></span><span class="mono sub">${s[1]}</span></div>`).join("");
+let ac;
+$$("#sfx button").forEach(b=>b.onclick=()=>{try{ac=ac||new AudioContext();const[, , ,f,d]=sfx[b.dataset.s];const o=ac.createOscillator(),g=ac.createGain();o.type=d>.2?"triangle":"sine";o.frequency.setValueAtTime(f,ac.currentTime);if(d>.2)o.frequency.exponentialRampToValueAtTime(f*2.2,ac.currentTime+d);g.gain.setValueAtTime(.14,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d+.02)}catch(e){toast("Sound isn't allowed in this view")}});
+$("#play").onclick=e=>{const p=$("#stage").classList.toggle("paused");e.target.textContent=p?"Play":"Pause";e.target.setAttribute("aria-pressed",!p)};
+const styles={demo:{n:"Maya Chen",r:"Operations lead, Northwind Clinics",s:"Build it by asking.",h:"2.5 s"},card:{n:"New in Caffeine",r:"Teams, shared spaces",s:"Now with teams.",h:"3.0 s"}};
+$$("[data-st]").forEach(b=>b.onclick=()=>{$$("[data-st]").forEach(x=>x.setAttribute("aria-pressed",x===b));const s=styles[b.dataset.st];$("#ltn").textContent=s.n;$("#ltr").textContent=s.r;$("#ends").textContent=s.s;$("#endline").textContent=s.s;$("#hold").textContent=s.h});
+$$("#offer button").forEach(b=>b.onclick=()=>{$("#offer").innerHTML=`<p>${esc(b.dataset.o)}</p>`});
+$("#addrule").onclick=()=>{const li=document.createElement("li");li.contentEditable="true";li.textContent="New rule";$("#srules").append(li);li.focus();document.getSelection().selectAllChildren(li)};
+$("#change").onclick=()=>toast("Picker: Caffeine · DFINITY · OISY · Red · None");
+
+/* REFERENCES */
+const pal=[["#1d2b4a","#3d7eff"],["#f4efe6","#e0703a"],["#0f2e24","#6fd39b"],["#2a1d3a","#c58cff"],["#efe9ff","#5a4bd6"],["#151515","#ffd257"],["#e9f3ff","#2b69f6"],["#3a1a1a","#ff8a5c"]];
+const mkShots=(n,len,seed)=>{let s=seed,t=0,a=[];while(t<len){a.push(+t.toFixed(1));s=s*16807%2147483647;t+=.6+(s%1000)/1000*(len/n)*1.4}return a};
+const refs=[
+ {id:"r1",title:"Launch film",len:62.4,src:"link + file",shape:"16:9",lufs:-14.2,seed:7,shots:0,pins:[[12.4,"the whip into the UI"],[55.8,"end card holds here"]],studied:true},
+ {id:"r2",title:"Explainer short",len:41.0,src:"file",shape:"9:16",lufs:-13.1,seed:19,shots:0,pins:[[6.2,"question on screen"]],studied:false},
+ {id:"r3",title:"Our Opus 5.5 film",len:48.6,src:"file · this project",shape:"16:9",lufs:-16.0,seed:31,shots:0,pins:[],studied:true}];
+refs.forEach(r=>{r.shots=mkShots(r.len>50?32:20,r.len,r.seed)});
+const study={
+ Pace:"About 31 cuts a minute, faster in the middle third. Shots under a second only on UI changes; people get 2 to 3 s.",
+ Type:"One serif headline a beat, never more than six words, set big and left. Sans only for UI labels.",
+ Motion:"Every move is a push in. The whip at 0:12 hands the phone across the cut, so it reads as one shot.",
+ Sound:"Music carries the edit; effects only on clicks and the logo. Voice sits well above the bed.",
+ "End card":"Logo, one line, a link. Holds about 2.5 s on a pale gradient, no music change.",
+ "What to take":"Push-ins on UI, one headline a beat, the handover whip at the act change, the quiet end card.",
+ "What not to copy":"Their phone model and wallpaper, their headline wording, their music."};
+let cur=refs[0],t=0,playing=false,raf,last;
+const fmt=x=>`${Math.floor(x/60)}:${(x%60).toFixed(1).padStart(4,"0")}`;
+const shotAt=x=>{let i=0;cur.shots.forEach((s,j)=>{if(s<=x)i=j});return i};
+const bgOf=(i,seed)=>{const[a,b]=pal[(i*3+seed)%pal.length];return `radial-gradient(60% 70% at ${20+(i*37)%60}% ${30+(i*23)%40}%,${b},transparent 70%),linear-gradient(${(i*47)%360}deg,${a},${a})`};
+function renderList(){$("#rlist").innerHTML=refs.map(r=>`<div class="rcard${r===cur?" on":""}" tabindex="0" data-r="${r.id}"><div class="po" style="background:${bgOf(1,r.seed)}"></div><div><b>${esc(r.title)}</b><small class="mono">${fmt(r.len)}</small> <span class="st${r.studied?" ok":""}">${r.studied?"Studied":"Not studied yet"}</span></div></div>`).join("");
+ $$(".rcard").forEach(c=>{c.onclick=()=>pick(c.dataset.r);c.onkeydown=e=>{if(e.key==="Enter")pick(c.dataset.r)}})}
+function pick(id){cur=refs.find(r=>r.id===id);t=0;renderList();renderRef()}
+function renderRef(){
+ $("#rtitle").textContent=cur.title;$("#rsrc").textContent=cur.src;
+ const avg=cur.len/cur.shots.length;let sh=99;cur.shots.forEach((s,i)=>{const e=cur.shots[i+1]??cur.len;sh=Math.min(sh,e-s)});
+ $("#meas").innerHTML=`<span><b class="mono">${cur.len.toFixed(1)} s</b></span><span><b>${cur.shape}</b></span><span><b class="mono">${Math.round(cur.shots.length/cur.len*60)}</b> cuts a minute</span><span><b class="mono">${avg.toFixed(1)} s</b> average shot</span><span><b class="mono">${sh.toFixed(1)} s</b> shortest</span><span><b class="mono">${cur.lufs.toFixed(1)}</b> LUFS</span>`;
+ $("#strip").innerHTML=cur.shots.map((s,i)=>`<button data-t="${s}" aria-label="Shot at ${fmt(s)}" style="background:${bgOf(i,cur.seed)}"></button>`).join("");
+ $$("#strip button").forEach(b=>b.onclick=()=>{t=+b.dataset.t;draw()});
+ $("#rshots").innerHTML=cur.shots.map((s,i)=>`<i style="width:${((cur.shots[i+1]??cur.len)-s)/cur.len*100}%;background:${pal[(i*3+cur.seed)%pal.length][1]}"></i>`).join("");
+ renderStudy();draw()}
+function renderPins(){$$("#ruler .pin").forEach(p=>p.remove());cur.pins.forEach((p,i)=>{const b=document.createElement("button");b.className="pin";b.style.left=(p[0]/cur.len*100)+"%";b.textContent=p[1];b.title=`${fmt(p[0])} · click to jump, ⌫ removes`;b.onclick=e=>{e.stopPropagation();t=p[0];draw();b.focus()};b.onkeydown=e=>{if(e.key==="Backspace"||e.key==="Delete"){cur.pins.splice(i,1);renderPins()}};$("#ruler").append(b)})}
+function draw(){const i=shotAt(t);$("#frame").style.background=bgOf(i,cur.seed);$("#tc").textContent=fmt(t);$("#ph").style.left=(t/cur.len*100)+"%";renderPins()}
+function renderStudy(){
+ $("#study").textContent=cur.studied?"Study again":"Ask Claude to study it";
+ $("#studyBy").textContent=cur.studied?`Written by Claude, 6 Dec · used ${cur.pins.length} pin${cur.pins.length===1?"":"s"}`:"";
+ $("#studyBox").innerHTML=cur.studied?Object.entries(study).map(([h,b])=>`<div class="panel"><h4>${h}</h4><p>${esc(b)}</p></div>`).join(""):`<div class="panel"><p>No study yet. Claude will watch it, read your pins and write what to take and what not to copy.</p></div>`;
+ $("#reftab").innerHTML="References"+(cur.busy?'<span class="dot"></span>':"")}
+$("#study").onclick=()=>{cur.busy=true;cur.studied=false;$("#studyBox").innerHTML=`<div class="panel"><p>Claude is studying ${esc(cur.title)}…</p></div>`;$("#studyBy").textContent="";$("#reftab").innerHTML='References<span class="dot"></span>';const r=cur;setTimeout(()=>{r.busy=false;r.studied=true;renderList();if(r===cur)renderStudy()},2200)};
+$("#ruler").onclick=e=>{const b=e.currentTarget.getBoundingClientRect();t=Math.max(0,Math.min(cur.len,(e.clientX-b.left)/b.width*cur.len));draw()};
+const tick=ts=>{if(!playing)return;if(last)t+=(ts-last)/1000;last=ts;if(t>=cur.len){t=0}draw();raf=requestAnimationFrame(tick)};
+$("#rplay").onclick=()=>{playing=!playing;$("#rplay").textContent=playing?"Pause":"Play";last=0;if(playing)raf=requestAnimationFrame(tick)};
+const addPin=()=>{cur.pins.push([+t.toFixed(1),"new pin"]);cur.pins.sort((a,b)=>a[0]-b[0]);renderPins();const p=$$("#ruler .pin").find(x=>x.textContent==="new pin");if(p){p.contentEditable="true";p.focus();document.getSelection().selectAllChildren(p);p.onblur=()=>{const k=cur.pins.find(q=>q[1]==="new pin");if(k)k[1]=p.textContent.trim()||"pin";renderPins()};p.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();p.blur()}}}};
+$("#addpin").onclick=addPin;
+document.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="m"&&!e.metaKey&&!e.ctrlKey&&$("#v-references").classList.contains("on")&&!e.target.isContentEditable&&e.target.tagName!=="INPUT"){e.preventDefault();addPin()}});
+$("#toStyle").onclick=()=>{location.hash="brand";setTimeout(()=>{$("#offer").innerHTML=`<p><b>Claude offers 3 parts</b> from the Launch film study for Caffeine · Demo video: motion rules, the push-in timing, the end card hold.</p><button class="pri">Keep all</button><button>One by one</button><button class="ghost">No thanks</button>`;$$("#offer button").forEach(b=>b.onclick=()=>{$("#offer").innerHTML="<p>Saved to Demo video.</p>"})},60)};
+let ct;
+$("#cmp").onclick=()=>{$("#compare").hidden=false;let x=4;clearInterval(ct);ct=setInterval(()=>{x=(x+.5)%cur.len;$("#cf1").style.background=bgOf(shotAt(x),cur.seed);$("#cf2").style.background=bgOf(shotAt(x)+2,3)},500)};
+$("#cclose").onclick=()=>{$("#compare").hidden=true;clearInterval(ct)};
+renderList();renderRef();
+
+/* COMPUTERS */
+const here=[["Caffeine: Meet your agents","3 films · notes 2 h ago",true,true],["UNDP four countries","4 films · cut 40 min ago",true,false],["OISY stock grid","2 films · 5 days ago",false,false],["Cloud One news card","1 film · 6 days ago",false,false]];
+const mbp=[["Rushes launch film","2 films · notes yesterday",true],["Booth test","1 film · 2 days ago",false]];
+const row=(r,where)=>`<div class="drow${r[3]?" here":""}"><span>${r[3]?"✓":""}</span><div><b>${esc(r[0])}</b><small>${esc(r[1])}</small></div><span class="${r[2]?"run":"stop"}">${r[2]?"Running":"Stopped"}</span><button data-w="${where}" data-n="${esc(r[0])}" data-run="${r[2]}">${r[2]?"Open":"Start"}</button></div>`;
+$("#here").innerHTML=here.map(r=>row(r,"here")).join("");
+$("#mbp").innerHTML=mbp.map(r=>row(r,"Red's MacBook Pro")).join("");
+$("#pc").innerHTML=`<div class="drow grey"><span></span><div><b>Studio edit</b><small>last known · 1 film</small></div><span class="stop">Offline</span><span></span></div>`;
+$$(".drow button").forEach(b=>b.onclick=()=>{if(b.dataset.run==="true"){toast(b.dataset.w==="here"?`Opening ${b.dataset.n}`:`Opening ${b.dataset.n} on ${b.dataset.w}. Send to AI runs there.`);return}b.textContent="Starting…";b.disabled=true;setTimeout(()=>{b.textContent="Open";b.disabled=false;b.dataset.run="true";const s=b.previousElementSibling;s.className="run";s.textContent="Running"},1400)});
+const steps=[
+ ()=>`<div class="dots"><i class="on"></i><i></i><i></i><i></i></div><h4>Link this Mac with your other computers?</h4><p>Open a project on your Mac mini from your MacBook, and Send to AI runs on the computer that has the files. Uses your own Tailscale account.</p><div><button class="pri" data-n>Turn on</button> <button class="ghost">Not now</button></div>`,
+ ()=>`<div class="dots"><i class="on"></i><i class="on"></i><i></i><i></i></div><h4>Getting the link helper…</h4><p class="mono" id="mb">0 of 31 MB</p><div class="bar"><i id="pb"></i></div><p class="sub">Only downloaded now, not when Rushes was installed.</p>`,
+ ()=>`<div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><h4>Sign in to Tailscale</h4><p>Your browser opens Tailscale's page. Use the same account on each computer. This step moves on by itself.</p><div><button class="pri" data-n>Open sign-in</button></div>`,
+ ()=>`<div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><h4>Linked as reds-mac-mini</h4><p>Keep a small service running at login, so your other computers can start desks here while you're away?</p><div><button class="pri" id="svc">Keep it running</button> <button class="ghost">Not now</button></div><div class="comp"><div><span>Red's MacBook Pro</span><span class="run">Online</span></div><div><span>Studio PC</span><span class="sub">Last seen 3 days ago</span></div></div><button class="ghost" style="justify-self:start">Turn off</button>`];
+let si=0;
+function step(){ $("#step").innerHTML=steps[si]();
+ $$("#step [data-n]").forEach(b=>b.onclick=()=>{if(si===2){b.textContent="Waiting for sign-in…";b.disabled=true;setTimeout(()=>{si=3;step()},1500)}else{si++;step()}});
+ if(si===1){let p=0;const iv=setInterval(()=>{p=Math.min(100,p+7);const pb=$("#pb");if(!pb){clearInterval(iv);return}pb.style.width=p+"%";$("#mb").textContent=`${Math.round(p*.31)} of 31 MB`;if(p>=100){clearInterval(iv);setTimeout(()=>{si=2;step()},350)}},120)}
+ const svc=$("#svc");if(svc)svc.onclick=()=>{svc.textContent="Running at login";svc.disabled=true;toast("macOS will ask once for Documents access. Allow it on this Mac.")} }
+step();
+go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
