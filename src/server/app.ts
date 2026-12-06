@@ -52,7 +52,7 @@ import type { StoryboardService } from "./storyboard.js";
 import { slugify, uniqueId } from "../core/ids.js";
 import { buildState, planWarning } from "../core/plan.js";
 import {
-  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, noteRemovedEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
+  brandEvent, broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, noteRemovedEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
 } from "../core/logEvents.js";
 import { LOG_AREAS, LOG_MAX, changeLogFileName, logText, recentChanges } from "../core/logText.js";
 import { defaultRunner, measureMix, type LoudnessRunner } from "./loudness.js";
@@ -73,6 +73,8 @@ import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js"
 
 import { VERSION } from "../version.js";
 import { deskRunning, forgetDesk, listDesks } from "./desks.js";
+import { brandForAgent, brandForPrompt, listPacks, packSummary, projectBrand, readPack, realPackFile, setProjectBrand } from "./brands.js";
+import { brandLabel, brandRules } from "../core/brand.js";
 import { ensureServer } from "../mcp/ensure.js";
 
 /** Red, 5 Dec 2026: a rule counts only the notes still on the desk; a removed note leaves its rule standing, one fewer. */
@@ -1005,6 +1007,42 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     // Ruling e: Change Log lines that couldn't be written are counted for `rushes doctor`, only when there are any.
     const health = { ok: true, app: "rushes", version: VERSION, root: store.root, id, name: project.name, ...(log.failures ? { logFailures: log.failures } : {}) };
     return c.json(c.req.query("test") === "1" ? { ...health, sse: streams } : health);
+  });
+
+  // §46: the project's brand pack and style. The packs are the user's, outside the project; the project names one in
+  // .rushes/brand.json. Setting it isn't a permission, so the agent may (Red, 6 Dec 2026: mention Caffeine and the project
+  // loads Caffeine); the desk says so and the Activity line names who.
+  app.get("/api/brand", async (c) => {
+    const b = await projectBrand(store);
+    return c.json({ ...b, label: b.found ? brandLabel(b.found) : null, rules: brandRules(b) });
+  });
+  app.put("/api/brand", async (c) => {
+    const b = await body(c, z.object({ pack: z.string().max(64).nullable(), style: z.string().max(64).nullable().optional() }));
+    const who = by(c) === "user" ? "user" : "agent";
+    const next = await setProjectBrand(store, b, who);
+    await log.add(() => brandEvent(next.found ? brandLabel(next.found) : null), who);
+    return c.json({ ...next, label: next.found ? brandLabel(next.found) : null, rules: brandRules(next) });
+  });
+  // For the agent: the pack and style with every file as an absolute path (rushes_get_brand).
+  app.get("/api/brand/agent", async (c) => c.json(brandForAgent(await projectBrand(store))));
+  app.get("/api/brands", async (c) => c.json({ packs: (await listPacks()).map(packSummary) }));
+  app.get("/api/brands/:pack", async (c) => {
+    const pack = await readPack(c.req.param("pack"));
+    if (!pack) throw new NotFoundError("brand pack", c.req.param("pack"));
+    return c.json({ pack });
+  });
+  // A pack's file for the desk to show. Anything that could run (a template's HTML, an SVG) goes as a plain download
+  // with the media headers: the Brand page reads templates as text into a sandboxed frame (§46.2).
+  app.get("/api/brands/:pack/files/*", async (c) => {
+    const slug = c.req.param("pack");
+    const rel = decodeURIComponent(new URL(c.req.url).pathname.split(`/api/brands/${slug}/`)[1] ?? "");
+    const file = await realPackFile(slug, rel);
+    const type = contentType(file);
+    const inlineSafe = isInlineSafeType(type) || /^font\//.test(type);
+    const res = await sendFile(file, c.req.header("range"), inlineSafe ? type : "application/octet-stream");
+    res.headers.set("cross-origin-resource-policy", "same-origin");
+    for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
+    return res;
   });
 
   // §45.1: the desks on this computer, for the Desks menu. Starting, stopping and forgetting are the user's (R8).
@@ -2421,7 +2459,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         .catch(() => "");
       // §41: the project's house rules lead the prompt and the line on offering one follows the notes, before the recent
       // changes (R11: those end it). A rules file that can't be read adds nothing: the batch must still be sent.
-      result.prompt = withRules(result.prompt, await store.read("rules").catch(() => ({ rules: [] })));
+      // §46.4: the brand style's rules join them and the brand line follows.
+      result.prompt = withRules(result.prompt, await store.read("rules").catch(() => ({ rules: [] })), await brandForPrompt(store));
       if (recent) result.prompt = `${result.prompt}\n\n${recent}`;
       await store.update("batches", (f) => { f.batches.push(result); });
       await store.update("notes", (f) => markSent(f.notes, result));
@@ -2463,7 +2502,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       const batches = await store.read("batches");
       const id = `b_${batches.batches.length + 1}`;
       // §41: a Plan page's request follows the house rules too (a brief or script is written to them).
-      const lead = rulesPreamble(await store.read("rules").catch(() => ({ rules: [] })));
+      const brand = await brandForPrompt(store);
+      const lead = [rulesPreamble(await store.read("rules").catch(() => ({ rules: [] })), brand.rules), brand.line].filter(Boolean).join("\n\n");
       const asked = `${prompt}\n\n(This is request ${id} from the Rushes desk. It has no notes: do what it asks, then say what you did.)`;
       const batch: Batch = { id, stage: null, noteIds: [], sectionIds: [], sentAt: new Date().toISOString(), prompt: lead ? `${lead}\n\n${asked}` : asked, label, ...(film ? { video: film } : {}) };
       await store.update("batches", (f) => { f.batches.push(batch); });
@@ -2515,6 +2555,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       sections: filmScript(script, project, batch.video ?? null).sections.filter((s) => batch.sectionIds.includes(s.id)),
       // §41: the house rules in force now, to follow in every change the batch asks for.
       rules: activeRules(rules).map((r) => r.text),
+      // §46.4: the project's brand, when this computer has it.
+      brand: await projectBrand(store).then((b) => (b.found ? { pack: b.found.pack.slug, style: b.found.style?.slug ?? null, label: brandLabel(b.found), rules: brandRules(b) } : null)).catch(() => null),
     });
   });
 

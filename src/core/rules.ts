@@ -111,6 +111,7 @@ export function removeRule(file: RulesFile, id: string): void {
 export const OFFER_LINE = "If you see the same kind of note again and again, offer a house rule with rushes_suggest_rule, naming the notes. The user decides whether to keep it.";
 
 /** A batch's prompt with the project's rules before it and the offer line after it. */
-export function withRules(prompt: string, file: Pick<RulesFile, "rules">): string {
-  return [rulesPreamble(file), prompt, OFFER_LINE].filter(Boolean).join("\n\n");
+// §46.4: with a brand, the style's rules join the house rules and the brand line follows them.
+export function withRules(prompt: string, file: Pick<RulesFile, "rules">, brand: { rules: readonly string[]; line: string } = { rules: [], line: "" }): string {
+  return [rulesPreamble(file, brand.rules), brand.line, prompt, OFFER_LINE].filter(Boolean).join("\n\n");
 }

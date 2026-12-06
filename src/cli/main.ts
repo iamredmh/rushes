@@ -88,6 +88,9 @@ Usage
   rushes reply <note-id> <text> [--done] [--fix-t SECONDS] [--fix-version V]
   rushes rules [--json]                             the project's house rules: follow every rule that is on
   rushes rules suggest <text> --from N1,N2          offer the user a house rule, from two or more of their notes
+  rushes brand [--json]                             the project's brand pack and style, with every file's path
+  rushes brand list                                 the brand packs on this computer and their styles
+  rushes brand use <pack>[/<style>] | none          set (or clear) the brand pack and style the project uses
   rushes assets [--kind K] [--json]                 cuts, takes, variants, screenshots and library files
   rushes scan [--film NAME] [--json]                look through the folder for the files that go with the cut; also brings in the current set
   rushes bring-in <file>... [--kind voice|music|sfx|cut|doc] [--round NAME] [--film NAME]
@@ -691,6 +694,32 @@ export async function main(argv: string[], io: Io): Promise<number> {
         if (o.json) return io.out(JSON.stringify(rules, null, 2)), 0;
         if (!rules.length) return io.out("No house rules yet."), 0;
         for (const r of rules) io.out(`${r.id}  ${r.status.padEnd(7)} ${stripControl(r.text)}${r.from.length ? `  (from ${r.from.length} ${r.from.length === 1 ? "note" : "notes"})` : ""}`);
+        return 0;
+      }
+      case "brand": {
+        // §46: the project's brand pack and style. The packs are the user's own, outside every project.
+        const brandUsage = "rushes brand [--json] | rushes brand list | rushes brand use <pack>[/<style>] | none";
+        const [what, arg] = rest;
+        if (what === "list") {
+          const { packs } = await (await client()).get<{ packs: { slug: string; name: string; styles: { slug: string; name: string }[] }[] }>("/api/brands");
+          if (o.json) return io.out(JSON.stringify(packs, null, 2)), 0;
+          if (!packs.length) return io.out("No brand packs on this computer yet."), 0;
+          for (const p of packs) io.out(`${p.slug}  ${stripControl(p.name)}${p.styles.length ? `: ${p.styles.map((x) => `${x.slug} (${stripControl(x.name)})`).join(", ")}` : ""}`);
+          return 0;
+        }
+        if (what === "use") {
+          if (!arg) return usage(io, brandUsage);
+          const [pack, style] = arg === "none" ? [null, null] : arg.split("/");
+          const r = await (await client()).put<{ label: string | null }>("/api/brand", { pack, ...(style ? { style } : {}) });
+          io.out(r.label ? `This project now uses ${stripControl(r.label)}.` : "This project now uses no brand pack.");
+          return 0;
+        }
+        if (what !== undefined) return usage(io, brandUsage);
+        const r = await (await client()).get<{ brand: null | { label: string; folder: string; style: null | Record<string, unknown> }; why?: string }>("/api/brand/agent");
+        if (o.json) return io.out(JSON.stringify(r, null, 2)), 0;
+        if (!r.brand) return io.out(r.why ?? "No brand pack."), 0;
+        io.out(`${stripControl(r.brand.label)}  (${r.brand.folder})`);
+        io.out(JSON.stringify(r.brand.style, null, 2));
         return 0;
       }
       case "log": {

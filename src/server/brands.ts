@@ -1,0 +1,183 @@
+// §46.1: brand packs on this computer. One folder per pack, made by Rushes:
+//
+//   <user config dir>/rushes/brands/<pack>/pack.json   (BrandPackSchema)
+//   <user config dir>/rushes/brands/<pack>/files/…     logos, fonts, sound effects, templates, examples
+//
+// The user's own, outside every project (R10): 0700 folders, 0600 files, atomic writes, so nothing inside a project can
+// change a pack. A project names the pack and style it uses in .rushes/brand.json (store file "brand"); this module
+// turns that name into the pack itself, and into what the agent reads (absolute paths into the pack's folder).
+import { existsSync } from "node:fs";
+import { chmod, mkdir, readFile, readdir, realpath, writeFile } from "node:fs/promises";
+import { join, sep } from "node:path";
+import { BRAND_SLUG_RE, BrandPackSchema, brandLabel, brandLine, brandRules, type BrandPack, type BrandStyle, type ProjectBrand, type ResolvedBrand } from "../core/brand.js";
+import { NotFoundError, RushesError } from "../core/errors.js";
+import { renameRetry } from "../core/fsRetry.js";
+import type { Store } from "../core/store.js";
+import { userConfigDir } from "./agent/rules.js";
+
+export function brandsDir(env: NodeJS.ProcessEnv = process.env): string {
+  return join(userConfigDir(env), "rushes", "brands");
+}
+
+export function packDir(slug: string, env?: NodeJS.ProcessEnv): string {
+  if (!BRAND_SLUG_RE.test(slug)) throw new RushesError(`"${slug}" isn't a brand pack's name.`, 400, "invalid");
+  return join(brandsDir(env), slug);
+}
+
+/** A pack by its slug, or null when it isn't on this computer or its pack.json doesn't read. */
+export async function readPack(slug: string, env?: NodeJS.ProcessEnv): Promise<BrandPack | null> {
+  if (!BRAND_SLUG_RE.test(slug)) return null;
+  try {
+    const parsed = BrandPackSchema.safeParse(JSON.parse(await readFile(join(packDir(slug, env), "pack.json"), "utf8")));
+    return parsed.success && parsed.data.slug === slug ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Every pack on this computer, by name. A folder whose pack.json doesn't read is left out. */
+export async function listPacks(env?: NodeJS.ProcessEnv): Promise<BrandPack[]> {
+  let names: string[];
+  try {
+    names = (await readdir(brandsDir(env), { withFileTypes: true })).filter((d) => d.isDirectory() && BRAND_SLUG_RE.test(d.name)).map((d) => d.name);
+  } catch {
+    return [];
+  }
+  const packs = (await Promise.all(names.map((n) => readPack(n, env)))).filter((p): p is BrandPack => !!p);
+  return packs.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function writeAtomic(path: string, data: string | Uint8Array): Promise<void> {
+  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(tmp, data, { mode: 0o600 });
+  await renameRetry(tmp, path);
+}
+
+async function ensureDir(dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  await chmod(dir, 0o700).catch(() => undefined);
+}
+
+/**
+ * Write a pack's pack.json, and any files given (by their name under files/), bumping its rev. The pack's slug is its
+ * folder. Used by Make from a folder, kits and tests; the user's routes edit through it too.
+ */
+export async function writePack(pack: BrandPack, files: Record<string, Uint8Array | string> = {}, env?: NodeJS.ProcessEnv): Promise<BrandPack> {
+  const checked = BrandPackSchema.parse(pack);
+  const dir = packDir(checked.slug, env);
+  await ensureDir(brandsDir(env));
+  await ensureDir(dir);
+  for (const [name, data] of Object.entries(files)) {
+    const rel = name.startsWith("files/") ? name : `files/${name}`;
+    const path = packFilePath(checked.slug, rel, env);
+    await ensureDir(join(dir, "files"));
+    await writeAtomic(path, data);
+  }
+  const old = await readPack(checked.slug, env);
+  const next = { ...checked, rev: Math.max(checked.rev, (old?.rev ?? -1) + 1) };
+  await writeAtomic(join(dir, "pack.json"), `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+}
+
+/** The absolute path of a pack's file, refusing anything that would leave the pack's files/ folder. */
+export function packFilePath(slug: string, rel: string, env?: NodeJS.ProcessEnv): string {
+  const parts = rel.split("/");
+  if (parts[0] !== "files" || parts.length < 2 || parts.some((p) => !p || p === "." || p === ".." || p.includes("\\") || p.includes("\0"))) {
+    throw new RushesError(`"${rel}" isn't a file of the pack.`, 400, "invalid");
+  }
+  return join(packDir(slug, env), ...parts);
+}
+
+/** The same, after following links: a pack's file must really be inside its folder (a link out is refused). */
+export async function realPackFile(slug: string, rel: string, env?: NodeJS.ProcessEnv): Promise<string> {
+  const path = packFilePath(slug, rel, env);
+  if (!existsSync(path)) throw new NotFoundError("file", rel);
+  const [real, base] = await Promise.all([realpath(path), realpath(join(packDir(slug, env), "files"))]);
+  if (!real.startsWith(base + sep)) throw new RushesError(`"${rel}" isn't a file of the pack.`, 400, "invalid");
+  return real;
+}
+
+/** What the project names, made into the pack and style on this computer. */
+export async function resolveBrand(named: Pick<ProjectBrand, "pack" | "style" | "setBy" | "setAt">, env?: NodeJS.ProcessEnv): Promise<ResolvedBrand> {
+  const base = { pack: named.pack, style: named.style, setBy: named.setBy, setAt: named.setAt };
+  if (!named.pack) return { ...base, missing: false, found: null };
+  const pack = await readPack(named.pack, env);
+  if (!pack) return { ...base, missing: true, found: null };
+  if (!named.style) return { ...base, missing: false, found: { pack, style: null } };
+  const style = pack.styles.find((s) => s.slug === named.style) ?? null;
+  return style ? { ...base, missing: false, found: { pack, style } } : { ...base, missing: true, found: null };
+}
+
+/** The project's brand, from its brand.json. A file that can't be read is no brand. */
+export async function projectBrand(store: Store, env?: NodeJS.ProcessEnv): Promise<ResolvedBrand> {
+  const named = await store.read("brand").catch(() => ({ pack: null, style: null, setBy: null, setAt: null }));
+  return resolveBrand(named, env);
+}
+
+/** §46.4: what a prompt carries: the style's rules (to number with the house rules) and the brand line. */
+export async function brandForPrompt(store: Store, env?: NodeJS.ProcessEnv): Promise<{ rules: string[]; line: string }> {
+  const b = await projectBrand(store, env).catch(() => null);
+  return b ? { rules: brandRules(b), line: brandLine(b) } : { rules: [], line: "" };
+}
+
+/** Set (or with a null pack, clear) the project's brand. Refused when the pack or style isn't on this computer. */
+export async function setProjectBrand(store: Store, choice: { pack: string | null; style?: string | null }, setBy: "user" | "agent", env?: NodeJS.ProcessEnv, now = new Date()): Promise<ResolvedBrand> {
+  let style: string | null = null;
+  if (choice.pack) {
+    const pack = await readPack(choice.pack, env);
+    if (!pack) throw new NotFoundError("brand pack", choice.pack);
+    style = choice.style ?? (pack.styles.length === 1 ? pack.styles[0].slug : null);
+    if (style && !pack.styles.some((s) => s.slug === style)) throw new NotFoundError(`style of ${pack.name}`, style);
+  }
+  const next = await store.update("brand", (f) => {
+    f.pack = choice.pack;
+    f.style = choice.pack ? style : null;
+    f.setBy = setBy;
+    f.setAt = now.toISOString();
+  });
+  return resolveBrand(next.data, env);
+}
+
+/** A file of the pack as the agent gets it: its absolute path on this computer. */
+const abs = (pack: BrandPack, rel: string, env?: NodeJS.ProcessEnv) => packFilePath(pack.slug, rel, env);
+
+function styleForAgent(pack: BrandPack, s: BrandStyle, env?: NodeJS.ProcessEnv) {
+  return {
+    slug: s.slug,
+    name: s.name,
+    lowerThird: s.lowerThird ? { ...s.lowerThird, file: abs(pack, s.lowerThird.file, env) } : null,
+    endCard: s.endCard ? { ...s.endCard, file: abs(pack, s.endCard.file, env), sound: s.endCard.sound ? abs(pack, s.endCard.sound, env) : null } : null,
+    captions: s.captions ?? null,
+    sounds: s.sounds.map((x) => ({ ...x, file: abs(pack, x.file, env) })),
+    motion: s.motion,
+    rules: s.rules,
+    examples: s.examples.map((x) => ({ ...x, file: abs(pack, x.file, env) })),
+  };
+}
+
+/** §46.4: rushes_get_brand. The pack and style the project uses, each file as an absolute path the agent can copy from. */
+export function brandForAgent(b: ResolvedBrand, env?: NodeJS.ProcessEnv) {
+  if (!b.pack) return { brand: null, why: "This project uses no brand pack. Set one with rushes_use_brand if the user names a brand." };
+  if (!b.found) return { brand: null, why: `This project uses ${b.pack}${b.style ? ` · ${b.style}` : ""}, which isn't on this computer. Ask the user to import it.` };
+  const { pack, style } = b.found;
+  return {
+    brand: {
+      label: brandLabel(b.found),
+      pack: pack.slug,
+      name: pack.name,
+      folder: packDir(pack.slug, env),
+      colours: pack.colours,
+      type: pack.type.map((t) => ({ ...t, file: t.file ? abs(pack, t.file, env) : null })),
+      logos: pack.logos.map((l) => ({ ...l, file: abs(pack, l.file, env) })),
+      guidelines: pack.guidelines.map((g) => ({ ...g, file: abs(pack, g.file, env) })),
+      style: style ? styleForAgent(pack, style, env) : null,
+      otherStyles: pack.styles.filter((s) => s.slug !== style?.slug).map((s) => ({ slug: s.slug, name: s.name })),
+      setBy: b.setBy,
+    },
+  };
+}
+
+/** A pack as the lists show it: its name, styles and how much it holds. */
+export function packSummary(p: BrandPack) {
+  return { slug: p.slug, name: p.name, rev: p.rev, styles: p.styles.map((s) => ({ slug: s.slug, name: s.name })), colours: p.colours, logos: p.logos.length, guidelines: p.guidelines.length };
+}

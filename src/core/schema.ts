@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FORMAT_ID_RE, MAX_FORMATS, isPictureSize, labelOfId, ratioId, ratioLabel } from "./formats.js";
+import { ProjectBrandSchema, type ProjectBrand } from "./brand.js";
 import { oneLineOf } from "./labels.js";
 import { LOG_AREAS, LOG_BY, LOG_KINDS, LOG_MAX, LOG_TEXT_MAX } from "./logText.js";
 
@@ -903,6 +904,8 @@ export const FILES = {
   scriptVersions: { name: "script-versions.json", schema: ScriptVersionsFileSchema },
   // §41: created by its first write.
   rules: { name: "rules.json", schema: RulesFileSchema },
+  // §46.3: the brand pack and style the project uses, by name. Created by its first write.
+  brand: { name: "brand.json", schema: ProjectBrandSchema },
 } as const;
 export type FileKey = keyof typeof FILES;
 export type FileData = {
@@ -919,4 +922,5 @@ export type FileData = {
   agent: AgentSettings;
   scriptVersions: ScriptVersionsFile;
   rules: RulesFile;
+  brand: ProjectBrand;
 };

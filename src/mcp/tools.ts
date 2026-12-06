@@ -605,6 +605,38 @@ export function createMcpServer(ctx: ToolContext): McpServer {
   );
 
   server.registerTool(
+    "rushes_get_brand",
+    {
+      title: "Get the project's brand",
+      description:
+        "The brand pack and style this project uses (§46): the pack's colours, type, logos and written guidelines, and the style's parts for this kind of film: lower third (an HTML template with {{name}} and {{role}} slots, its in, hold and out times), end card, captions, sound effects with their levels in dB, motion rules and rules. Every file is an absolute path in the user's own brand library: copy a template or sound into the film's project, never edit it in place. Read it before changing anything visual or adding sound. `brand` is null with a `why` when the project uses none or this computer hasn't got it. The style's rules also come with every batch, after the house rules.",
+      inputSchema: { project },
+    },
+    safe(async ({ project }) => (await ctx.client(project)).get("/api/brand/agent")),
+  );
+
+  server.registerTool(
+    "rushes_list_brands",
+    {
+      title: "List the brand packs",
+      description: "Every brand pack on this computer (§46.1), each with its `slug`, `name` and `styles` (slug and name), for choosing the one a project uses with rushes_use_brand.",
+      inputSchema: { project },
+    },
+    safe(async ({ project }) => (await ctx.client(project)).get("/api/brands")),
+  );
+
+  server.registerTool(
+    "rushes_use_brand",
+    {
+      title: "Set the project's brand",
+      description:
+        "Set the brand pack and style this project uses (§46.3), when the user names the brand or kind of film (\"this is a Caffeine demo video\" is pack caffeine, style demo-video). Find the names with rushes_list_brands. `style` may be left out when the pack has one. `pack: null` clears it. The desk tells the user you set it and they can change it. Refused when the pack or style isn't on this computer: don't make one up.",
+      inputSchema: { project, pack: z.string().max(64).nullable(), style: z.string().max(64).nullable().optional() },
+    },
+    safe(async ({ project, pack, style }) => (await ctx.client(project)).put("/api/brand", { pack, ...(style !== undefined ? { style } : {}) })),
+  );
+
+  server.registerTool(
     "rushes_suggest_rule",
     {
       title: "Offer a house rule",

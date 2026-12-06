@@ -87,10 +87,10 @@ Every part is optional. A style with only rules is fine.
 
 ## §46.4 What the agent gets
 
-- **Send** and Plan requests: after the house rules, one block:
-  "Brand: Caffeine · Demo video. Use its lower third, end card, captions and sound effects. Read it with
-  rushes_get_brand before changing anything visual or adding sound." then the style's Rules lines, numbered with the
-  house rules (style rules first, marked "(Caffeine · Demo video)").
+- **Send** and Plan requests: the style's Rules lines join the house rules, numbered after them and each marked
+  "(Caffeine · Demo video)", with "Where a house rule and a brand rule disagree, the house rule wins." when both are
+  there. Then one line: "Brand: Caffeine · Demo video. Use its lower third, end card, captions and sound effects. Read
+  it with rushes_get_brand before changing anything visual or adding sound." (naming only the parts the style has).
 - **`rushes_get_brand`**: the pack's colours, type, logo list, and the style's parts, each with an absolute path to its
   file in the user's library so the agent can copy a template into the film, plus the guidelines' paths.
 - **`rushes_save_to_brand`**: the agent offers a piece it made ("save this end card to Caffeine › Demo video"). Like a
