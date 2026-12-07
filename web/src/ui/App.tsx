@@ -651,6 +651,12 @@ export function App() {
         }
         return;
       }
+      // §47.2: 4 opens References when Plan is showing. Plain 1 to 3 leave Plan for the cut's views; 4 has nothing else.
+      if (!e.shiftKey && !e.repeat && digit === "4" && isPlanPage(stage) && state?.references !== undefined) {
+        e.preventDefault();
+        show("references");
+        return;
+      }
       if (dv && !e.repeat && e.key === "`") {
         e.preventDefault();
         cutView.flip();
@@ -1267,6 +1273,7 @@ export function App() {
             <span><kbd>{undoKeys(navigator.platform)}</kbd></span><span>Undo the last stroke or mark, or your last change to notes</span>
             <span><kbd>Shift</kbd> <kbd>P</kbd></span><span>Proxies on or off</span>
             <span><kbd>Shift</kbd> <kbd>1</kbd></span><span>Plan</span>
+            <span><kbd>4</kbd></span><span>References (on Plan)</span>
             <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>5</kbd></span><span>Review: Timeline, Voice, Music, Effects</span>
             <span><kbd>Shift</kbd> <kbd>7</kbd> <kbd>8</kbd></span><span>Visuals, Assets</span>
             <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous or next film</span>

@@ -96,3 +96,28 @@ test("show a reference beside the cut; a note left meanwhile records it; hide it
   await page.getByRole("menuitem", { name: "Hide the reference" }).click();
   await expect(panel).toHaveCount(0);
 });
+
+test("4 opens References when Plan is showing, and nowhere else", async ({ page, rushes }) => {
+  await rushes.addCut();
+  await page.goto(rushes.url);
+  await videoReady(page);
+  const heading = page.getByRole("heading", { name: "Films to learn from" });
+  // On the cut, 4 does nothing.
+  await page.keyboard.press("Digit4");
+  await expect(heading).toHaveCount(0);
+  await workspaceTab(page, "Plan").click();
+  await expect(heading).toHaveCount(0);
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Digit4");
+  await expect(heading).toBeVisible();
+  await expect(page.locator("#ptab-references")).toHaveClass(/\bon\b/);
+  await expect(page.locator("#ptab-references")).toHaveAttribute("data-tip", "Films to learn from · 4");
+  // Shift 1 comes back to References now: it was the last Plan page used.
+  await page.keyboard.press("Digit1");
+  await expect(heading).toHaveCount(0);
+  await page.keyboard.press("Shift+Digit1");
+  await expect(heading).toBeVisible();
+  // The shortcuts list it.
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("References (on Plan)");
+});

@@ -126,7 +126,7 @@ export function PlanSwitch({ rows, rules, refs = null, selected, onPick, childre
           id={planTabId("references")}
           aria-current={selected === "references" ? "page" : undefined}
           aria-label={`References, ${refs.count}`}
-          data-tip={refs.count ? `${refs.count} ${refs.count === 1 ? "reference" : "references"} for this film` : "Films to learn from"}
+          data-tip={`${refs.count ? `${refs.count} ${refs.count === 1 ? "reference" : "references"} for this film` : "Films to learn from"} · 4`}
           onClick={() => onPick("references")}
         >
           <Icon name="eye" />
