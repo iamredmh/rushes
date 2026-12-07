@@ -10,7 +10,7 @@ import { arch } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as base } from "@playwright/test";
-import { expect, openRushes, type OpenRushes } from "./fixture.js";
+import { expect, openRushes, videoReady, type OpenRushes } from "./fixture.js";
 
 const FAKE = fileURLToPath(new URL("./fixtures/fake-link.mjs", import.meta.url));
 const asset = () => {
@@ -132,4 +132,37 @@ test("the Desks menu lists the other computers; a desk opened from one names it"
   await page.keyboard.press("Escape");
   const calls = await readFile(join(linkDir(opened), "fake-calls.log"), "utf8");
   expect(calls).toContain(`POST /remote/n1/desks/${projectOf(opened)}/start`);
+});
+
+// §45.6: a note left through the forward lands in the project. Here the stand-in's forward is a real one on a port of
+// its own, passing bytes untouched as the real helper's does, so the desk's page and every write arrive from another
+// port than the desk's: Host and Origin both carry the forward's port, and the desk takes them.
+test("a note left on a desk opened from another computer, through its forward, lands in the project", async ({ page, opened }) => {
+  const { rushes } = opened;
+  const port = Number(new URL(rushes.url).port);
+  await rushes.addCut();
+  await rushes.api("POST", "/api/link/on", {}, asUser(opened));
+  await expect.poll(async () => (await rushes.api("GET", "/api/link", undefined, asUser(opened))).running).toBe(true);
+  await fetch((await rushes.api("GET", "/api/link", undefined, asUser(opened))).authURL);
+  await writeFile(join(linkDir(opened), "fake.json"), JSON.stringify({
+    peers: [{ id: "n1", host: "rushes-studio-mac", online: true }],
+    desks: { n1: { computer: { name: "Studio Mac", kind: "desktop" }, desks: [{ id: projectOf(opened), name: "Launch film", films: 1, running: true, port, changedAt: new Date().toISOString() }] } },
+    startPort: port,
+    proxyTo: port,
+  }));
+
+  await page.goto(rushes.url);
+  await page.getByRole("button", { name: /Desks on this computer$/ }).click();
+  await page.getByRole("menu", { name: "Desks on this computer" }).getByRole("group", { name: "Studio Mac" }).getByRole("menuitem", { name: /^Launch film/ }).click();
+  await expect(page.locator(".proj .pon")).toHaveText("on Studio Mac");
+  const there = new URL(page.url());
+  expect(Number(there.port)).not.toBe(port);
+  expect(there.pathname).toBe(new URL(rushes.url).pathname);
+  await videoReady(page);
+
+  const box = page.getByRole("textbox", { name: "New note" });
+  await box.fill("Left from the MacBook.");
+  await box.press("Enter");
+  await expect(page.locator(".note .nx")).toHaveText(["Left from the MacBook."]);
+  expect((await rushes.api("GET", "/api/notes")).notes.map((n: { text: string }) => n.text)).toEqual(["Left from the MacBook."]);
 });

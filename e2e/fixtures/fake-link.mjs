@@ -4,8 +4,10 @@
 //   { "peers": [{ "id", "host", "online", "lastSeen"? }], "desks": { "<peer id>": { "computer": {...}, "desks": [...] } },
 //     "startPort": 4599, "forwardTo": 4580 }
 // It starts signed out; GET /signin (the auth URL, opened in a browser) signs it in. /forward answers forwardTo, so a
-// test can point a "remote" desk at one running here.
+// test can point a "remote" desk at one running here. With "proxyTo" instead, /forward opens a real forward on a port
+// of its own that passes bytes untouched to that desk, as the real helper's does: the browser then sees another port.
 import { createServer } from "node:http";
+import { createServer as createTcpServer, connect } from "node:net";
 import { randomBytes } from "node:crypto";
 import { readFileSync, renameSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -31,6 +33,19 @@ const fake = () => {
     return {};
   }
 };
+const proxies = new Map();
+const proxy = (to) =>
+  proxies.get(to) ??
+  proxies.set(to, new Promise((ok) => {
+    const p = createTcpServer((c) => {
+      const d = connect(to, "127.0.0.1");
+      c.pipe(d).pipe(c);
+      const end = () => { c.destroy(); d.destroy(); };
+      c.on("error", end);
+      d.on("error", end);
+    });
+    p.listen(0, "127.0.0.1", () => ok(p.address().port));
+  })).get(to);
 const log = (line) => {
   try {
     writeFileSync(join(dir, "fake-calls.log"), `${line}\n`, { flag: "a" });
@@ -69,6 +84,7 @@ const server = createServer((req, res) => {
     if (parts[0] === "remote" && parts[2] === "desks" && parts[4] === "stop") return send(200, { id: parts[3], stopped: true });
     if (url.pathname === "/forward") {
       const b = JSON.parse(body || "{}");
+      if (f.proxyTo) return void proxy(f.proxyTo).then((port) => send(200, { port }));
       return send(200, { port: f.forwardTo ?? b.port });
     }
     if (url.pathname === "/logout") {
