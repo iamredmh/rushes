@@ -1,6 +1,8 @@
 // §47.2: Plan › References. A file added from the desk arrives in pieces, Rushes measures it, M pins the moment at the
 // playhead and Backspace on a pin removes it, a link is kept alone, and a study the agent writes shows on the page.
 // Send is never pressed here.
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, videoReady, workspaceTab } from "./fixture.js";
 
@@ -147,4 +149,57 @@ test("while the agent writes a study, References has a dot and the page says so"
   await expect(card).toContainText("Studied");
   await expect(page.locator(".refstudying")).toHaveCount(0);
   await expect(page.locator(".refsecs")).toContainText("Cuts on the beat.");
+});
+
+// §47.7: Save as style. With a brand in use and a study written, the Study area asks the agent to turn it into the style;
+// what comes back is save offers, each kept or declined on the Brand page. Nothing changes the pack without a Keep.
+test("Save as style: the agent's offers from a study are kept or declined one by one", async ({ page, rushes, context, browserName }) => {
+  const dir = join(dirname(rushes.root), "config", "rushes", "brands", "lumen");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "pack.json"), JSON.stringify({ schema: 1, slug: "lumen", name: "Lumen", rev: 0, styles: [{ slug: "demo-video", name: "Demo video", rules: ["End card holds 2.5 s."], motion: [] }] }));
+  const packNow = async () => JSON.parse(await readFile(join(dir, "pack.json"), "utf8")).styles[0] as { rules: string[]; motion: string[] };
+  await rushes.addCut();
+  await rushes.api("PUT", "/api/brand", { pack: "lumen", style: "demo-video" });
+  const { ref } = await rushes.api("POST", "/api/references", { link: "https://www.example.com/launch", title: "Launch film" });
+  await rushes.api("PUT", `/api/references/${ref.id}/study`, { sections: [{ head: "Pace", body: "Holds the product two beats before each cut." }, { head: "What not to copy", body: "Their music." }] });
+
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await workspaceTab(page, "Plan").click();
+  await page.locator("#ptab-references").click();
+  await page.locator(".refcard").filter({ hasText: "Launch film" }).click();
+  await expect(page.locator(".refstudy dt").first()).toHaveText("Pace");
+
+  // The ask names the reference and the offer tool, and says the user keeps or declines.
+  const copy = page.getByRole("button", { name: "Copy a Save as style prompt" });
+  await expect(copy).toBeVisible();
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await copy.click();
+    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    expect(prompt).toContain(`Turn your study of the reference "Launch film" (id ${ref.id}) into parts of this project's brand style`);
+    expect(prompt).toContain("rushes_save_to_brand");
+    expect(prompt).toContain("I keep or decline them on the desk");
+  }
+
+  // The agent offers a motion rule and a rule. The desk says so; the pack is untouched until Keep.
+  await rushes.api("POST", "/api/brand/offers", { kind: "motion", text: "Hold on the product two beats before the cut.", why: "From the study's Pace." });
+  await expect(page.getByRole("status").filter({ hasText: 'offers to save a motion rule ("Hold on the product two beats before the cut.")' })).toBeVisible();
+  await rushes.api("POST", "/api/brand/offers", { kind: "rule", text: "Use the reference's music.", why: "From the study." });
+  const toast = page.getByRole("status").filter({ hasText: 'offers to save a rule ("Use the reference\'s music.")' });
+  await expect(toast).toBeVisible();
+  expect(await packNow()).toEqual(expect.objectContaining({ rules: ["End card holds 2.5 s."], motion: [] }));
+
+  // Look first opens the Brand page with both offers waiting.
+  await toast.getByRole("button", { name: "Look first" }).click();
+  await expect(page.locator(".boffer")).toHaveCount(2);
+  const motion = page.locator(".boffer").filter({ hasText: "Hold on the product" });
+  await expect(motion).toContainText("From the study's Pace.");
+
+  // Keep the motion rule; decline the rule.
+  await motion.getByRole("button", { name: "Keep" }).click();
+  await expect(page.getByRole("status")).toContainText("Saved to the brand pack");
+  await page.locator(".boffer").filter({ hasText: "the reference's music" }).getByRole("button", { name: "No thanks" }).click();
+  await expect(page.locator(".boffer")).toHaveCount(0);
+  await expect.poll(packNow).toEqual(expect.objectContaining({ rules: ["End card holds 2.5 s."], motion: ["Hold on the product two beats before the cut."] }));
 });

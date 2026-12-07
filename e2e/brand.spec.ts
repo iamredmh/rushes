@@ -113,6 +113,58 @@ test("a save offer waits with Keep, Look first and No thanks; Keep puts it in th
 });
 
 
+test("Settings › Brand packs: a kit of Lumen, imported after Lumen changed here, is a Clash; Add puts theirs beside, Undo takes it away", async ({ page, rushes }, info) => {
+  const dir = await writeFixturePack(rushes.root);
+  await page.goto(rushes.url);
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("button", { name: "Brand packs" }).click();
+
+  // Make a kit of Lumen: one file, downloaded.
+  const make = dialog.getByRole("region", { name: "Make a kit" });
+  await make.getByLabel("Kit name").fill("Studio kit");
+  await make.getByRole("checkbox", { name: "Lumen" }).check();
+  const [download] = await Promise.all([page.waitForEvent("download"), make.getByRole("button", { name: "Make kit" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.rushes-kit$/);
+  const kit = join(info.outputDir, download.suggestedFilename());
+  await download.saveAs(kit);
+
+  // Lumen changes here after the kit was made.
+  const ours = JSON.parse(await readFile(join(dir, "pack.json"), "utf8"));
+  ours.styles[0].rules = ["End card holds 3 s."];
+  await writeFile(join(dir, "pack.json"), JSON.stringify(ours));
+
+  // Import it: every item shown before anything changes. Lumen is a Clash, yours and theirs side by side, Skip chosen.
+  const imp = dialog.getByRole("region", { name: "Import a kit" });
+  await imp.getByLabel("Kit file").setInputFiles(kit);
+  const item = imp.locator(".kititem").filter({ hasText: "Lumen" });
+  await expect(item.locator(".kitst")).toHaveText("Clash");
+  await expect(item).toContainText("You have another pack by this name.");
+  await expect(item.locator(".kitdiff > div").first().locator("li.chg")).toContainText("Rule: End card holds 3 s.");
+  await expect(item.locator(".kitdiff > div").last().locator("li.chg")).toContainText("Rule: End card holds 2.5 s.");
+  const choice = item.getByRole("group", { name: "Lumen: what to do" });
+  await expect(choice.getByRole("button", { name: "Skip" })).toHaveAttribute("aria-pressed", "true");
+  expect(JSON.parse(await readFile(join(dir, "pack.json"), "utf8")).styles[0].rules).toEqual(["End card holds 3 s."]);
+
+  // Add: theirs lands beside ours, which is left as it is.
+  await choice.getByRole("button", { name: "Add" }).click();
+  await imp.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.locator(".toast").last()).toContainText("Imported 1 change. Undo is in Import history.");
+  await expect(dialog.locator(".setpacks")).toContainText("Lumen (Studio kit)");
+  const beside = join(dirname(dir), "lumen-2", "pack.json");
+  expect(JSON.parse(await readFile(beside, "utf8")).styles[0].rules).toEqual(["End card holds 2.5 s."]);
+  expect(JSON.parse(await readFile(join(dir, "pack.json"), "utf8")).styles[0].rules).toEqual(["End card holds 3 s."]);
+
+  // Import history: Undo takes the added pack away again.
+  const history = dialog.getByRole("region", { name: "Import history" });
+  await expect(history).toContainText("Studio kit");
+  await history.getByRole("button", { name: "Undo Lumen (Studio kit)" }).click();
+  await expect(page.locator(".toast").last()).toContainText("Undone");
+  await expect(history).toContainText("Undone");
+  await expect(dialog.locator(".setpacks")).not.toContainText("Lumen (Studio kit)");
+  await expect(readFile(beside, "utf8")).rejects.toThrow();
+});
+
 test("with no packs at all, Make a brand pack asks the name, takes a folder's logos, fonts and guidelines, and uses it", async ({ page, rushes }, info) => {
   // A brand folder as someone keeps one: two logos, a font, a guideline, and things Rushes leaves alone.
   const folder = join(info.outputDir, "Aster brand");
