@@ -68,6 +68,10 @@ moments he likes, keeps the agent's study of each one, and lets him play the ref
   - Actions: **Compare with the cut**, **Save as style…** (only when the project uses a brand pack), ⋯ (Rename, Films,
     Show in Finder, Remove).
 - The tab gets a dot while a study is being written. Key `4` opens it when Plan is showing.
+  - "Being written" starts when the agent reads the reference with `study` (its id), which the study prompt asks for.
+    The card says "Being studied…", the Study area says the agent is writing one, and it offers no second request.
+  - It ends when the study is written, when the desk's own agent turn it came in ends without one, or after 15 minutes
+    (an agent outside the desk that stopped leaves no other sign).
 
 ## §47.3 Measuring
 

@@ -187,7 +187,7 @@ The user keeps brand packs on their computer, outside every project: a brand's c
 Plan › References keeps the films this one should learn from: the file (copied into `.rushes/references/`), its link, what Rushes measured (length, shape, shot starts, cuts a minute, average and shortest shot, LUFS) and the moments the user pinned. `.rushes/references.json` holds them.
 
 - When a Send's prompt names references, read them with `rushes_get_references` (or `rushes refs`) before changing pace, type or motion. `shots` is a folder of one JPEG a shot.
-- Asked to study one, write `rushes_study_reference` with the sections Pace, Type, Motion, Colour and light, Sound, End card, What to take, What not to copy, naming the pins you used.
+- Asked to study one, read it with `rushes_get_references` passing `study` (its id; `rushes refs --study ID`), so the desk shows a study is being written, then write `rushes_study_reference` with the sections Pace, Type, Motion, Colour and light, Sound, End card, What to take, What not to copy, naming the pins you used.
 - Add one you were given or fetched with `rushes_add_reference` (`path`, or `url` for a link alone).
 - References are for study only: never use their footage, characters, exact layouts or music in the film.
 

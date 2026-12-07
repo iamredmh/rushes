@@ -71,7 +71,7 @@ export async function copyInReference(store: Store, src: string, init: { title: 
   await renameRetry(tmp, dest);
   const ref: Reference = {
     id, title: init.title, kind, file: relFile(id, ext), link: init.link, films: init.films, addedBy: init.by, addedAt: new Date().toISOString(),
-    bytes: info.size, upload: null, measuring: "waiting", measured: null, pins: [], study: null, history: [],
+    bytes: info.size, upload: null, measuring: "waiting", measured: null, pins: [], study: null, studying: null, history: [],
   };
   try {
     await store.update("references", (f) => {
@@ -93,7 +93,7 @@ export function startUpload(file: ReferencesFile, init: { title: string; name: s
   const ext = init.name.split(".").pop()!.toLowerCase();
   const ref: Reference = {
     id: newRefId(), title: init.title, kind, file: null, link: init.link, films: init.films, addedBy: "user", addedAt: new Date().toISOString(),
-    bytes: 0, upload: { size: init.size, received: 0, ext }, measuring: "none", measured: null, pins: [], study: null, history: [],
+    bytes: 0, upload: { size: init.size, received: 0, ext }, measuring: "none", measured: null, pins: [], study: null, studying: null, history: [],
   };
   file.refs.push(ref);
   return ref;

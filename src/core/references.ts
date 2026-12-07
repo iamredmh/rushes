@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { PIN_TEXT_MAX } from "./referenceText.js";
 
-export { PIN_TEXT_MAX, STUDY_SECTIONS, measuredLine, referencesLine, refsFor, studyPrompt } from "./referenceText.js";
+export { PIN_TEXT_MAX, STUDY_SECTIONS, STUDY_STALE_MS, measuredLine, referencesLine, refsFor, studyPrompt, studyingNow } from "./referenceText.js";
 
 export const REFS_MAX = 50;
 export const REFS_MAX_BYTES = 2 * 1024 * 1024 * 1024;
@@ -66,6 +66,11 @@ export const ReferenceSchema = z.looseObject({
   measured: MeasuredSchema.nullable().default(null),
   pins: z.array(PinSchema).max(200).default([]),
   study: StudySchema.nullable().default(null),
+  /**
+   * §47.2: a study being written. `since` is when the agent said it began (it read the reference with `study`); `batch`
+   * is the desk's request it came in, when the desk's own agent was on one, so the mark clears when that turn ends.
+   */
+  studying: z.object({ since: at, batch: z.string().max(32).nullable().default(null) }).nullable().default(null),
   /** Earlier studies, newest first (Study again keeps the old one here). */
   history: z.array(StudySchema).max(5).default([]),
 });

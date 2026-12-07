@@ -3,7 +3,7 @@
 // measured (one row of figures and a strip of one frame a shot), and the agent's study, or a button that asks for one.
 // References are for study only: nothing from them goes into the film, and the page says so.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { PIN_TEXT_MAX, measuredLine, studyPrompt } from "../../../src/core/referenceText.js";
+import { PIN_TEXT_MAX, measuredLine, studyPrompt, studyingNow } from "../../../src/core/referenceText.js";
 import { ApiError, api, projectId } from "../api.js";
 import { clock, typing } from "../lib.js";
 import type { Reference, Video } from "../types.js";
@@ -39,6 +39,7 @@ function cardState(r: Reference, sending: number | undefined): string {
   if (sending !== undefined) return `Adding… ${Math.round(sending * 100)}%`;
   if (r.upload) return "Not all here yet";
   if (r.measuring === "waiting" || r.measuring === "running") return "Measuring…";
+  if (studyingNow(r)) return "Being studied…";
   return r.study ? "Studied" : "Not studied yet";
 }
 
@@ -384,6 +385,13 @@ function RefMain({ r, film, films, branded, sending, toast }: { r: Reference; fi
 
       <div class="refstudy">
         <h4>Study</h4>
+        {/* §47.2: while the agent writes one, the page says so and offers no second request. */}
+        {studyingNow(r) && (
+          <p class="sub refstudying" role="status">
+            <span class="dot" aria-hidden="true" />
+            {`${agent.charAt(0).toUpperCase()}${agent.slice(1)} is writing ${r.study ? "a new study" : "a study"} of it now.`}
+          </p>
+        )}
         {r.study ? (
           <>
             <p class="sub">
@@ -399,7 +407,7 @@ function RefMain({ r, film, films, branded, sending, toast }: { r: Reference; fi
               ))}
             </dl>
             <div class="refask">
-              <AskAgent small quiet prompt={studyPrompt(r)} label={`a new study of ${r.title}`} video={film?.id ?? null} toast={toast} copyWords="Copy a Study again prompt" />
+              {!studyingNow(r) && <AskAgent small quiet prompt={studyPrompt(r)} label={`a new study of ${r.title}`} video={film?.id ?? null} toast={toast} copyWords="Copy a Study again prompt" />}
               {branded && (
                 <AskAgent
                   small
@@ -414,7 +422,7 @@ function RefMain({ r, film, films, branded, sending, toast }: { r: Reference; fi
             </div>
           </>
         ) : (
-          <>
+          !studyingNow(r) && <>
             <p class="sub">
               {r.upload || sending !== undefined
                 ? "Once the file is here, your agent can study it."

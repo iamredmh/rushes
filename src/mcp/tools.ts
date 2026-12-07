@@ -682,9 +682,18 @@ export function createMcpServer(ctx: ToolContext): McpServer {
       title: "Get the references",
       description:
         "The films the user wants this one to learn from (§47), for `film` (its own and the project-wide ones): each with its `file` (absolute path), `link`, what Rushes `measured` (length, shape, shot starts, cuts a minute, average and shortest shot, loudness), the moments the user `pins` (a word or two each: what they like), your `study` if you wrote one, and `shots`: a folder of one JPEG a shot, so you can look without video input. Read them before changing pace, type or motion. They are for study only: never use their footage, characters, exact layouts or music.",
-      inputSchema: { project, film: filmArg },
+      inputSchema: {
+        project,
+        film: filmArg,
+        study: z.string().min(1).max(32).optional().describe("A reference's id when you're about to write its study: the desk shows that a study is being written until you write it with rushes_study_reference."),
+      },
     },
-    safe(async ({ project, film }) => (await ctx.client(project)).get(`/api/references/agent${film ? `?video=${encodeURIComponent(film)}` : ""}`)),
+    safe(async ({ project, film, study }) => {
+      const q = new URLSearchParams();
+      if (film) q.set("video", film);
+      if (study) q.set("study", study);
+      return (await ctx.client(project)).get(`/api/references/agent${q.size ? `?${q}` : ""}`);
+    }),
   );
 
   server.registerTool(

@@ -1557,6 +1557,10 @@ a.rchip:hover { border-color: var(--accent); color: var(--text); }
 .refsecs dt { font-weight: 600; }
 .refsecs dd { margin: 2px 0 0; color: var(--text-2); white-space: pre-wrap; }
 .refask { display: flex; gap: 8px; flex-wrap: wrap; }
+/* §47.2: a study being written: the dot on References and the line on its page breathe, as the agent's busy mark does. */
+.prefs .dot, .refstudying .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--dot); animation: busy 0.9s ease-in-out infinite alternate; }
+.refstudying { display: flex; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .prefs .dot, .refstudying .dot { animation: none; } }
 .refonly { margin: 0; font-size: var(--t-small); color: var(--text-3); }
 @media (max-width: 900px) { .refs { grid-template-columns: 1fr; } .refcol { position: static; } }
 

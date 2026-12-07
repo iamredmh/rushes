@@ -1074,7 +1074,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       if (!link) throw new InvalidError("Give the reference a link or a file");
       const { result } = await store.update("references", (f) => {
         if (f.refs.length >= 50) throw new RushesError("A project keeps at most 50 references. Remove one first.", 409, "refs_full");
-        const r: Reference = { id: `ref_${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`, title, kind: "link", file: null, link, films, addedBy: who, addedAt: new Date().toISOString(), bytes: 0, upload: null, measuring: "none", measured: null, pins: [], study: null, history: [] };
+        const r: Reference = { id: `ref_${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`, title, kind: "link", file: null, link, films, addedBy: who, addedAt: new Date().toISOString(), bytes: 0, upload: null, measuring: "none", measured: null, pins: [], study: null, studying: null, history: [] };
         f.refs.push(r);
         return r;
       });
@@ -1151,6 +1151,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     const ref = await updateRef(c.req.param("id"), (r) => {
       if (r.study && who === "agent") r.history = [r.study, ...r.history].slice(0, 5);
       r.study = { by: who, at: new Date().toISOString(), sections: b.sections };
+      r.studying = null;
     });
     if (who === "agent") await log.add(() => lineEvent(`Reference studied: ${ref.title}`, "project"), "agent");
     return c.json({ ref });
@@ -1176,7 +1177,25 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return res;
   });
   // For the agent: each reference for the film with its absolute file path, figures, pins, study, and a frame a shot.
+  // §47.2: the desk's requests a study mark came with. When the agent's turn on one ends, its marks clear, written or not.
+  // Kept in memory: after a restart an old mark goes stale on its own (STUDY_STALE_MS).
+  const studyBatches = new Set<string>();
+  store.on("agent", (s: { batches?: string[] }) => {
+    const ended = [...studyBatches].filter((b) => !s.batches?.includes(b));
+    if (!ended.length) return;
+    for (const b of ended) studyBatches.delete(b);
+    void store.update("references", (f) => {
+      for (const r of f.refs) if (r.studying?.batch && ended.includes(r.studying.batch)) r.studying = null;
+    }).catch(() => undefined);
+  });
   app.get("/api/references/agent", async (c) => {
+    // `study`: the agent is about to write that reference's study, so the desk shows the dot until it does.
+    const study = c.req.query("study");
+    if (study) {
+      const batch = agent.status().batches[0] ?? null;
+      await updateRef(study, (r) => { r.studying = { since: new Date().toISOString(), batch }; });
+      if (batch) studyBatches.add(batch);
+    }
     const file = await store.read("references");
     const video = c.req.query("video");
     const film = video ? (chooseFilm(await store.read("project"), video)?.id ?? null) : null;

@@ -27,7 +27,7 @@ import { Picture } from "./Picture.js";
 import { Storyboard } from "./Storyboard.js";
 import { References } from "./References.js";
 import { Settings } from "./Settings.js";
-import { refsFor } from "../../../src/core/referenceText.js";
+import { refsFor, studyingNow } from "../../../src/core/referenceText.js";
 import { PLAN_PANEL_ID, PlanEmpty, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
 import { Script } from "./Script.js";
 import { VariantTab } from "./VariantTab.js";
@@ -1316,7 +1316,7 @@ export function App() {
 
         {place.workspace === "plan" && (
           <div class="rtabrow planrow">
-            <PlanSwitch rows={planRows} rules={rulesButton} refs={state.references === undefined ? null : { count: filmRefs.length, studying: false }} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
+            <PlanSwitch rows={planRows} rules={rulesButton} refs={state.references === undefined ? null : { count: filmRefs.length, studying: filmRefs.some((r) => studyingNow(r)) }} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
               {planning && fstate.build.ready && (
                 <div class="planready">
                   <span class="rd">

@@ -121,3 +121,30 @@ test("4 opens References when Plan is showing, and nowhere else", async ({ page,
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText("References (on Plan)");
 });
+
+test("while the agent writes a study, References has a dot and the page says so", async ({ page, rushes }) => {
+  await rushes.addCut();
+  const { ref } = await rushes.api("POST", "/api/references", { link: "https://www.example.com/launch" });
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await workspaceTab(page, "Plan").click();
+  await page.locator("#ptab-references").click();
+  const dot = page.locator("#ptab-references .dot");
+  const card = page.locator(".refcard").filter({ hasText: "example.com" });
+  await expect(card).toContainText("Not studied yet");
+  await expect(dot).toHaveCount(0);
+
+  // The agent reads it to study it: the dot, the card and the Study line show it, and nothing offers a second request.
+  await rushes.api("GET", `/api/references/agent?study=${ref.id}`);
+  await expect(dot).toBeVisible();
+  await expect(card).toContainText("Being studied…");
+  await expect(page.locator(".refstudying")).toContainText("writing a study of it now");
+  await expect(page.getByRole("button", { name: /Copy the study prompt|Send to/ })).toHaveCount(0);
+
+  // Written: the dot goes and the study shows.
+  await rushes.api("PUT", `/api/references/${ref.id}/study`, { sections: [{ head: "Pace", body: "Cuts on the beat." }] });
+  await expect(dot).toHaveCount(0);
+  await expect(card).toContainText("Studied");
+  await expect(page.locator(".refstudying")).toHaveCount(0);
+  await expect(page.locator(".refsecs")).toContainText("Cuts on the beat.");
+});

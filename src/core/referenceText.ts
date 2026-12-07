@@ -5,6 +5,14 @@ import type { Measured, Reference } from "./references.js";
 export const PIN_TEXT_MAX = 80;
 export const STUDY_SECTIONS = ["Pace", "Type", "Motion", "Colour and light", "Sound", "End card", "What to take", "What not to copy"] as const;
 
+/** A study mark older than this is taken as abandoned: an agent outside the desk that stopped leaves no other sign. */
+export const STUDY_STALE_MS = 15 * 60_000;
+
+/** §47.2: whether a study of the reference is being written now (the References button's dot). */
+export function studyingNow(r: Pick<Reference, "studying">, now = Date.now()): boolean {
+  return !!r.studying && now - Date.parse(r.studying.since) < STUDY_STALE_MS;
+}
+
 /** The references a film sees: its own and the project-wide ones. With no film, every one. */
 export function refsFor(refs: readonly Reference[], film: string | null): Reference[] {
   return film ? refs.filter((r) => r.films.length === 0 || r.films.includes(film)) : [...refs];
@@ -42,5 +50,5 @@ export function referencesLine(refs: readonly Reference[]): string {
 /** §47.5: what Ask the agent to study it sends: the reference, its pins, and the sections to write. */
 export function studyPrompt(r: Reference): string {
   const pins = r.pins.length ? ` The user pinned: ${r.pins.map((p) => `${p.t.toFixed(1)} s "${p.text || "this"}"`).join("; ")}.` : "";
-  return `Study the reference "${r.title}" (id ${r.id}) for this film. Read it with rushes_get_references: its file, its measured figures and one frame a shot.${pins} Then write your study with rushes_study_reference, in these sections: ${STUDY_SECTIONS.join(", ")}. "What to take" is instructions you can follow on this film; "What not to copy" covers anything that would make it a copy (their characters, exact layouts, music). Name the pins you used.`;
+  return `Study the reference "${r.title}" (id ${r.id}) for this film. Read it with rushes_get_references, passing study "${r.id}" so the desk shows you're writing it: its file, its measured figures and one frame a shot.${pins} Then write your study with rushes_study_reference, in these sections: ${STUDY_SECTIONS.join(", ")}. "What to take" is instructions you can follow on this film; "What not to copy" covers anything that would make it a copy (their characters, exact layouts, music). Name the pins you used.`;
 }

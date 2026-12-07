@@ -157,6 +157,7 @@ const OPTIONS = {
   from: { type: "string" },
   // §46.7: `kit make <file> --pack a,b [--rules]`, `kit import <file> [--yes]`.
   pack: { type: "string" },
+  study: { type: "string" },
   rules: { type: "boolean" },
   yes: { type: "boolean" },
   dir: { type: "string" },
@@ -759,7 +760,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
       }
       case "refs": {
         // §47: the project's references. A file is copied into the project; a url is kept as a link.
-        const refsUsage = "rushes refs [--film NAME] [--json] | rushes refs add <file|url> [--name TITLE] [--film NAME]";
+        const refsUsage = "rushes refs [--film NAME] [--study ID] [--json] | rushes refs add <file|url> [--name TITLE] [--film NAME]";
         const [what, arg] = rest;
         const c = await client();
         if (what === "add") {
@@ -771,7 +772,7 @@ export async function main(argv: string[], io: Io): Promise<number> {
           return 0;
         }
         if (what !== undefined) return usage(io, refsUsage);
-        const r = await c.get<{ refs: { id: string; title: string; file: string | null; link: string | null; measured: { line: string } | null; pins: { t: number; text: string }[]; study: unknown }[] }>(`/api/references/agent${o.film ? `?video=${encodeURIComponent(o.film)}` : ""}`);
+        const r = await c.get<{ refs: { id: string; title: string; file: string | null; link: string | null; measured: { line: string } | null; pins: { t: number; text: string }[]; study: unknown }[] }>(`/api/references/agent${refsQuery(o.film, o.study)}`);
         if (o.json) return io.out(JSON.stringify(r, null, 2)), 0;
         if (!r.refs.length) return io.out("No references yet."), 0;
         for (const x of r.refs) {
@@ -912,6 +913,14 @@ interface FoundRow {
   kind: string;
   score: number | null;
   reasons: string[];
+}
+
+/** `rushes refs`'s query: the film, and `--study ID` when the agent is about to write that reference's study (§47.2). */
+function refsQuery(film: string | undefined, study: string | undefined): string {
+  const q = new URLSearchParams();
+  if (film) q.set("video", film);
+  if (study) q.set("study", study);
+  return q.size ? `?${q}` : "";
 }
 
 function count(n: number, word: string): string {

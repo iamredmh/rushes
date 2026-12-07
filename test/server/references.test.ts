@@ -6,7 +6,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseSceneTimes, referencesLine, refsFor, shotFigures, measuredLine, cleanLink, type Reference } from "../../src/core/references.js";
+import { STUDY_STALE_MS, parseSceneTimes, referencesLine, refsFor, shotFigures, measuredLine, cleanLink, studyPrompt, studyingNow, type Reference } from "../../src/core/references.js";
 import { createApp } from "../../src/server/app.js";
 import { measureReference } from "../../src/server/references.js";
 import type { FfmpegRunner } from "../../src/server/proxy.js";
@@ -29,7 +29,7 @@ const fakeFfmpeg: FfmpegRunner = async (args, opts) => {
   return { code: 0, stderr: "" };
 };
 
-const ref = (over: Partial<Reference>): Reference => ({ id: "ref_aaaaaaaa", title: "A", kind: "link", file: null, link: null, films: [], addedBy: "user", addedAt: "", bytes: 0, upload: null, measuring: "none", measured: null, pins: [], study: null, history: [], ...over });
+const ref = (over: Partial<Reference>): Reference => ({ id: "ref_aaaaaaaa", title: "A", kind: "link", file: null, link: null, films: [], addedBy: "user", addedAt: "", bytes: 0, upload: null, measuring: "none", measured: null, pins: [], study: null, studying: null, history: [], ...over });
 
 describe("references, the pure parts", () => {
   it("reads shot starts from scene detection, dropping changes closer than a fifth of a second", () => {
@@ -58,9 +58,11 @@ describe("references, the pure parts", () => {
   });
 });
 
-async function setup() {
+async function setup(opts: { batches?: string[] } = {}) {
   const { store, root } = await tmpProject("film");
-  const app = createApp(store, { refsFfmpeg: fakeFfmpeg });
+  // The desk's agent, as far as references care: the requests it is on (§47.2's study mark notes the first).
+  const agentRun = opts.batches ? { status: () => ({ on: true, batches: opts.batches! }) } : undefined;
+  const app = createApp(store, { refsFfmpeg: fakeFfmpeg, ...(agentRun ? { agent: agentRun as never } : {}) });
   const id = ((await (await app.request("/api/health")).json()) as { id: string }).id;
   const send = async (who: "user" | "agent", method: string, path: string, json?: unknown) => {
     const headers: Record<string, string> = json === undefined ? {} : { "content-type": "application/json" };
@@ -162,4 +164,49 @@ describe.skipIf(!hasFfmpeg)("measuring with the real ffmpeg", () => {
     expect(m.duration).toBeCloseTo(3, 0);
     expect(m.lufs).toBeNull();
   }, 30_000);
+});
+
+describe("a study being written (§47.2)", () => {
+  it("is marked when the agent reads a reference to study it, and cleared when the study is written", async () => {
+    const { user, agent } = await setup();
+    const id = (await user("POST", "/api/references", { link: "https://www.example.com/film" })).json.ref.id;
+    const prompt = studyPrompt((await user("GET", "/api/references")).json.refs[0]);
+    expect(prompt).toContain(`passing study "${id}"`);
+    expect((await agent("GET", "/api/references/agent?study=ref_nothere")).status).toBe(404);
+    // Reading without `study` marks nothing.
+    await agent("GET", "/api/references/agent");
+    expect((await user("GET", "/api/references")).json.refs[0].studying).toBeNull();
+    expect((await agent("GET", `/api/references/agent?study=${id}`)).status).toBe(200);
+    const marked = (await user("GET", "/api/references")).json.refs[0] as Reference;
+    expect(marked.studying).toMatchObject({ batch: null });
+    expect(studyingNow(marked)).toBe(true);
+    await agent("PUT", `/api/references/${id}/study`, { sections: [{ head: "Pace", body: "Quick." }] });
+    const done = (await user("GET", "/api/references")).json.refs[0] as Reference;
+    expect(done.studying).toBeNull();
+    expect(done.study?.sections[0].head).toBe("Pace");
+  });
+
+  it("clears when the desk's turn it came in ends without a study", async () => {
+    const batches = ["b_4"];
+    const { store, user, agent } = await setup({ batches });
+    const id = (await user("POST", "/api/references", { link: "https://www.example.com/film" })).json.ref.id;
+    await agent("GET", `/api/references/agent?study=${id}`);
+    expect((await user("GET", "/api/references")).json.refs[0].studying).toMatchObject({ batch: "b_4" });
+    // Another request still running keeps it; b_4 ending clears it.
+    const status = (on: string[]) => ({ on: true, agent: null, phase: "working", batches: on, current: { note: null, doing: null }, asks: [], lines: [], error: null, session: null, conversation: null, asked: true, permissions: "ask", always: [] });
+    store.emit("agent", status(["b_4", "b_5"]));
+    await new Promise((ok) => setTimeout(ok, 30));
+    expect((await user("GET", "/api/references")).json.refs[0].studying).not.toBeNull();
+    store.emit("agent", status(["b_5"]));
+    for (let i = 0; i < 50 && (await user("GET", "/api/references")).json.refs[0].studying; i++) await new Promise((ok) => setTimeout(ok, 10));
+    expect((await user("GET", "/api/references")).json.refs[0].studying).toBeNull();
+  });
+
+  it("goes stale after a quarter of an hour, so an agent that stopped leaves no dot", () => {
+    const since = "2026-12-07T10:00:00.000Z";
+    const t = Date.parse(since);
+    expect(studyingNow({ studying: { since, batch: null } }, t + 60_000)).toBe(true);
+    expect(studyingNow({ studying: { since, batch: null } }, t + STUDY_STALE_MS)).toBe(false);
+    expect(studyingNow({ studying: null }, t)).toBe(false);
+  });
 });
