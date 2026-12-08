@@ -97,3 +97,19 @@ export function eventsUrl(): string {
   const id = projectId();
   return `/api/events${id ? `?project=${id}` : ""}`;
 }
+
+/** §44: saves a Booth take (the WAV itself as the body) as a voice read in the Booth round, made for `version`. */
+/** §44: saves a Booth take. `free`: read with the script only, so it isn't lined up with the picture. */
+export async function boothTake(video: string, version: string, from: number, line: number | null, wav: Uint8Array, free = false): Promise<{ lane: { id: string }; variant: { id: string; name: string } }> {
+  const id = projectId();
+  const qs = new URLSearchParams({ video, version, from: from.toFixed(3), ...(line === null ? {} : { line: String(line) }), ...(free ? { free: "1" } : {}) });
+  const res = await fetch(`/api/booth/takes?${qs}`, {
+    method: "POST",
+    headers: { "content-type": "audio/wav", ...(id ? { "x-rushes-project": id } : {}) },
+    body: wav as BodyInit,
+  });
+  const text = await res.text();
+  const json = text ? JSON.parse(text) : {};
+  if (!res.ok) throw new ApiError(res.status, json.error ?? "error", json.message ?? `Request failed (${res.status})`);
+  return json;
+}

@@ -32,6 +32,7 @@ import { PLAN_PANEL_ID, PlanEmpty, PlanSwitch, planTabId, type PlanTabRow } from
 import { Script } from "./Script.js";
 import { VariantTab } from "./VariantTab.js";
 import { Voice } from "./Voice.js";
+import { Booth } from "./Booth.js";
 import { Visuals } from "./Visuals.js";
 import { focusRow, useChangeLog } from "./ChangeLog.js";
 import { localStore, recall, remember, type JumpTarget } from "../changelog.js";
@@ -327,7 +328,8 @@ export function App() {
   /** The view in force, or null where there is none (no cut on screen, another tab, a narrow window). Read by the keys. */
   const dvRef = useRef<CutView | null>(null);
   // House rules has no notes panel (Red, 4 Dec 2026): it is full width.
-  const panelHere = !!stage && stage !== "rules" && stage !== "references" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
+  // §44: nor has the Booth: its notes are written on its takes in Voice.
+  const panelHere = !!stage && stage !== "rules" && stage !== "references" && stage !== "booth" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
   // §31.5: the "new" dot is the film's: its newest line among those its Activity shows, seen per film.
   const filmOnScreen = state?.project.videos.find((v) => v.id === videoId) ?? state?.project.videos.find(inPlay);
   const filmHead = filmOnScreen && state?.films?.[filmOnScreen.id] ? state.films[filmOnScreen.id].log : state?.log;
@@ -578,8 +580,8 @@ export function App() {
   // Leaving a view unmounts it, so a note in the making there (the same `pending` that holds the
   // film and New take) would be lost: refuse the switch instead, by click or by number key. A locked
   // tab always opens (§19.1): it shows its own page rather than a toast.
-  const show = (asked: Stage | "brief" | "storyboard" | "references" | "rules") => {
-    const s = deskView(asked) as Stage | "brief" | "storyboard" | "references" | "rules";
+  const show = (asked: Stage | "brief" | "storyboard" | "references" | "rules" | "booth") => {
+    const s = deskView(asked) as Stage | "brief" | "storyboard" | "references" | "rules" | "booth";
     if (pending && s !== stage) return toast("Add or clear your note first");
     setStage(s);
     setSent(null);
@@ -833,7 +835,7 @@ export function App() {
   const soundOnly = !version && (!!(filmUse?.voice || filmUse?.music || filmUse?.sfx) || mixNotes.length > 0) && (!!video || state.project.videos.length === 0);
   const timelineOpen = !!tab("picture")?.unlocked || soundOnly;
   const briefOpen = fstate.brief.exists || !!fstate.projectBrief?.exists;
-  const unlocked = stage === "rules" || stage === "references" ? true : stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : (tab(stage)?.unlocked ?? false);
+  const unlocked = stage === "rules" || stage === "references" ? true : stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : stage === "booth" ? timelineOpen && !!version : (tab(stage)?.unlocked ?? false);
   // §27: the Plan switch's pages, each with its tick and its dot, and the Plan workspace's tick (all three approved) and dot.
   const hasCut = !!tab("picture")?.unlocked;
   const progress = planProgress(fstate.brief, fstate.script.sections, fstate.storyboard);
@@ -915,7 +917,7 @@ export function App() {
     changeLog.setOpen(false);
     setReveal(true);
   };
-  const reviewRows: ReviewTabRow[] = REVIEW_TABS.map(({ view, label }) => ({
+  const reviewRows: ReviewTabRow[] = REVIEW_TABS.map<ReviewTabRow>(({ view, label }) => ({
     view,
     label,
     icon: STAGE_ICONS[view],
@@ -925,12 +927,14 @@ export function App() {
     // The timeline holds the mix's notes too (§27, 5.6).
     todo: (tab(view)?.todo ?? 0) + (view === "picture" ? (tab("mix")?.todo ?? 0) : 0),
   }));
+  // §44: the Booth, after Voice. It needs a cut to record against; its takes are counted on Voice, where they are reads.
+  reviewRows.splice(2, 0, { view: "booth", label: "Booth", icon: "mic", locked: !timelineOpen || !version, ask: "a cut to record against", takes: null, todo: 0 });
   // §27, 5.3: before there is anything to review (no cut, no takes), Review is the page that asks for cut 1, with no tabs.
   const reviewTabsShown = place.workspace === "review" && reviewRows.some((r) => !r.locked);
   // Theatre and Tracks need a cut and room, on the Timeline tab or (round 2, Red 4 Dec 2026) a sound's tab: elsewhere the
   // desk is as it always was.
   const soundTab = stage === "voice" || stage === "music" || stage === "sfx";
-  const dv: CutView | null = !!video && !!version && !panel.narrow && ((stage === "picture" && !soundOnly) || (soundTab && unlocked)) ? cutView.view : null;
+  const dv: CutView | null = !!video && !!version && !panel.narrow && ((stage === "picture" && !soundOnly) || (soundTab && unlocked) || stage === "booth") ? cutView.view : null;
   dvRef.current = dv;
   hasCutNow.current = !!video && !!version;
   pipHint.current = stage === "picture" && !cutView.pip;
@@ -969,7 +973,8 @@ export function App() {
       film: video?.id ?? null,
       notes: state.notes.notes,
       // The Change Log has no Brief or Storyboard area: a line added from either goes under Script, its neighbour in Plan.
-      stage: stage === "brief" || stage === "storyboard" || stage === "references" || stage === "rules" ? "script" : stage,
+      // §44: and none for the Booth: its takes are voice reads.
+      stage: stage === "brief" || stage === "storyboard" || stage === "references" || stage === "rules" ? "script" : stage === "booth" ? "voice" : stage,
       toast,
       onJump: (to) => {
         jump(to);
@@ -1274,7 +1279,7 @@ export function App() {
             <span><kbd>Shift</kbd> <kbd>P</kbd></span><span>Proxies on or off</span>
             <span><kbd>Shift</kbd> <kbd>1</kbd></span><span>Plan</span>
             <span><kbd>4</kbd></span><span>References (on Plan)</span>
-            <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>5</kbd></span><span>Review: Timeline, Voice, Music, Effects</span>
+            <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>6</kbd></span><span>Review: Timeline, Voice, Music, Effects, Booth</span>
             <span><kbd>Shift</kbd> <kbd>7</kbd> <kbd>8</kbd></span><span>Visuals, Assets</span>
             <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous or next film</span>
             <span><kbd>Shift</kbd> <kbd>S</kbd></span><span>Shelve or restore the film</span>
@@ -1331,7 +1336,7 @@ export function App() {
         )}
         {reviewTabsShown && (
           <div class="rtabrow">
-            <ReviewTabs rows={reviewRows} selected={stage} onPick={(v) => show(v as Stage)} />
+            <ReviewTabs rows={reviewRows} selected={stage} onPick={(v) => show(v as Stage | "booth")} />
           </div>
         )}
 
@@ -1387,7 +1392,7 @@ export function App() {
                 toast={toast}
               />,
             )
-          ) : !unlocked ? (
+          ) : !unlocked && stage !== "booth" ? (
             withPanel(<Locked tab={stage} projectName={state.project.name} filmName={video?.name ?? null} video={video?.id ?? null} found={state.found?.counts} onReview={openFound} toast={toast} paths={paths} />)
           ) : stage === "picture" && soundOnly ? (
             <NoCutTimeline
@@ -1494,6 +1499,16 @@ export function App() {
               clock={reviewClock}
               version={version ?? null}
             />
+          ) : stage === "booth" ? (
+            video && version && !video.shelved ? (
+              <Booth key={`booth-${video.id}`} state={fstate} video={video} version={version} view={dv ?? "cutting"} toast={toast} onChanged={() => void refresh()} />
+            ) : (
+              <div class="noslate">
+                <Icon name="mic" />
+                <h3>Booth</h3>
+                <p>{video?.shelved ? "This film is shelved. Restore it to record for it." : "The Booth records your voiceover against a cut. It opens once the film has one."}</p>
+              </div>
+            )
           ) : stage === "music" || stage === "sfx" ? (
             // Keyed by stage: each audio tab gets its own engine, disposed (and stopped) when you leave.
             <VariantTab

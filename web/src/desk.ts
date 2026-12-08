@@ -6,7 +6,7 @@ import type { PlanPage } from "./lib.js";
 import type { Batch, InUse, Lane, LaneStage, Note, PenColor, Stage, Variant, Video } from "./types.js";
 
 export type Workspace = "plan" | "review" | "visuals" | "assets";
-export type ReviewTab = "timeline" | "voice" | "music" | "sfx";
+export type ReviewTab = "timeline" | "voice" | "booth" | "music" | "sfx";
 /** The monitor's tool strip (§27, 5.4): one is active, Select unless a note, a range or a mark is under way. Grab is an action.
  *  Red, 4 Dec 2026: Point ("pin") drops a pin and Draw ("pen") draws freehand strokes on the picture. */
 export type Tool = "select" | "note" | "range" | "box" | "pin" | "pen" | "grab";
@@ -19,8 +19,8 @@ export function markHint(mark: "box" | "pin" | "pen", theatre: boolean): string 
   return theatre ? `${what} Panels go see-through as you pass over them.` : what;
 }
 
-/** Everything the desk can show: a stage, Assets, or one of the planning pages. */
-export type DeskView = Stage | "assets" | "brief" | "storyboard" | "references" | "rules";
+/** Everything the desk can show: a stage, Assets, one of the planning pages, or (§44) the Booth. */
+export type DeskView = Stage | "assets" | "brief" | "storyboard" | "references" | "rules" | "booth";
 type Use = NonNullable<InUse["voice"]>;
 
 /** The workspace a view is in, and its tab when that is Review. Picture and the mix are one timeline. */
@@ -33,6 +33,7 @@ export function deskPlace(view: DeskView): { workspace: Workspace; tab: ReviewTa
     case "rules":
       return { workspace: "plan", tab: null };
     case "voice":
+    case "booth":
     case "music":
     case "sfx":
       return { workspace: "review", tab: view };
@@ -45,7 +46,8 @@ export function deskPlace(view: DeskView): { workspace: Workspace; tab: ReviewTa
   }
 }
 
-const KEY_VIEWS: Record<string, DeskView> = { "2": "picture", "3": "voice", "4": "music", "5": "sfx", "6": "picture", "7": "visuals", "8": "assets" };
+// §44: 6, once Mix and then the timeline again, opens the Booth.
+const KEY_VIEWS: Record<string, DeskView> = { "2": "picture", "3": "voice", "4": "music", "5": "sfx", "6": "booth", "7": "visuals", "8": "assets" };
 
 /** What Shift and a number key opens (Red, 4 Dec 2026: the plain numbers pick the cut's views). They keep the places they had with eight tabs; 6, once Mix, is the timeline. */
 export function viewForKey(key: string, planLast: PlanPage): DeskView | null {

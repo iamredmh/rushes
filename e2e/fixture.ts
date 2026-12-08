@@ -489,7 +489,7 @@ export async function videoReady(page: Page): Promise<void> {
 // ---- the desk's places (§27): workspaces, Review's tabs, the film and the cut ----
 
 export type WorkspaceName = "Plan" | "Review" | "Visuals" | "Assets";
-export type ReviewTabName = "Timeline" | "Voice" | "Music" | "Effects";
+export type ReviewTabName = "Timeline" | "Voice" | "Booth" | "Music" | "Effects";
 
 /** A workspace's tab in the top bar (Plan's opens the Plan page last used). */
 export function workspaceTab(page: Page, name: WorkspaceName): Locator {

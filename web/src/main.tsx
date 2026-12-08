@@ -9,6 +9,7 @@ import "./styles.css";
 import "./changes.css";
 import "./cues.css";
 import "./desk.css";
+import "./booth.css";
 import "./agent.css";
 import { keepHereKey } from "./here.js";
 import { watchFocusOrigin } from "./lib.js";
