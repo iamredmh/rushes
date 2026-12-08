@@ -6,6 +6,7 @@ export type { Asset, AssetKind } from "../../src/server/assets.js";
 export type { ProxyEvent, ProxyJob } from "../../src/server/proxy.js";
 export type { FoundCounts, FoundSummary } from "../../src/server/found.js";
 export type { FoundKind } from "../../src/core/found.js";
+export type { Measured, Pin, Reference, Study } from "../../src/core/references.js";
 export type { LogLine, UndatedLine } from "../../src/core/logText.js";
 export type { LogView } from "../../src/core/log.js";
 export type { LogHead } from "../../src/server/logbook.js";
@@ -19,6 +20,8 @@ export type { AskChoice, PendingAsk } from "../../src/server/agent/broker.js";
 export type { SendHandOver } from "../../src/server/app.js";
 
 import type { BatchesFile, NotesFile, Picks, Project as StoredProject, Rule, Script, Version as StoredVersion, Video as StoredVideo, VisualsFile } from "../../src/core/schema.js";
+import type { BrandFill } from "../../src/core/brand.js";
+import type { Reference } from "../../src/core/references.js";
 import type { TabState } from "../../src/core/tabs.js";
 import type { ProxyJob } from "../../src/server/proxy.js";
 import type { FoundKind } from "../../src/core/found.js";
@@ -69,6 +72,44 @@ export interface State {
   films?: Record<string, FilmPlan>;
   /** §41: the project's house rules, offers included. Absent from a server older than house rules. */
   rules?: Rule[];
+  /** §46: the brand pack and style the project uses. Absent from an older server; null when brand.json can't be read. */
+  brand?: BrandState | null;
+  /** §47: every reference in the project. Absent from an older server; null when references.json can't be read. */
+  references?: Reference[] | null;
+}
+
+/** §46.3: the project's brand as the desk shows it. `rev` is the pack's, so the Brand page knows to fetch it again. */
+export interface BrandState {
+  pack: string | null;
+  style: string | null;
+  setBy: "user" | "agent" | null;
+  setAt: string | null;
+  /** Named, but this computer hasn't got the pack or style. */
+  missing: boolean;
+  label: string | null;
+  rev: number | null;
+  /** §46.4: pieces the agent offers to save to the pack, waiting on Keep or No thanks (absent from an older server). */
+  offers?: BrandOfferView[];
+  /** §46.6: the agent's proposal of colours, type and a first style for the project's pack, waiting on the user. */
+  fill?: BrandFill | null;
+}
+
+/** One save offer as the desk shows it. */
+export interface BrandOfferView {
+  id: string;
+  at: string;
+  pack: string;
+  style: string;
+  kind: "rule" | "motion" | "lowerThird" | "endCard" | "sound" | "example";
+  text: string | null;
+  file: string | null;
+  name: string | null;
+  db: number | null;
+  when: string | null;
+  holdSec: number | null;
+  why: string | null;
+  /** "an end card to Lumen · Demo video". */
+  label: string;
 }
 
 /** §31.5: what one film's desk shows of Plan and Review. */

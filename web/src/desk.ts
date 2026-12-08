@@ -20,7 +20,7 @@ export function markHint(mark: "box" | "pin" | "pen", theatre: boolean): string 
 }
 
 /** Everything the desk can show: a stage, Assets, one of the planning pages, or (§44) the Booth. */
-export type DeskView = Stage | "assets" | "brief" | "storyboard" | "rules" | "booth";
+export type DeskView = Stage | "assets" | "brief" | "storyboard" | "references" | "rules" | "booth";
 type Use = NonNullable<InUse["voice"]>;
 
 /** The workspace a view is in, and its tab when that is Review. Picture and the mix are one timeline. */
@@ -29,6 +29,7 @@ export function deskPlace(view: DeskView): { workspace: Workspace; tab: ReviewTa
     case "brief":
     case "script":
     case "storyboard":
+    case "references":
     case "rules":
       return { workspace: "plan", tab: null };
     case "voice":

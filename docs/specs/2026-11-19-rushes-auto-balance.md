@@ -2,7 +2,7 @@
 
 ## 29.1 The problem
 
-Takes arrive at whatever level their generator made them. Mix played each one as it came, plus a fader of −24 to +6 dB, so nothing checked the sounds against each other. On Red's Meet your agents mix (19 Nov 2026) the voice was clean, but the music sat 5 to 9 LU under it for most of the film and the effects about 20 dB under it: they couldn't be heard, and +6 dB couldn't bring them back. Red: the tracks need to be "registered against each other". With voice, the voice rings true and isn't drowned out. Without voice, the music holds a set level and the effects are audible, since they're there for a reason.
+Takes arrive at whatever level their generator made them. Mix played each one as it came, plus a fader of −24 to +6 dB, so nothing checked the sounds against each other. On one of Red's films (19 Nov 2026) the voice was clean, but the music sat 5 to 9 LU under it for most of the film and the effects about 20 dB under it: they couldn't be heard, and +6 dB couldn't bring them back. Red: the tracks need to be "registered against each other". With voice, the voice rings true and isn't drowned out. Without voice, the music holds a set level and the effects are audible, since they're there for a reason.
 
 ## 29.2 Decisions (Red, 19 Nov 2026)
 
@@ -19,7 +19,7 @@ The voice is the reference: its fader stays at 0.
 - **No clipping**: the balanced mix is measured once; if it would peak over −1 dBTP, every sound comes down by the overshoot together (voice included), to the 0.5 dB step.
 - Levels go on the fader's 0.5 dB step and are clamped to −24..+12. A sound that hits the end is reported: that take needs re-rendering at a different level.
 
-Calibrated by ear on Meet your agents: for the Sonnet variation bed and the louder soft-touch pass, the rule gives music +2.5 dB and effects +10 dB. Red had set +3.5 dB and settled on +10 dB.
+Calibrated by ear on one of Red's films: for the Sonnet variation bed and the louder soft-touch pass, the rule gives music +2.5 dB and effects +10 dB. Red had set +3.5 dB and settled on +10 dB.
 
 Spoken lines are frames within 20 LU of the voice's integrated loudness, joined across pauses of 0.4 s, at least 0.3 s long.
 

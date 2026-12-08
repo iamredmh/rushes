@@ -207,7 +207,7 @@ If your user asked you to use Rushes, do this:
 2. If it added anything, tell the user to restart the app (or start a new session) so the `rushes_*` tools load.
 3. From then on, follow [AGENTS.md](AGENTS.md). If the user wants a new film, start with **Starting a film** in AGENTS.md: plan it with them first, then build. Otherwise, in short: register what you made, call `rushes_open`, wait for the user to press **Send**, then `rushes_get_batch`, fix the notes, and `rushes_reply`.
 
-The MCP server has thirty tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_set_live`, `rushes_render`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`.
+The MCP server has thirty-nine tools: `rushes_open`, `rushes_status`, `rushes_desks`, `rushes_add_version`, `rushes_set_live`, `rushes_render`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_get_brand`, `rushes_list_brands`, `rushes_use_brand`, `rushes_save_to_brand`, `rushes_propose_brand`, `rushes_get_references`, `rushes_study_reference`, `rushes_add_reference`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`.
 
 If you can't run commands, give the user the matching line from **Manual setup** below.
 
@@ -279,6 +279,18 @@ npx -y rushes doctor --json   # the same checks as data
 ```
 
 Each check prints ✓ or ✗ with a plain fix, e.g. `✗ Claude Code — the Rushes MCP server isn't registered. Fix: rushes setup --only claude-code`. Doctor also lists ffmpeg, ffprobe and the browser Rushes renders pages with (Chrome, Edge or its own headless Chromium), each with where it comes from, or what went wrong fetching it. Only the Node version (and, inside a project, its files) has to pass; ffmpeg is recommended (proxies and loudness need it) but not required, and doctor warns when your ffmpeg was built without libx264, which proxies and the demo encode with. Run it from inside a project folder to add file, server and disk checks. Agents get the same checks from the `rushes_doctor` tool.
+
+### Your desks, and your other computers
+
+The project's name at the top left opens the Desks menu: every project this computer has opened, running or not. Open one, start one, stop one. `rushes desks` lists the same in a terminal.
+
+To reach the projects on your other computers (open the Mac mini's from your MacBook, with Send to AI running where the files are), turn on **Settings › Other computers**. It uses your own Tailscale account: Rushes fetches a small link helper once (about 20 MB, checked against the release's SHA-256 list), you sign in to Tailscale in the browser, and each of your computers with it turned on shows up in the Desks menu. Only computers signed in as you are let in; a shared tailnet's other people aren't. Tick **Keep it running at login** on a computer you want to start desks on while you're away from it.
+
+```bash
+npx -y rushes link on         # the same from a terminal: fetch, start, and print the sign-in link
+npx -y rushes link status     # linked as what, and your other computers
+npx -y rushes link off        # sign this computer out and stop the helper
+```
 
 ## Shortcuts
 

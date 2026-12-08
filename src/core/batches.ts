@@ -57,6 +57,8 @@ export function createBatch(
       : buildWidePrompt(ctx.project, id, notes, sections.length, film),
     ...(film ? { video: film } : {}),
   };
+  // §47.6: notes left with a reference beside the cut say so.
+  if (notes.some((n) => n.beside)) batch.prompt += "\nNotes with `beside` were left with a reference playing beside the cut: compare with that reference at that time (rushes_get_references) before fixing them.";
   ctx.batches.batches.push(batch);
   return batch;
 }

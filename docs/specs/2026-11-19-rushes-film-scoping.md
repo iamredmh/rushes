@@ -2,7 +2,7 @@
 
 ## 31.1 The problem
 
-On Red's Caffeine project (two films: Meet your agents, Five views; 19 Nov 2026), Plan › Script on Five views showed Meet your agents' script. An audit found the same leak on most surfaces: there is one `script.json`, one `brief.md` and one `storyboard.md` per project; the Assets tab ignores the film in the top bar; Send to AI sends every film's notes; the Activity dot, the Review tab to-do dots and the Plan overview count every film; notes, takes and files with no film show on every film (notes) or on none (takes); and the API and MCP tools that list notes, the log, assets and the script take no film.
+On one of Red's projects (two films: Launch film, Five views; 19 Nov 2026), Plan › Script on Five views showed Launch film's script. An audit found the same leak on most surfaces: there is one `script.json`, one `brief.md` and one `storyboard.md` per project; the Assets tab ignores the film in the top bar; Send to AI sends every film's notes; the Activity dot, the Review tab to-do dots and the Plan overview count every film; notes, takes and files with no film show on every film (notes) or on none (takes); and the API and MCP tools that list notes, the log, assets and the script take no film.
 
 ## 31.2 Decision (Red, 19 Nov 2026)
 

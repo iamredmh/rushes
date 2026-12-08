@@ -2,7 +2,7 @@ import { renameRetry } from "../core/fsRetry.js";
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
-import type { Store, ChangeEvent } from "../core/store.js";
+import { RUSHES_DIR, type Store, type ChangeEvent } from "../core/store.js";
 import { RushesError, InvalidError, NotFoundError } from "../core/errors.js";
 import { hostname } from "node:os";
 import { addFile, addFormat, addVariant, addVersion, ensureProjectIdOnce, inPlay, lockPicture, noteInPlay, resolveCut, resolveVideo, setShots, setVariantFilms, shelveFilm, shotAt } from "../core/project.js";
@@ -23,15 +23,17 @@ import { shotNoteLabel, shotNoteWhere } from "../core/shotNotes.js";
 import { filmKey, recordVersion, shownVersions } from "../core/scriptVersions.js";
 import { fromManifestPath, toManifestPath } from "../core/paths.js";
 import { cloudBase, registerShareRoutes } from "./shares.js";
+import { forgetComputer, linkIsOn, linkOff, linkOn, linkState, openRemoteDesk, otherComputers, removeHelper, serviceOff, setLinkService, stopRemoteDesk } from "./link.js";
+import type { Runner } from "./linkService.js";
 import { AUDIO_FORMATS, PROBE_TIMEOUT_MS, VIDEO_EXT, giveUpAfter, probe, probeVideo, videoGaveUp, type VideoProbe, type VideoProber } from "../core/media.js";
-import { PROXY_PATH, ProxyJobs, type ProxyEvent, type ProxyJob } from "./proxy.js";
+import { PROXY_PATH, ProxyJobs, type FfmpegRunner, type ProxyEvent, type ProxyJob } from "./proxy.js";
 import { ladderOrder, missingPresets, proxyList } from "../core/proxyPresets.js";
 import { PeakJobs } from "./peaks.js";
 import { ShotThumbs, thumbTime } from "./thumbs.js";
-import { lstat, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { lstat, mkdir, open as openFile, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { basename, dirname, extname, join, relative } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GRAB_PATH, OUTSIDE_CUT_EXT, OUTSIDE_MEDIA_EXT, SCREENSHOT_PATH, contentDisposition, contentType, cutOnlyFiles, foundMediaFile, inside, isInlineSafeType, mediaSecurityHeaders, registeredMedia, sendFile, servableFile } from "./files.js";
 import { BRING_IN_MAX, FoundScanner, type BringInFailure, type BringInKind, ffprobeDuration, foundAnnouncer, type FoundEntry } from "./found.js";
@@ -52,7 +54,7 @@ import type { StoryboardService } from "./storyboard.js";
 import { slugify, uniqueId } from "../core/ids.js";
 import { buildState, planWarning } from "../core/plan.js";
 import {
-  broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, noteRemovedEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
+  brandEvent, broughtInEvent, cutEvent, fileEvent, filmEvent, formatEvent, lineEvent, lockEvent, noteRemovedEvent, notesSentEvent, picksEvent, repliesEvent, ruleEvent, scriptEvent, sentBackEvent, takeEvent, variantEvent, variantFilmsEvent, visualEvent,
 } from "../core/logEvents.js";
 import { LOG_AREAS, LOG_MAX, changeLogFileName, logText, recentChanges } from "../core/logText.js";
 import { defaultRunner, measureMix, type LoudnessRunner } from "./loudness.js";
@@ -72,6 +74,13 @@ import { adoptAgentDefaultsOnce, rememberDefault } from "./agent/setupOnce.js";
 import { notifyWhenWaiting, osNotifier, type Notifier } from "./agent/notify.js";
 
 import { VERSION } from "../version.js";
+import { deskRunning, forgetDesk, listDesks } from "./desks.js";
+import { KIT_EXT, importKit, makeKit, planKit, readHistory, undoKitChanges } from "./kits.js";
+import { addPackFile, brandForAgent, brandForPrompt, declineFill, declineOffer, keepFill, makePack, packForAgent, proposeFill, readFill, slugOf, keepOffer, listPacks, offerFilePath, offerToBrand, packSummary, projectBrand, readPack, realPackFile, setProjectBrand, writePack } from "./brands.js";
+import { BRAND_DESK_FILE_MAX, BRAND_OFFER_KINDS, BrandFillInputSchema, BrandFillKeepSchema, fillWords, brandLabel, brandRules, offerLabel } from "../core/brand.js";
+import { PIN_TEXT_MAX, cleanLink, measuredLine, referencesLine, refsFor, studyPrompt, type Reference } from "../core/references.js";
+import { CHUNK_MAX_BYTES, RefMeasurer, allShotFrames, copyInReference, newPinId, refFilePath, removeRefFiles, shotFrame, startUpload, usage as refsUsage, writeChunk } from "./references.js";
+import { ensureServer } from "../mcp/ensure.js";
 
 /** Red, 5 Dec 2026: a rule counts only the notes still on the desk; a removed note leaves its rule standing, one fewer. */
 function liveFrom<R extends { from: string[] }>(rules: R[], notes: { id: string }[]): R[] {
@@ -133,6 +142,8 @@ const NewNoteBody = z.object({
   guest: GuestSchema.nullish(),
   // §42.3: made on the Live preview.
   live: z.boolean().optional(),
+  // §47.6: the reference beside the cut, and where it was; the server stamps its title.
+  beside: z.object({ ref: z.string().max(40), t: t }).nullish(),
 });
 
 // §25.5: a new visual (a name) or a new version of one (a visual), with the pages that are new or changed.
@@ -445,6 +456,10 @@ export interface AppOptions {
   webDir?: string;
   /** Called after POST /api/shutdown has replied. */
   onShutdown?: () => void;
+  /** §45.1: starts another project's desk and gives its address. Defaults to a background server, as MCP starts one. */
+  startDesk?: (root: string) => Promise<string>;
+  /** §45.2: runs launchctl or systemctl for the login service (tests stand in). */
+  serviceRunner?: Runner;
   /**
    * The project's id, already ensured. `startServer` sets this on the same options object it
    * passed in, as soon as it has won the project's lock and ensured the id, so every request
@@ -463,6 +478,8 @@ export interface AppOptions {
   open?: Opener;
   /** Runs ffmpeg for POST /api/mix/loudness. Defaults to a real ffmpeg spawn. Tests inject a fake. */
   loudnessRunner?: LoudnessRunner;
+  /** §47.3: runs ffmpeg to measure references and make their shot frames. Tests inject a fake. */
+  refsFfmpeg?: FfmpegRunner;
   /** Kills a loudness ffmpeg run after this many ms, returning 504. Defaults to 60s; tests set it low. */
   loudnessTimeoutMs?: number;
   /**
@@ -1064,6 +1081,518 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
     return c.json(c.req.query("test") === "1" ? { ...health, sse: streams } : health);
   });
 
+  // §46.4 + §47.4: what follows the house rules on Send and Plan requests: the brand style's rules (numbered with them),
+  // the brand line, and the line naming the film's references. Anything that can't be read adds nothing.
+  const promptExtras = async (film: string | null) => {
+    const brand = await brandForPrompt(store);
+    const refs = await store.read("references").then((f) => referencesLine(refsFor(f.refs, film))).catch(() => "");
+    return { rules: brand.rules, line: [brand.line, refs].filter(Boolean).join("\n\n") };
+  };
+  // ---- §47: references ----
+  // Films this one learns from. The user adds them on the desk (a file sent in pieces, or a link) and pins moments; the
+  // agent adds one it fetched (by path), reads them all, and writes its study. Removing one is the user's.
+  const measurer = new RefMeasurer(store, opts.refsFfmpeg);
+  void measurer.kick();
+  const refOf = async (id: string) => {
+    const r = (await store.read("references")).refs.find((x) => x.id === id);
+    if (!r) throw new NotFoundError("reference", id);
+    return r;
+  };
+  const refFilms = async (films: string[] | undefined) => {
+    if (!films?.length) return [];
+    const project = await store.read("project");
+    return films.map((f) => chooseFilm(project, f)!.id);
+  };
+  const updateRef = async (id: string, change: (r: Reference) => void) => {
+    const { data } = await store.update("references", (f) => {
+      const r = f.refs.find((x) => x.id === id);
+      if (!r) throw new NotFoundError("reference", id);
+      change(r);
+    });
+    return data.refs.find((x) => x.id === id)!;
+  };
+  app.get("/api/references", async (c) => {
+    const file = await store.read("references");
+    const video = c.req.query("video");
+    const film = video ? (chooseFilm(await store.read("project"), video)?.id ?? null) : null;
+    return c.json({ refs: refsFor(file.refs, film), usage: refsUsage(file) });
+  });
+  // A link alone, or a file the desk is about to send (name and size): the reference is made now.
+  app.post("/api/references", async (c) => {
+    const b = await body(c, z.object({ title: z.string().max(200).optional(), link: z.string().max(2000).optional(), name: z.string().max(300).optional(), size: z.number().int().positive().optional(), films: z.array(z.string().max(64)).max(100).optional() }));
+    const who = by(c) === "user" ? "user" : "agent";
+    const link = cleanLink(b.link);
+    if (b.link && !link) throw new InvalidError("A reference's link starts with http:// or https://");
+    const films = await refFilms(b.films);
+    const title = (b.title?.trim() || (b.name ? b.name.replace(/\.[^.]+$/, "") : link ? new URL(link).hostname.replace(/^www\./, "") : "")).slice(0, 200);
+    if (!title) throw new InvalidError("Give the reference a title, a link or a file");
+    let ref: Reference;
+    if (b.name && b.size) {
+      if (who !== "user") throw new RushesError("The agent adds a file by its path, with rushes_add_reference.", 403, "user_only");
+      const { result } = await store.update("references", (f) => startUpload(f, { title, name: b.name!, size: b.size!, films, link }));
+      ref = result;
+    } else {
+      if (!link) throw new InvalidError("Give the reference a link or a file");
+      const { result } = await store.update("references", (f) => {
+        if (f.refs.length >= 50) throw new RushesError("A project keeps at most 50 references. Remove one first.", 409, "refs_full");
+        const r: Reference = { id: `ref_${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`, title, kind: "link", file: null, link, films, addedBy: who, addedAt: new Date().toISOString(), bytes: 0, upload: null, measuring: "none", measured: null, pins: [], study: null, studying: null, history: [] };
+        f.refs.push(r);
+        return r;
+      });
+      ref = result;
+    }
+    await log.add(() => lineEvent(`Reference added: ${ref.title}`, "project"), who);
+    return c.json({ ref, chunk: CHUNK_MAX_BYTES }, 201);
+  });
+  app.post("/api/references/:id/bytes", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the desk sends a reference's file.", 403, "user_only");
+    const b = await body(c, z.object({ offset: z.number().int().nonnegative(), data: z.string().max(Math.ceil(CHUNK_MAX_BYTES / 3) * 4 + 4) }));
+    const r = await writeChunk(store, c.req.param("id"), b.offset, Buffer.from(b.data, "base64"));
+    if (r.done) void measurer.kick();
+    return c.json(r);
+  });
+  // The agent's own file (absolute, or in the project), copied in.
+  app.post("/api/references/add-file", async (c) => {
+    const b = await body(c, z.object({ path: z.string().min(1).max(4096), title: z.string().max(200).optional(), link: z.string().max(2000).optional(), films: z.array(z.string().max(64)).max(100).optional() }));
+    const who = by(c) === "user" ? "user" : "agent";
+    const title = (b.title?.trim() || basename(b.path).replace(/\.[^.]+$/, "")).slice(0, 200) || "Reference";
+    const ref = await copyInReference(store, b.path, { title, films: await refFilms(b.films), link: cleanLink(b.link), by: who });
+    await log.add(() => lineEvent(`Reference added: ${ref.title}`, "project"), who);
+    void measurer.kick();
+    return c.json({ ref }, 201);
+  });
+  app.patch("/api/references/:id", async (c) => {
+    const b = await body(c, z.object({ title: z.string().trim().min(1).max(200).optional(), link: z.string().max(2000).nullable().optional(), films: z.array(z.string().max(64)).max(100).optional() }));
+    const films = b.films ? await refFilms(b.films) : undefined;
+    const ref = await updateRef(c.req.param("id"), (r) => {
+      if (b.title) r.title = b.title;
+      if (b.link !== undefined) r.link = cleanLink(b.link);
+      if (films) r.films = films;
+    });
+    return c.json({ ref });
+  });
+  app.delete("/api/references/:id", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the user can remove a reference.", 403, "user_only");
+    const ref = await refOf(c.req.param("id"));
+    await store.update("references", (f) => { f.refs = f.refs.filter((x) => x.id !== ref.id); });
+    await removeRefFiles(store.root, ref);
+    await log.add(() => lineEvent(`Reference removed: ${ref.title}`, "project"), "user");
+    return c.json({ ok: true });
+  });
+  // Pins: moments the user likes, a word or two each (M on the page).
+  app.post("/api/references/:id/pins", async (c) => {
+    const b = await body(c, z.object({ t: z.number().nonnegative().max(86_400), text: z.string().max(PIN_TEXT_MAX).optional() }));
+    const who = by(c) === "user" ? "user" : "agent";
+    let pin!: Reference["pins"][number];
+    await updateRef(c.req.param("id"), (r) => {
+      pin = { id: newPinId(), t: Math.round(b.t * 100) / 100, text: (b.text ?? "").trim(), by: who, at: new Date().toISOString() };
+      r.pins = [...r.pins, pin].sort((x, y) => x.t - y.t);
+    });
+    return c.json({ pin }, 201);
+  });
+  app.patch("/api/references/:id/pins/:pin", async (c) => {
+    const b = await body(c, z.object({ t: z.number().nonnegative().max(86_400).optional(), text: z.string().max(PIN_TEXT_MAX).optional() }));
+    const ref = await updateRef(c.req.param("id"), (r) => {
+      const p = r.pins.find((x) => x.id === c.req.param("pin"));
+      if (!p) throw new NotFoundError("pin", c.req.param("pin"));
+      if (b.t !== undefined) p.t = Math.round(b.t * 100) / 100;
+      if (b.text !== undefined) p.text = b.text.trim();
+      r.pins.sort((x, y) => x.t - y.t);
+    });
+    return c.json({ ref });
+  });
+  app.delete("/api/references/:id/pins/:pin", async (c) => {
+    const ref = await updateRef(c.req.param("id"), (r) => { r.pins = r.pins.filter((x) => x.id !== c.req.param("pin")); });
+    return c.json({ ref });
+  });
+  // The study: the agent writes it (rushes_study_reference); the user may edit any section. Study again keeps the old one.
+  app.put("/api/references/:id/study", async (c) => {
+    const b = await body(c, z.object({ sections: z.array(z.object({ head: z.string().trim().min(1).max(60), body: z.string().trim().max(4000) })).min(1).max(20) }));
+    const who = by(c) === "user" ? "user" : "agent";
+    const ref = await updateRef(c.req.param("id"), (r) => {
+      if (r.study && who === "agent") r.history = [r.study, ...r.history].slice(0, 5);
+      r.study = { by: who, at: new Date().toISOString(), sections: b.sections };
+      r.studying = null;
+    });
+    if (who === "agent") await log.add(() => lineEvent(`Reference studied: ${ref.title}`, "project"), "agent");
+    return c.json({ ref });
+  });
+  // What Ask the agent to study it sends (the page posts it to /api/agent/ask, or copies it).
+  app.get("/api/references/:id/study-prompt", async (c) => c.json({ prompt: studyPrompt(await refOf(c.req.param("id"))) }));
+  app.get("/api/references/:id/file", async (c) => {
+    const ref = await refOf(c.req.param("id"));
+    const abs = await refFilePath(store.root, ref);
+    const type = contentType(abs);
+    const res = await sendFile(abs, c.req.header("range"), isInlineSafeType(type) ? type : "application/octet-stream");
+    res.headers.set("cross-origin-resource-policy", "same-origin");
+    for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
+    return res;
+  });
+  app.get("/api/references/:id/shots/:n", async (c) => {
+    const ref = await refOf(c.req.param("id"));
+    const file = await shotFrame(store.root, ref, Number(c.req.param("n")), opts.refsFfmpeg);
+    if (!file) throw new NotFoundError("shot", c.req.param("n"));
+    const res = await sendFile(file, undefined, "image/jpeg");
+    for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
+    res.headers.set("cache-control", "private, max-age=3600");
+    return res;
+  });
+  // For the agent: each reference for the film with its absolute file path, figures, pins, study, and a frame a shot.
+  // §47.2: the desk's requests a study mark came with. When the agent's turn on one ends, its marks clear, written or not.
+  // Kept in memory: after a restart an old mark goes stale on its own (STUDY_STALE_MS).
+  const studyBatches = new Set<string>();
+  store.on("agent", (s: { batches?: string[] }) => {
+    const ended = [...studyBatches].filter((b) => !s.batches?.includes(b));
+    if (!ended.length) return;
+    for (const b of ended) studyBatches.delete(b);
+    void store.update("references", (f) => {
+      for (const r of f.refs) if (r.studying?.batch && ended.includes(r.studying.batch)) r.studying = null;
+    }).catch(() => undefined);
+  });
+  app.get("/api/references/agent", async (c) => {
+    // `study`: the agent is about to write that reference's study, so the desk shows the dot until it does.
+    const study = c.req.query("study");
+    if (study) {
+      const batch = agent.status().batches[0] ?? null;
+      await updateRef(study, (r) => { r.studying = { since: new Date().toISOString(), batch }; });
+      if (batch) studyBatches.add(batch);
+    }
+    const file = await store.read("references");
+    const video = c.req.query("video");
+    const film = video ? (chooseFilm(await store.read("project"), video)?.id ?? null) : null;
+    const refs = await Promise.all(refsFor(file.refs, film).map(async (r) => ({
+      id: r.id, title: r.title, kind: r.kind, link: r.link, films: r.films.length ? r.films : "every film",
+      file: r.file ? await refFilePath(store.root, r).catch(() => null) : null,
+      uploading: !!r.upload, measuring: r.measuring,
+      measured: r.measured ? { ...r.measured, line: measuredLine(r.measured) } : null,
+      pins: r.pins.map((p) => ({ id: p.id, t: p.t, text: p.text, by: p.by })),
+      study: r.study,
+      shots: r.measured?.shots.length ? await allShotFrames(store.root, r, opts.refsFfmpeg).catch(() => null) : null,
+    })));
+    return c.json({ refs, note: "References are for study only: never use their footage, characters, exact layouts or music in the film." });
+  });
+
+  // §46: the project's brand pack and style. The packs are the user's, outside the project; the project names one in
+  // .rushes/brand.json. Setting it isn't a permission, so the agent may (Red, 6 Dec 2026: name the brand and the project
+  // loads its pack); the desk says so and the Activity line names who.
+  // What the desk shows of the brand in every state: the names, who set it, and the pack's rev (the Brand page refetches
+  // the pack when it moves). A brand.json that can't be read is no brand.
+  // §47: every reference in the project (the desk shows the selected film's and the project-wide ones). Null when
+  // references.json can't be read, so the rest of the state still arrives.
+  const refsState = async () => {
+    try {
+      return (await store.read("references")).refs;
+    } catch {
+      return null;
+    }
+  };
+  const brandState = async () => {
+    const b = await projectBrand(store).catch(() => null);
+    if (!b) return null;
+    const offers = ((await store.read("brand").catch(() => null))?.offers ?? []).map((o) => ({ ...o, label: offerLabel(o, b.found ? brandLabel({ pack: b.found.pack, style: b.found.pack.styles.find((x) => x.slug === o.style) ?? null }) : o.pack) }));
+    const fill = b.found ? await readFill(b.found.pack.slug) : null;
+    return { pack: b.pack, style: b.style, setBy: b.setBy, setAt: b.setAt, missing: b.missing, label: b.found ? brandLabel(b.found) : null, rev: b.found?.pack.rev ?? null, offers, fill };
+  };
+  // §46.4: save offers. The agent offers (rushes_save_to_brand); the desk keeps or declines, the user's alone (R8).
+  app.post("/api/brand/offers", async (c) => {
+    const b = await body(c, z.object({
+      kind: z.enum(BRAND_OFFER_KINDS),
+      style: z.string().max(64).nullable().optional(),
+      text: z.string().max(300).nullable().optional(),
+      path: z.string().max(2000).nullable().optional(),
+      db: z.number().min(-60).max(12).nullable().optional(),
+      when: z.string().max(120).nullable().optional(),
+      holdSec: z.number().positive().max(30).nullable().optional(),
+      why: z.string().max(300).nullable().optional(),
+    }));
+    const who = by(c) === "user" ? "user" : "agent";
+    const { offer, label } = await offerToBrand(store, b);
+    await log.add(() => lineEvent(`Offered to save ${label}`, "project"), who);
+    return c.json({ offer, label, note: "It waits on the desk until the user keeps it or says no. Nothing in the pack changes before that." }, 201);
+  });
+  const offerUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user can keep or decline a brand offer.", 403, "user_only");
+  };
+  app.post("/api/brand/offers/:id/keep", async (c) => {
+    offerUser(c);
+    const { label } = await keepOffer(store, c.req.param("id") ?? "");
+    await log.add(() => lineEvent(`Saved ${label}`, "project"), "user");
+    return c.json({ ok: true, label });
+  });
+  app.post("/api/brand/offers/:id/decline", async (c) => {
+    offerUser(c);
+    const { label } = await declineOffer(store, c.req.param("id") ?? "");
+    await log.add(() => lineEvent(`Declined saving ${label}`, "project"), "user");
+    return c.json({ ok: true, label });
+  });
+  app.get("/api/brand/offers/:id/file", async (c) => {
+    const offer = (await store.read("brand")).offers.find((o) => o.id === c.req.param("id"));
+    const file = offer ? offerFilePath(store.root, offer) : null;
+    if (!offer || !file || !existsSync(file)) throw new NotFoundError("brand offer file", c.req.param("id") ?? "");
+    const type = contentType(file);
+    const inlineSafe = isInlineSafeType(type) || /^image\/svg\+xml/.test(type);
+    const res = await sendFile(file, c.req.header("range"), inlineSafe ? type : "application/octet-stream");
+    res.headers.set("cross-origin-resource-policy", "same-origin");
+    for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
+    return res;
+  });
+  // §46.5: the user edits a style's words on the Brand page (rules, motion rules, hold times, levels). The user's alone
+  // (R8): a pack is the user's own file, outside every project; the agent offers changes instead (§46.4, later).
+  app.patch("/api/brands/:pack/styles/:style", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the user can change a brand pack.", 403, "user_only");
+    const b = await body(c, z.object({
+      rules: z.array(z.string().max(300)).max(50).optional(),
+      motion: z.array(z.string().max(300)).max(50).optional(),
+      lowerThirdHoldSec: z.number().positive().max(30).optional(),
+      endCardHoldSec: z.number().positive().max(30).optional(),
+      sounds: z.array(z.object({ file: z.string().max(300), db: z.number().min(-60).max(12) })).max(50).optional(),
+    }));
+    const pack = await readPack(c.req.param("pack"));
+    if (!pack) throw new NotFoundError("brand pack", c.req.param("pack"));
+    const style = pack.styles.find((x) => x.slug === c.req.param("style"));
+    if (!style) throw new NotFoundError(`style of ${pack.name}`, c.req.param("style"));
+    const clean = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean);
+    if (b.rules) style.rules = clean(b.rules);
+    if (b.motion) style.motion = clean(b.motion);
+    if (b.lowerThirdHoldSec !== undefined && style.lowerThird) style.lowerThird.holdSec = b.lowerThirdHoldSec;
+    if (b.endCardHoldSec !== undefined && style.endCard) style.endCard.holdSec = b.endCardHoldSec;
+    for (const s of b.sounds ?? []) {
+      const sound = style.sounds.find((x) => x.file === s.file);
+      if (sound) sound.db = s.db;
+    }
+    const saved = await writePack(pack);
+    // Every project on the pack hears of it when its desk next reads the state; this one says so now.
+    await log.add(() => lineEvent(`Brand pack ${saved.name} changed: ${style.name}`, "project"), "user");
+    return c.json({ pack: saved });
+  });
+  app.get("/api/brand", async (c) => {
+    const b = await projectBrand(store);
+    return c.json({ ...b, label: b.found ? brandLabel(b.found) : null, rules: brandRules(b) });
+  });
+  app.put("/api/brand", async (c) => {
+    const b = await body(c, z.object({ pack: z.string().max(64).nullable(), style: z.string().max(64).nullable().optional() }));
+    const who = by(c) === "user" ? "user" : "agent";
+    const next = await setProjectBrand(store, b, who);
+    await log.add(() => brandEvent(next.found ? brandLabel(next.found) : null), who);
+    return c.json({ ...next, label: next.found ? brandLabel(next.found) : null, rules: brandRules(next) });
+  });
+  // For the agent: the pack and style with every file as an absolute path (rushes_get_brand).
+  app.get("/api/brand/agent", async (c) => c.json(brandForAgent(await projectBrand(store))));
+  app.get("/api/brands", async (c) => c.json({ packs: (await listPacks()).map((p) => packSummary(p)) }));
+  // §46.6 from the desk: Make a brand pack. The user names it, then the desk sends the logos, fonts and guidelines it
+  // recognised in a folder they chose, one file per request. The agent makes packs with the CLI's folder import instead.
+  const packUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user makes a brand pack here. Use rushes brand import <folder> instead.", 403, "user_only");
+  };
+  app.post("/api/brands", async (c) => {
+    packUser(c);
+    const b = await body(c, z.object({ name: z.string().max(200) }));
+    return c.json({ pack: packSummary(await makePack(b.name)) }, 201);
+  });
+  // §46.6 Fill it in with the agent. The agent reads any pack (rushes_get_brand with pack) and proposes its colours, type
+  // and a first style; it waits until the user keeps what they want, edited (R8: the pack is the user's own).
+  app.get("/api/brands/:pack/agent", async (c) => c.json(await packForAgent(c.req.param("pack"))));
+  app.get("/api/brands/:pack/fill", async (c) => c.json({ fill: await readFill(c.req.param("pack")) }));
+  app.post("/api/brands/:pack/fill", async (c) => {
+    let input;
+    try {
+      input = BrandFillInputSchema.parse(await c.req.json());
+    } catch (e) {
+      throw new InvalidError("The proposal is invalid", e instanceof z.ZodError ? e.issues : undefined);
+    }
+    const fill = await proposeFill(c.req.param("pack"), input);
+    const pack = await readPack(fill.pack);
+    await log.add(() => lineEvent(`Proposed ${fillWords(fill)} for the ${pack?.name ?? fill.pack} brand pack`, "project"), by(c) === "user" ? "user" : "agent");
+    return c.json({ fill, note: "It waits on the desk until the user keeps what they want or says no. Nothing in the pack changes before that." }, 201);
+  });
+  app.post("/api/brands/:pack/fill/keep", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the user keeps a proposal for a brand pack.", 403, "user_only");
+    const b = await body(c, BrandFillKeepSchema);
+    const r = await keepFill(c.req.param("pack"), b);
+    await log.add(() => lineEvent(`Brand pack ${r.pack.name} filled in: ${fillWords(b) || "nothing kept"}`, "project"), "user");
+    return c.json({ pack: packSummary(r.pack), colours: r.colours, type: r.type, style: r.style, styleSlug: r.styleSlug });
+  });
+  app.post("/api/brands/:pack/fill/decline", async (c) => {
+    if (by(c) !== "user") throw new RushesError("Only the user declines a proposal for a brand pack.", 403, "user_only");
+    await declineFill(c.req.param("pack"));
+    return c.json({ ok: true });
+  });
+  app.post("/api/brands/:pack/add", async (c) => {
+    packUser(c);
+    const b = await body(c, z.object({ path: z.string().min(1).max(300), data: z.string().max(Math.ceil(BRAND_DESK_FILE_MAX / 3) * 4 + 4) }));
+    return c.json(await addPackFile(c.req.param("pack"), b.path, Buffer.from(b.data, "base64")));
+  });
+  app.get("/api/brands/:pack", async (c) => {
+    const pack = await readPack(c.req.param("pack"));
+    if (!pack) throw new NotFoundError("brand pack", c.req.param("pack"));
+    return c.json({ pack });
+  });
+  // A pack's file for the desk to show. Anything that could run (a template's HTML, an SVG) goes as a plain download
+  // with the media headers: the Brand page reads templates as text into a sandboxed frame (§46.2).
+  app.get("/api/brands/:pack/files/*", async (c) => {
+    const slug = c.req.param("pack");
+    const rel = decodeURIComponent(new URL(c.req.url).pathname.split(`/api/brands/${slug}/`)[1] ?? "");
+    const file = await realPackFile(slug, rel);
+    const type = contentType(file);
+    // An SVG logo shows in an <img>, where it can't run; opened directly, the sandbox CSP below stops it.
+    const inlineSafe = isInlineSafeType(type) || /^(font\/|image\/svg\+xml)/.test(type);
+    const res = await sendFile(file, c.req.header("range"), inlineSafe ? type : "application/octet-stream");
+    res.headers.set("cross-origin-resource-policy", "same-origin");
+    for (const [name, value] of Object.entries(mediaSecurityHeaders())) res.headers.set(name, value);
+    return res;
+  });
+
+  // §46.7: kits. Making and importing change the user's own packs, so every kit route is the user's (R8). A kit from the
+  // desk arrives in pieces into .rushes/kits-incoming/; one named by path (the CLI's, or a file already on disk) is read there.
+  const kitUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user makes or imports a kit.", 403, "user_only");
+  };
+  const kitUploads = new Map<string, { size: number; received: number; path: string }>();
+  const KIT_MAX_BYTES = 300 * 1024 * 1024;
+  const kitBytes = async (b: { id?: string; path?: string }) => {
+    if (b.id) {
+      const u = kitUploads.get(b.id);
+      if (!u || u.received !== u.size) throw new RushesError("That kit hasn't arrived.", 404, "not_found");
+      return readFile(u.path);
+    }
+    if (!b.path) throw new InvalidError("Name the kit: id or path");
+    const path = isAbsolute(b.path) ? b.path : resolve(store.root, b.path);
+    const info = await stat(path).catch(() => null);
+    if (!info?.isFile()) throw new RushesError(`"${b.path}" isn't a file Rushes can read.`, 400, "invalid");
+    if (info.size > KIT_MAX_BYTES) throw new RushesError("That kit is too big.", 400, "invalid");
+    return readFile(path);
+  };
+  app.post("/api/kits/make", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ name: z.string().trim().min(1).max(120), packs: z.array(z.string().max(64)).max(50), rules: z.boolean().optional() }));
+    const rules = b.rules ? (await store.read("rules")).rules.filter((r) => r.status === "on").map((r) => r.text) : [];
+    const { bytes } = await makeKit({ name: b.name, packs: b.packs, rules });
+    const file = `${slugOf(b.name) || "kit"}${KIT_EXT}`;
+    return new Response(new Uint8Array(bytes), { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="${file}"`, "x-rushes-kit-file": file } });
+  });
+  app.post("/api/kits/incoming", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ size: z.number().int().positive().max(KIT_MAX_BYTES) }));
+    const id = `kit_${randomBytes(5).toString("hex")}`;
+    const dir = join(store.root, RUSHES_DIR, "kits-incoming");
+    await mkdir(dir, { recursive: true });
+    kitUploads.set(id, { size: b.size, received: 0, path: join(dir, `${id}${KIT_EXT}`) });
+    return c.json({ id, chunk: CHUNK_MAX_BYTES }, 201);
+  });
+  app.post("/api/kits/incoming/:id/bytes", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ offset: z.number().int().nonnegative(), data: z.string().max(Math.ceil(CHUNK_MAX_BYTES / 3) * 4 + 4) }));
+    const u = kitUploads.get(c.req.param("id") ?? "");
+    if (!u) throw new NotFoundError("kit upload", c.req.param("id") ?? "");
+    if (b.offset !== u.received) throw new RushesError(`Expected the piece at ${u.received}.`, 409, "wrong_offset", { received: u.received });
+    const bytes = Buffer.from(b.data, "base64");
+    if (u.received + bytes.length > u.size) throw new RushesError("More arrived than the kit's size.", 400, "invalid");
+    const fh = await openFile(u.path, b.offset === 0 ? "w" : "r+");
+    try {
+      await fh.write(bytes, 0, bytes.length, b.offset);
+    } finally {
+      await fh.close();
+    }
+    u.received += bytes.length;
+    return c.json({ done: u.received === u.size, received: u.received });
+  });
+  app.post("/api/kits/plan", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ id: z.string().max(40).optional(), path: z.string().max(4096).optional() }));
+    return c.json({ plan: await planKit(await kitBytes(b), (await store.read("rules")).rules) });
+  });
+  app.post("/api/kits/import", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ id: z.string().max(40).optional(), path: z.string().max(4096).optional(), digest: z.string().max(80), choices: z.record(z.string().max(80), z.enum(["add", "replace", "skip"])).default({}) }));
+    const entry = await importKit(await kitBytes(b), b.digest, b.choices, store);
+    if (b.id) {
+      await rm(kitUploads.get(b.id)!.path, { force: true });
+      kitUploads.delete(b.id);
+    }
+    const n = entry.changes.length;
+    if (n) await log.add(() => lineEvent(`Kit imported: ${entry.kit} (${n} ${n === 1 ? "change" : "changes"})`, "project"), "user");
+    return c.json({ entry });
+  });
+  app.get("/api/kits/history", async (c) => c.json({ history: await readHistory() }));
+  app.post("/api/kits/undo", async (c) => {
+    kitUser(c);
+    const b = await body(c, z.object({ items: z.array(z.string().max(40)).min(1).max(500) }));
+    const r = await undoKitChanges(b.items, store);
+    if (r.undone.length) await log.add(() => lineEvent(`Kit import undone: ${r.undone.length} ${r.undone.length === 1 ? "change" : "changes"}`, "project"), "user");
+    return c.json(r);
+  });
+
+  // §45.1: the desks on this computer, for the Desks menu. Starting, stopping and forgetting are the user's (R8).
+  const deskOf = async (id: string) => (await listDesks()).find((d) => d.id === id) ?? null;
+  const deskUser = (c: Context, what: string) => {
+    if (by(c) !== "user") throw new RushesError(`Only the user can ${what} a desk.`, 403, "user_only");
+  };
+  // §45.3: with Other computers on, the other computers and their desks come too (online ones asked now).
+  app.get("/api/desks", async (c) => {
+    const [desks, computers, linkOn] = await Promise.all([listDesks(), otherComputers().catch(() => []), linkIsOn()]);
+    return c.json({ here: await getProjectId(), desks, computers, link: { on: linkOn } });
+  });
+  const DeskOnBody = z.object({ computer: z.string().min(1).max(100).optional() }).passthrough();
+  const deskOn = async (c: Context) => DeskOnBody.parse(await c.req.json().catch(() => ({}))).computer;
+  app.post("/api/desks/:id/start", async (c) => {
+    deskUser(c, "start");
+    const computer = await deskOn(c);
+    if (computer) return c.json(await openRemoteDesk(process.env, computer, c.req.param("id") ?? ""));
+    const d = await deskOf(c.req.param("id") ?? "");
+    if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
+    if (d.missing) throw new RushesError(`The project folder isn't there any more: ${d.root}`, 409, "missing");
+    const url = await (opts.startDesk ?? (async (root: string) => (await ensureServer(root)).baseUrl))(d.root);
+    return c.json({ id: d.id, url });
+  });
+  app.post("/api/desks/:id/stop", async (c) => {
+    deskUser(c, "stop");
+    const computer = await deskOn(c);
+    if (computer) return c.json(await stopRemoteDesk(process.env, computer, c.req.param("id") ?? ""));
+    const d = await deskOf(c.req.param("id") ?? "");
+    if (!d) throw new RushesError("That desk isn't on this computer's list.", 404, "not_found");
+    if (d.id === (await getProjectId())) throw new RushesError("This is the desk you're on. Stop it with rushes stop.", 409, "here");
+    const port = await deskRunning(d.root);
+    if (port !== null) await fetch(`http://127.0.0.1:${port}/api/shutdown`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => undefined);
+    return c.json({ id: d.id, stopped: port !== null });
+  });
+  app.post("/api/desks/:id/forget", async (c) => {
+    deskUser(c, "forget");
+    const id = c.req.param("id") ?? "";
+    if (id === (await getProjectId())) throw new RushesError("This is the desk you're on, so it stays on the list.", 409, "here");
+    return c.json({ id, forgotten: await forgetDesk(id) });
+  });
+
+  // §45.2: the Other computers add-on. All of it is the user's (R8): agents never turn it on or off.
+  const linkUser = (c: Context) => {
+    if (by(c) !== "user") throw new RushesError("Only the user can change Other computers.", 403, "user_only");
+  };
+  app.get("/api/link", async (c) => {
+    linkUser(c);
+    return c.json(await linkState());
+  });
+  app.post("/api/link/on", async (c) => {
+    linkUser(c);
+    return c.json(await linkOn());
+  });
+  app.post("/api/link/off", async (c) => {
+    linkUser(c);
+    return c.json(await linkOff(process.env, serviceOff(process.env)));
+  });
+  app.post("/api/link/remove", async (c) => {
+    linkUser(c);
+    return c.json(await removeHelper(process.env, serviceOff(process.env)));
+  });
+  app.post("/api/link/service", async (c) => {
+    linkUser(c);
+    const { on } = z.object({ on: z.boolean() }).parse(await c.req.json());
+    return c.json(await setLinkService(process.env, on, opts.serviceRunner));
+  });
+  app.post("/api/link/forget/:computer", async (c) => {
+    linkUser(c);
+    await forgetComputer(process.env, c.req.param("computer") ?? "");
+    return c.json({ ok: true });
+  });
+
   app.get("/api/state", async (c) => {
     // §20.6: found is what the last scan left in memory; it never waits on a scan or a probe.
     // §22.8: the log's head is read-only, so a state request never writes (R6).
@@ -1110,7 +1639,7 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         versions: await Promise.all(v.versions.map(async (ver) => ({ ...ver, proxyNeed: await jobs.needNow(fromManifestPath(store.root, ver.file)) }))),
       })),
     );
-    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes) });
+    return c.json({ version: VERSION, project: { ...project, videos }, script, notes: { ...notes, removed: undefined }, picks: withUse(project, picks), batches, tabs, visuals, proxies: { ffmpeg, jobs: jobs.list(), encoder: ffmpeg ? await jobs.encoder() : null }, found: foundSummary, log: logHead, brief: briefView, storyboard: storyboardView, build: first.build, scriptVersions: first.scriptVersions, films, rules: liveFrom(rules.rules, notes.notes), brand: await brandState(), references: await refsState() });
   });
 
   // ---- found: the project's other files (§20) ----
@@ -1346,7 +1875,11 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       const project = await store.read("project");
       if (project.videos.length > 1) video = project.videos[0].id;
     }
-    const { result } = await store.update("notes", (f) => addNote(f, { ...b, video, shot, ...(b.stage === "storyboard" ? { still } : {}), by: "user" }));
+    // §47.6: a reference named beside the cut must be one of the project's; its title comes from there.
+    const besideRef = b.beside ? (await store.read("references")).refs.find((r) => r.id === b.beside!.ref) : undefined;
+    if (b.beside && !besideRef) throw new InvalidError("That reference isn't in this project");
+    const beside = b.beside && besideRef ? { ref: besideRef.id, title: besideRef.title, t: b.beside.t } : undefined;
+    const { result } = await store.update("notes", (f) => addNote(f, { ...b, beside, video, shot, ...(b.stage === "storyboard" ? { still } : {}), by: "user" }));
     markFrame(result);
     return c.json({ note: withState(result) }, 201);
   });
@@ -2448,7 +2981,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
         .catch(() => "");
       // §41: the project's house rules lead the prompt and the line on offering one follows the notes, before the recent
       // changes (R11: those end it). A rules file that can't be read adds nothing: the batch must still be sent.
-      result.prompt = withRules(result.prompt, await store.read("rules").catch(() => ({ rules: [] })));
+      // §46.4: the brand style's rules join them and the brand line follows.
+      result.prompt = withRules(result.prompt, await store.read("rules").catch(() => ({ rules: [] })), await promptExtras(film));
       if (recent) result.prompt = `${result.prompt}\n\n${recent}`;
       await store.update("batches", (f) => { f.batches.push(result); });
       await store.update("notes", (f) => markSent(f.notes, result));
@@ -2490,7 +3024,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       const batches = await store.read("batches");
       const id = `b_${batches.batches.length + 1}`;
       // §41: a Plan page's request follows the house rules too (a brief or script is written to them).
-      const lead = rulesPreamble(await store.read("rules").catch(() => ({ rules: [] })));
+      const brand = await promptExtras(film);
+      const lead = [rulesPreamble(await store.read("rules").catch(() => ({ rules: [] })), brand.rules), brand.line].filter(Boolean).join("\n\n");
       const asked = `${prompt}\n\n(This is request ${id} from the Rushes desk. It has no notes: do what it asks, then say what you did.)`;
       const batch: Batch = { id, stage: null, noteIds: [], sectionIds: [], sentAt: new Date().toISOString(), prompt: lead ? `${lead}\n\n${asked}` : asked, label, ...(film ? { video: film } : {}) };
       await store.update("batches", (f) => { f.batches.push(batch); });
@@ -2542,6 +3077,8 @@ export function createApp(store: Store, opts: AppOptions = {}): Hono {
       sections: filmScript(script, project, batch.video ?? null).sections.filter((s) => batch.sectionIds.includes(s.id)),
       // §41: the house rules in force now, to follow in every change the batch asks for.
       rules: activeRules(rules).map((r) => r.text),
+      // §46.4: the project's brand, when this computer has it.
+      brand: await projectBrand(store).then((b) => (b.found ? { pack: b.found.pack.slug, style: b.found.style?.slug ?? null, label: brandLabel(b.found), rules: brandRules(b) } : null)).catch(() => null),
     });
   });
 

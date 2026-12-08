@@ -25,6 +25,9 @@ import { Icon, STAGE_ICONS } from "./Icon.js";
 import { AskAgent } from "./AskAgent.js";
 import { Picture } from "./Picture.js";
 import { Storyboard } from "./Storyboard.js";
+import { References } from "./References.js";
+import { Settings } from "./Settings.js";
+import { refsFor, studyingNow } from "../../../src/core/referenceText.js";
 import { PLAN_PANEL_ID, PlanEmpty, PlanSwitch, planTabId, type PlanTabRow } from "./Planning.js";
 import { Script } from "./Script.js";
 import { VariantTab } from "./VariantTab.js";
@@ -274,6 +277,39 @@ export function App() {
   // §20.5: a request to open Assets › Found (the header chip), and what the chip last said while Found was open.
   const [foundRequest, setFoundRequest] = useState<FoundRequest>({ n: 0, pending: false });
   const [foundSeen, setFoundSeen] = useState<string | null>(null);
+  // §46.3: a request to open Assets › Brand (the toast's Change when the agent set the brand).
+  const [brandRequest, setBrandRequest] = useState(false);
+  // §45.2, §46.6: Settings, from the gear.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // The agent may set the project's brand (Red, 6 Dec 2026); the desk says so, with Change. Not on the first state read.
+  const lastBrandAt = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const b = state?.brand;
+    if (!b) return;
+    if (lastBrandAt.current === undefined) return void (lastBrandAt.current = b.setAt);
+    if (b.setAt === lastBrandAt.current) return;
+    lastBrandAt.current = b.setAt;
+    if (b.setBy !== "agent") return;
+    const who = agent?.agent ? agentName(agent.agent) : "Your agent";
+    toast(b.label ? `${who} set this project's brand to ${b.label}` : b.pack ? `${who} set this project's brand to ${b.pack}, which isn't on this computer` : `${who} cleared this project's brand`, 6000, {
+      label: "Change",
+      run: () => { setBrandRequest(true); setStage("assets"); },
+    });
+  }, [state?.brand?.setAt]);
+  // §46.4: a save offer arriving says so, with Look first (Assets › Brand, where it waits with Keep and No thanks).
+  const seenOffers = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const offers = state?.brand?.offers;
+    if (!offers) return;
+    const fresh = seenOffers.current ? offers.filter((o) => !seenOffers.current!.has(o.id)) : [];
+    seenOffers.current = new Set(offers.map((o) => o.id));
+    if (!fresh.length) return;
+    const who = agent?.agent ? agentName(agent.agent) : "Your agent";
+    toast(fresh.length === 1 ? `${who} offers to save ${fresh[0].label}` : `${who} offers ${fresh.length} pieces for the brand pack`, 6000, {
+      label: "Look first",
+      run: () => { setBrandRequest(true); setStage("assets"); },
+    });
+  }, [state?.brand?.offers?.map((o) => o.id).join(",")]);
   // §27, 5.7: the notes panel, in Review and Plan: its width and whether it is shown, and its Activity tab (the Change Log),
   // whose dot says lines arrived since it was last on screen.
   const panel = usePanelPlace();
@@ -293,7 +329,7 @@ export function App() {
   const dvRef = useRef<CutView | null>(null);
   // House rules has no notes panel (Red, 4 Dec 2026): it is full width.
   // §44: nor has the Booth: its notes are written on its takes in Voice.
-  const panelHere = !!stage && stage !== "rules" && stage !== "booth" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
+  const panelHere = !!stage && stage !== "rules" && stage !== "references" && stage !== "booth" && (deskPlace(stage).workspace === "review" || deskPlace(stage).workspace === "plan");
   // §31.5: the "new" dot is the film's: its newest line among those its Activity shows, seen per film.
   const filmOnScreen = state?.project.videos.find((v) => v.id === videoId) ?? state?.project.videos.find(inPlay);
   const filmHead = filmOnScreen && state?.films?.[filmOnScreen.id] ? state.films[filmOnScreen.id].log : state?.log;
@@ -544,8 +580,8 @@ export function App() {
   // Leaving a view unmounts it, so a note in the making there (the same `pending` that holds the
   // film and New take) would be lost: refuse the switch instead, by click or by number key. A locked
   // tab always opens (§19.1): it shows its own page rather than a toast.
-  const show = (asked: Stage | "brief" | "storyboard" | "rules" | "booth") => {
-    const s = deskView(asked) as Stage | "brief" | "storyboard" | "rules" | "booth";
+  const show = (asked: Stage | "brief" | "storyboard" | "references" | "rules" | "booth") => {
+    const s = deskView(asked) as Stage | "brief" | "storyboard" | "references" | "rules" | "booth";
     if (pending && s !== stage) return toast("Add or clear your note first");
     setStage(s);
     setSent(null);
@@ -555,7 +591,7 @@ export function App() {
   /** Shift 1: the planning page last used if it has something in it, else the first that does. */
   const planKey = () => {
     // §41: House rules is never the fallback: Shift 1 opens it only when it was the last Plan page used.
-    const open = { brief: !!(filmPlan ?? state)?.brief.exists, script: !!tab("script")?.unlocked, storyboard: !!(filmPlan ?? state)?.storyboard.exists, rules: planLast === "rules" };
+    const open = { brief: !!(filmPlan ?? state)?.brief.exists, script: !!tab("script")?.unlocked, storyboard: !!(filmPlan ?? state)?.storyboard.exists, rules: planLast === "rules", references: planLast === "references" };
     show(planTarget(planLast, open));
   };
   const showAssets = () => {
@@ -615,6 +651,12 @@ export function App() {
           e.preventDefault();
           cutView.setView(v);
         }
+        return;
+      }
+      // §47.2: 4 opens References when Plan is showing. Plain 1 to 3 leave Plan for the cut's views; 4 has nothing else.
+      if (!e.shiftKey && !e.repeat && digit === "4" && isPlanPage(stage) && state?.references !== undefined) {
+        e.preventDefault();
+        show("references");
         return;
       }
       if (dv && !e.repeat && e.key === "`") {
@@ -793,7 +835,7 @@ export function App() {
   const soundOnly = !version && (!!(filmUse?.voice || filmUse?.music || filmUse?.sfx) || mixNotes.length > 0) && (!!video || state.project.videos.length === 0);
   const timelineOpen = !!tab("picture")?.unlocked || soundOnly;
   const briefOpen = fstate.brief.exists || !!fstate.projectBrief?.exists;
-  const unlocked = stage === "rules" ? true : stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : stage === "booth" ? timelineOpen && !!version : (tab(stage)?.unlocked ?? false);
+  const unlocked = stage === "rules" || stage === "references" ? true : stage === "assets" ? assetsUnlocked : stage === "brief" ? briefOpen : stage === "storyboard" ? fstate.storyboard.exists : stage === "picture" ? timelineOpen : stage === "booth" ? timelineOpen && !!version : (tab(stage)?.unlocked ?? false);
   // §27: the Plan switch's pages, each with its tick and its dot, and the Plan workspace's tick (all three approved) and dot.
   const hasCut = !!tab("picture")?.unlocked;
   const progress = planProgress(fstate.brief, fstate.script.sections, fstate.storyboard);
@@ -835,6 +877,8 @@ export function App() {
   ];
   // §41: the project's house rules: the count is the rules on; the dot is an offer waiting.
   const rulesButton = { on: rules.filter((r) => r.status === "on").length, offers: rules.filter((r) => r.status === "offered").length };
+  // §47: the film's references and the project-wide ones (none from an older server).
+  const filmRefs = refsFor(state.references ?? [], video?.id ?? null);
   const planOpen = fstate.brief.changed + fstate.storyboard.changed + scriptTodo;
 
   // §27: where the view sits on the desk, and each sound's takes on this film.
@@ -859,7 +903,7 @@ export function App() {
   // edits wait, else Review.
   const planOnly = fstate.notes.notes.every((n) => n.stage === "script" || n.status !== "todo" || n.batch !== null || (!!n.video && !inPlayIds.has(n.video)));
   const sendTo: View = planOnly && unsent > 0 && (fstate.brief.changed + fstate.storyboard.changed + (tab("script")?.todo ?? 0)) > 0
-    ? (isPlanPage(stage) && stage !== "rules" ? stage : planLast !== "rules" ? planLast : "script")
+    ? (isPlanPage(stage) && stage !== "rules" && stage !== "references" ? stage : planLast !== "rules" && planLast !== "references" ? planLast : "script")
     : reviewLast;
   // Red, round 2: the status bar no longer says what is next. It keeps one thing: on a page with no notes panel, a way to
   // Send what waits, since Send lives in the panel.
@@ -930,7 +974,7 @@ export function App() {
       notes: state.notes.notes,
       // The Change Log has no Brief or Storyboard area: a line added from either goes under Script, its neighbour in Plan.
       // §44: and none for the Booth: its takes are voice reads.
-      stage: stage === "brief" || stage === "storyboard" || stage === "rules" ? "script" : stage === "booth" ? "voice" : stage,
+      stage: stage === "brief" || stage === "storyboard" || stage === "references" || stage === "rules" ? "script" : stage === "booth" ? "voice" : stage,
       toast,
       onJump: (to) => {
         jump(to);
@@ -1156,6 +1200,11 @@ export function App() {
         // Rushes Cloud it opens the set-up line.
         share={<ShareMenu video={video} toast={(m) => toast(m)} always={!!dv} />}
         notesToggle={panelHere && !dv ? <PanelToggle shown={notesOpen} onToggle={() => setNotesOpen(!notesOpen)} buttonRef={panelToggle} /> : null}
+        settings={
+          <button type="button" class="ibtn tgear" aria-label="Settings" data-tip="Settings" aria-haspopup="dialog" onClick={() => setSettingsOpen(true)}>
+            <Icon name="gear" />
+          </button>
+        }
         more={
           <MoreMenu
             found={chip}
@@ -1173,6 +1222,7 @@ export function App() {
             }}
             toast={toast}
             onChanged={() => void refresh()}
+            onSettings={() => setSettingsOpen(true)}
           />
         }
       />
@@ -1193,6 +1243,7 @@ export function App() {
           </div>
         </div>
       )}
+      {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} toast={toast} hasRules={(state.rules ?? []).some((r) => r.status === "on")} />}
       {keysOpen && (
         <div class="pop" role="dialog" aria-label="Keyboard shortcuts" style={{ width: "680px" }}>
           <div style={{ display: "flex", alignItems: "center" }}>
@@ -1227,6 +1278,7 @@ export function App() {
             <span><kbd>{undoKeys(navigator.platform)}</kbd></span><span>Undo the last stroke or mark, or your last change to notes</span>
             <span><kbd>Shift</kbd> <kbd>P</kbd></span><span>Proxies on or off</span>
             <span><kbd>Shift</kbd> <kbd>1</kbd></span><span>Plan</span>
+            <span><kbd>4</kbd></span><span>References (on Plan)</span>
             <span><kbd>Shift</kbd> <kbd>2</kbd>–<kbd>6</kbd></span><span>Review: Timeline, Voice, Music, Effects, Booth</span>
             <span><kbd>Shift</kbd> <kbd>7</kbd> <kbd>8</kbd></span><span>Visuals, Assets</span>
             <span><kbd>[</kbd> <kbd>]</kbd></span><span>Previous or next film</span>
@@ -1269,7 +1321,7 @@ export function App() {
 
         {place.workspace === "plan" && (
           <div class="rtabrow planrow">
-            <PlanSwitch rows={planRows} rules={rulesButton} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
+            <PlanSwitch rows={planRows} rules={rulesButton} refs={state.references === undefined ? null : { count: filmRefs.length, studying: filmRefs.some((r) => studyingNow(r)) }} selected={isPlanPage(stage) ? stage : null} onPick={(p) => show(p)}>
               {planning && fstate.build.ready && (
                 <div class="planready">
                   <span class="rd">
@@ -1296,6 +1348,10 @@ export function App() {
             <div class="wsmain hrwide">
               <HouseRules rules={rules} toast={toast} onChanged={() => void refresh()} />
             </div>
+          ) : stage === "references" ? (
+            <div class="wsmain hrwide">
+              <References refs={filmRefs} film={video ?? null} films={state.project.videos} branded={!!state.brand?.pack} toast={toast} />
+            </div>
           ) : stage === "assets" ? (
             unlocked ? (
               <Assets
@@ -1306,6 +1362,8 @@ export function App() {
                 foundRequest={foundRequest}
                 onFoundRequestUsed={() => setFoundRequest((r) => (r.pending ? { n: r.n, pending: false } : r))}
                 onFoundSeen={setFoundSeen}
+                brandRequest={brandRequest}
+                onBrandRequestUsed={() => setBrandRequest(false)}
                 notes={state.notes.notes}
                 onOpen={jump}
                 toast={toast}

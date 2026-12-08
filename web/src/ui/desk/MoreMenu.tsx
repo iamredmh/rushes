@@ -19,10 +19,12 @@ export interface MoreMenuProps {
   onKeys(): void;
   toast(message: string): void;
   onChanged(): void;
+  /** §46.6: Settings, here too, for widths where the top bar has no room for its gear. */
+  onSettings?(): void;
 }
 
-export function MoreMenu({ found, onBringIn, video, onToggleShelved, onProxies, onKeys, toast, onChanged }: MoreMenuProps) {
-  const menu = useMenu(6);
+export function MoreMenu({ found, onBringIn, video, onToggleShelved, onProxies, onKeys, toast, onChanged, onSettings }: MoreMenuProps) {
+  const menu = useMenu(onSettings ? 7 : 6);
   const shelved = !!video?.shelved;
   // The browser's own setting, not the film's.
   const [theme, setTheme] = useState(() => readTheme(safeStorage()));
@@ -94,6 +96,12 @@ export function MoreMenu({ found, onBringIn, video, onToggleShelved, onProxies, 
             <Icon name="circle" />
             <span class="nm">Appearance: {THEME_LABEL[theme]}</span>
           </button>
+          {onSettings && (
+            <button ref={menu.row(6)} type="button" role="menuitem" class="mi" tabIndex={-1} onClick={act(onSettings)}>
+              <Icon name="gear" />
+              <span class="nm">Settings</span>
+            </button>
+          )}
         </div>
       )}
     </span>

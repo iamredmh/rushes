@@ -1,12 +1,17 @@
 import { parseArgs } from "node:util";
-import { readFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 import { Store } from "../core/store.js";
 import { ffmpegRunner, makeDemo, sayAvailable, sayRunner } from "./demo.js";
 import { makeProject } from "./new.js";
 import { startServer, DEFAULT_PORT, type Running } from "../server/start.js";
 import { ensureServer, findServer, type EnsureOptions } from "../mcp/ensure.js";
+import { hostDesks, hostStart, hostStop, linkOff, linkOn, linkState, otherComputers, serviceOff, setLinkService } from "../server/link.js";
 import { AlreadyRunningError, canonicalRoot, hereKey, withHere } from "../server/lock.js";
+import { listDesks } from "../server/desks.js";
+import { importBrandFolder } from "../server/brands.js";
+import { KIT_EXT, importKit, makeKit, planKit } from "../server/kits.js";
 import { ApiError, RushesClient, dashboardUrlFor } from "../mcp/client.js";
 import { openBrowser, runStdio } from "../mcp/stdio.js";
 import { VERSION } from "../version.js";
@@ -58,6 +63,9 @@ Usage
   rushes serve [dir] [--port 4580] [--idle-minutes N]
                                                     start the server without a browser (stops after N idle minutes)
   rushes stop [dir]                                 stop the project's running server
+  rushes desks [--json]                             every project on this computer, and which are running
+  rushes link on|off|status [--json]                Other computers: link this computer with your others over Tailscale
+  rushes link service on|off                        keep the link helper running at login, so others can start desks here
   rushes init [dir] [--name NAME]                  create the .rushes folder
   rushes demo [dir] [--no-browser]                  create an example project with generated media (default ./rushes-demo), then open it
   rushes new <folder> [--name NAME] [--no-browser]  start a film: the folders and a brief.md to fill in, then open it
@@ -86,6 +94,16 @@ Usage
   rushes reply <note-id> <text> [--done] [--fix-t SECONDS] [--fix-version V]
   rushes rules [--json]                             the project's house rules: follow every rule that is on
   rushes rules suggest <text> --from N1,N2          offer the user a house rule, from two or more of their notes
+  rushes brand [--json]                             the project's brand pack and style, with every file's path
+  rushes brand list                                 the brand packs on this computer and their styles
+  rushes brand use <pack>[/<style>] | none          set (or clear) the brand pack and style the project uses
+  rushes brand import <folder> [--name NAME]        make a brand pack from a brand folder: its logos, fonts and guidelines
+  rushes kit make <file> --pack <pack>[,<pack>] [--rules] [--name NAME]
+                                                    a .rushes-kit of brand packs (and this project's house rules)
+  rushes kit import <file> [--yes] [--json]         what a kit would change; with --yes, import it (a clash is skipped)
+  rushes refs [--film NAME] [--json]                the references for a film: files, measured figures, pins and studies
+  rushes refs add <file|url> [--name TITLE] [--film NAME]
+                                                    add a reference: a video or image is copied in, a url is kept as a link
   rushes assets [--kind K] [--json]                 cuts, takes, variants, screenshots and library files
   rushes scan [--film NAME] [--json]                look through the folder for the files that go with the cut; also brings in the current set
   rushes bring-in <file>... [--kind voice|music|sfx|cut|doc] [--round NAME] [--film NAME]
@@ -137,6 +155,11 @@ const OPTIONS = {
   "fix-version": { type: "string" },
   // §41: `rules suggest <text> --from n_1,n_2`.
   from: { type: "string" },
+  // §46.7: `kit make <file> --pack a,b [--rules]`, `kit import <file> [--yes]`.
+  pack: { type: "string" },
+  study: { type: "string" },
+  rules: { type: "boolean" },
+  yes: { type: "boolean" },
   dir: { type: "string" },
   only: { type: "string" },
   "dry-run": { type: "boolean" },
@@ -350,6 +373,61 @@ export async function main(argv: string[], io: Io): Promise<number> {
         await new RushesClient(url).post("/api/shutdown", {});
         io.out(`Stopped Rushes for ${root}`);
         return 0;
+      }
+      case "desks": {
+        // §45.1: this computer's list of projects, read from the user's own register.
+        const desks = await listDesks();
+        if (o.json) return io.out(JSON.stringify({ desks }, null, 2)), 0;
+        if (!desks.length) return io.out("No projects yet. Open one with rushes open."), 0;
+        for (const d of desks) {
+          const state = d.missing ? "folder gone" : d.running ? `running at http://127.0.0.1:${d.port}` : "stopped";
+          io.out(`${d.name}  (${d.films} film${d.films === 1 ? "" : "s"}, ${state})\n  ${d.root}`);
+        }
+        return 0;
+      }
+      case "link": {
+        // §45.2. host-desks, host-start and host-stop are the link helper's: it asks this computer's Rushes for them,
+        // in JSON on stdout, when another of the user's computers wants this one's desks.
+        const sub = rest[0];
+        const say = (v: unknown) => io.out(JSON.stringify(v));
+        try {
+          if (sub === "host-desks") return say(await hostDesks()), 0;
+          if (sub === "host-start" && rest[1]) return say(await hostStart(rest[1])), 0;
+          if (sub === "host-stop" && rest[1]) return say(await hostStop(rest[1])), 0;
+          if (sub === "service" && (rest[1] === "on" || rest[1] === "off")) {
+            const st = await setLinkService(process.env, rest[1] === "on");
+            io.out(st.service ? "The link helper now starts at login." : "The link helper no longer starts at login.");
+            return 0;
+          }
+          if (sub === "on" || sub === "off" || sub === "status") {
+            let st = sub === "on" ? await linkOn() : sub === "off" ? await linkOff(process.env, serviceOff(process.env)) : await linkState();
+            if (sub === "on") {
+              // Wait for the helper (fetching it first), then say what's next.
+              for (let i = 0; i < 600 && st.helper !== "ready" && !st.error; i++) {
+                await new Promise((r) => setTimeout(r, 500));
+                st = await linkState();
+              }
+              for (let i = 0; i < 40 && !st.running && !st.error; i++) {
+                await new Promise((r) => setTimeout(r, 250));
+                st = await linkState();
+              }
+            }
+            if (o.json) return say(st), 0;
+            if (st.error) return io.err(st.error), 1;
+            if (!st.on) io.out("Other computers is off.");
+            else if (st.state === "Running" && st.self) io.out(`Linked as ${st.self.host}${st.self.login ? ` (${st.self.login})` : ""}.`);
+            else if (st.authURL) io.out(`Sign in to Tailscale to finish: ${st.authURL}`);
+            else io.out(st.running ? "The link helper is starting." : "The link helper isn't running.");
+            if (sub === "status" && st.on) {
+              for (const c of await otherComputers()) io.out(`  ${c.name}  ${c.online ? "online" : c.lastSeen ? `last seen ${c.lastSeen}` : "offline"}, ${c.desks.length} project${c.desks.length === 1 ? "" : "s"}`);
+            }
+            return 0;
+          }
+        } catch (e) {
+          if (sub?.startsWith("host-")) return io.err((e as Error).message), 1;
+          throw e;
+        }
+        return usage(io, "rushes link on|off|status [--json] | rushes link service on|off");
       }
       case "init": {
         const root = rest[0] ? resolve(io.cwd, rest[0]) : dir;
@@ -680,6 +758,99 @@ export async function main(argv: string[], io: Io): Promise<number> {
         for (const r of rules) io.out(`${r.id}  ${r.status.padEnd(7)} ${stripControl(r.text)}${r.from.length ? `  (from ${r.from.length} ${r.from.length === 1 ? "note" : "notes"})` : ""}`);
         return 0;
       }
+      case "refs": {
+        // §47: the project's references. A file is copied into the project; a url is kept as a link.
+        const refsUsage = "rushes refs [--film NAME] [--study ID] [--json] | rushes refs add <file|url> [--name TITLE] [--film NAME]";
+        const [what, arg] = rest;
+        const c = await client();
+        if (what === "add") {
+          if (!arg) return usage(io, refsUsage);
+          const films = o.film ? [o.film] : undefined;
+          const isUrl = /^https?:\/\//i.test(arg);
+          const r = await c.post<{ ref: { id: string; title: string } }>(isUrl ? "/api/references" : "/api/references/add-file", isUrl ? { link: arg, title: o.name, films } : { path: resolve(arg), title: o.name, films });
+          io.out(`Added reference ${r.ref.id}: ${stripControl(r.ref.title)}`);
+          return 0;
+        }
+        if (what !== undefined) return usage(io, refsUsage);
+        const r = await c.get<{ refs: { id: string; title: string; file: string | null; link: string | null; measured: { line: string } | null; pins: { t: number; text: string }[]; study: unknown }[] }>(`/api/references/agent${refsQuery(o.film, o.study)}`);
+        if (o.json) return io.out(JSON.stringify(r, null, 2)), 0;
+        if (!r.refs.length) return io.out("No references yet."), 0;
+        for (const x of r.refs) {
+          io.out(`${x.id}  ${stripControl(x.title)}${x.study ? "  (studied)" : ""}`);
+          if (x.file) io.out(`  ${x.file}`);
+          if (x.link) io.out(`  ${stripControl(x.link)}`);
+          if (x.measured?.line) io.out(`  ${x.measured.line}`);
+          for (const p of x.pins) io.out(`  pin ${p.t.toFixed(1)} s  ${stripControl(p.text)}`);
+        }
+        return 0;
+      }
+      case "brand": {
+        // §46: the project's brand pack and style. The packs are the user's own, outside every project.
+        const brandUsage = "rushes brand [--json] | rushes brand list | rushes brand use <pack>[/<style>] | none | rushes brand import <folder> [--name NAME]";
+        const [what, arg] = rest;
+        if (what === "import") {
+          // §46.6: done here, in the user's own config folder; no server is needed.
+          if (!arg) return usage(io, brandUsage);
+          const r = await importBrandFolder(resolve(arg), { name: o.name });
+          if (o.json) return io.out(JSON.stringify(r, null, 2)), 0;
+          io.out(`Made brand pack ${r.pack.slug} (${stripControl(r.pack.name)}): ${r.logos.length} logos, ${r.fonts.length} fonts, ${r.guidelines.length} guidelines.`);
+          if (r.skipped.length) io.out(`Left out (over 50 MB): ${r.skipped.map(stripControl).join(", ")}`);
+          io.out("Colours, type and its first style are still to fill in: ask your agent to read the guidelines and offer them.");
+          return 0;
+        }
+        if (what === "list") {
+          const { packs } = await (await client()).get<{ packs: { slug: string; name: string; styles: { slug: string; name: string }[] }[] }>("/api/brands");
+          if (o.json) return io.out(JSON.stringify(packs, null, 2)), 0;
+          if (!packs.length) return io.out("No brand packs on this computer yet."), 0;
+          for (const p of packs) io.out(`${p.slug}  ${stripControl(p.name)}${p.styles.length ? `: ${p.styles.map((x) => `${x.slug} (${stripControl(x.name)})`).join(", ")}` : ""}`);
+          return 0;
+        }
+        if (what === "use") {
+          if (!arg) return usage(io, brandUsage);
+          const [pack, style] = arg === "none" ? [null, null] : arg.split("/");
+          const r = await (await client()).put<{ label: string | null }>("/api/brand", { pack, ...(style ? { style } : {}) });
+          io.out(r.label ? `This project now uses ${stripControl(r.label)}.` : "This project now uses no brand pack.");
+          return 0;
+        }
+        if (what !== undefined) return usage(io, brandUsage);
+        const r = await (await client()).get<{ brand: null | { label: string; folder: string; style: null | Record<string, unknown> }; why?: string }>("/api/brand/agent");
+        if (o.json) return io.out(JSON.stringify(r, null, 2)), 0;
+        if (!r.brand) return io.out(r.why ?? "No brand pack."), 0;
+        io.out(`${stripControl(r.brand.label)}  (${r.brand.folder})`);
+        io.out(JSON.stringify(r.brand.style, null, 2));
+        return 0;
+      }
+      case "kit": {
+        // §46.7: kits, done here in the user's own config folder (no server needed). House rules come from, and go into,
+        // the project in --dir (or this folder) when it is one.
+        const kitUsage = "rushes kit make <file> --pack <pack>[,<pack>] [--rules] [--name NAME] | rushes kit import <file> [--yes] [--json]";
+        const [what, arg] = rest;
+        if (!arg || (what !== "make" && what !== "import")) return usage(io, kitUsage);
+        const project = existsSync(join(dir, ".rushes")) ? new Store(dir) : null;
+        const file = resolve(io.cwd, arg);
+        if (what === "make") {
+          const packs = (o.pack ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+          if (!packs.length && !o.rules) return usage(io, kitUsage);
+          const rules = o.rules && project ? (await project.read("rules")).rules.filter((r) => r.status === "on").map((r) => r.text) : [];
+          const out = file.endsWith(KIT_EXT) ? file : `${file}${KIT_EXT}`;
+          const { bytes, manifest } = await makeKit({ name: o.name ?? basename(out, KIT_EXT), packs, rules });
+          await writeFile(out, bytes);
+          io.out(`Made ${out}: ${manifest.packs.length} ${manifest.packs.length === 1 ? "pack" : "packs"}, ${manifest.rules.length} house ${manifest.rules.length === 1 ? "rule" : "rules"}.`);
+          if (manifest.missingFonts.length) io.out(`Fonts it names but doesn't carry: ${manifest.missingFonts.map((f) => `${stripControl(f.family)} (${stripControl(f.pack)})`).join(", ")}`);
+          return 0;
+        }
+        const bytes = await readFile(file);
+        const plan = await planKit(bytes, project ? (await project.read("rules")).rules : []);
+        if (o.json && !o.yes) return io.out(JSON.stringify(plan, null, 2)), 0;
+        const word = { new: "New", same: "Same", update: "Update", clash: "Clash" } as const;
+        io.out(`${stripControl(plan.name)}, made ${plan.createdAt.slice(0, 10)}:`);
+        for (const i of plan.items) io.out(`  ${word[i.status].padEnd(6)} ${i.type === "pack" ? "pack" : "rule"}  ${stripControl(i.name)}  (${i.choice === "skip" ? "skipped" : i.choice === "replace" ? "replaces yours" : "added"})`);
+        if (!o.yes) return io.out("Nothing changed. Run again with --yes to import as listed; a clash is skipped (use the desk to choose)."), 0;
+        const entry = await importKit(bytes, plan.digest, {}, project);
+        if (o.json) return io.out(JSON.stringify(entry, null, 2)), 0;
+        io.out(entry.changes.length ? `Imported ${entry.changes.length} ${entry.changes.length === 1 ? "change" : "changes"}. Undo them from the desk's Settings › Brand packs.` : "Nothing to import.");
+        return 0;
+      }
       case "log": {
         const logUsage = "rushes log [--limit N] [--area A] [--md] | rushes log add <text> [--area A]";
         const [what, ...words] = rest;
@@ -742,6 +913,14 @@ interface FoundRow {
   kind: string;
   score: number | null;
   reasons: string[];
+}
+
+/** `rushes refs`'s query: the film, and `--study ID` when the agent is about to write that reference's study (§47.2). */
+function refsQuery(film: string | undefined, study: string | undefined): string {
+  const q = new URLSearchParams();
+  if (film) q.set("video", film);
+  if (study) q.set("study", study);
+  return q.size ? `?${q}` : "";
 }
 
 function count(n: number, word: string): string {

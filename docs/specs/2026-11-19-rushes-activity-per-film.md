@@ -2,7 +2,7 @@
 
 ## 30.1 The problem
 
-In a project with several films, the notes panel's Notes list was already per film, but **Activity** was one project-wide Change Log. On Red's Caffeine project (Meet your agents and Five views, 19 Nov 2026), Five views' Activity showed Meet your agents' takes, its notes being sent and the agent's replies to them. Many lines didn't say which film they were about: "4 notes sent from Picture", "Claude Code started on 4 notes", "Agent replied to 4 notes", a take added. Asking for similar changes on both films, Red couldn't tell which film a line was about, and second-guessed whether he'd asked twice.
+In a project with several films, the notes panel's Notes list was already per film, but **Activity** was one project-wide Change Log. On one of Red's projects (two films, Launch film and Five views, 19 Nov 2026), Five views' Activity showed Launch film's takes, its notes being sent and the agent's replies to them. Many lines didn't say which film they were about: "4 notes sent from Picture", "Claude Code started on 4 notes", "Agent replied to 4 notes", a take added. Asking for similar changes on both films, Red couldn't tell which film a line was about, and second-guessed whether he'd asked twice.
 
 ## 30.2 Decision (Red, 19 Nov 2026)
 

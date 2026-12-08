@@ -4,6 +4,7 @@
 // §40: Share sits before the agent's chip when the desk has Rushes Cloud.
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { DesksMenu } from "./DesksMenu.js";
 
 /** The Cut menu's narrowest: its "Cut" label, id and chevron, with no room for its label. */
 const CUT_MIN = 96;
@@ -50,10 +51,12 @@ export interface TopBarProps {
   agent?: ComponentChildren;
   /** §27, 5.7: hides and shows the notes panel, in the workspaces that have one. */
   notesToggle?: ComponentChildren;
+  /** §45.2, §46.6: the Settings gear, before More. */
+  settings?: ComponentChildren;
   more: ComponentChildren;
 }
 
-export function TopBar({ barRef, project, projectId, film, cut, workspaces, view, share, agent, notesToggle, more }: TopBarProps) {
+export function TopBar({ barRef, project, projectId, film, cut, workspaces, view, share, agent, notesToggle, settings = null, more }: TopBarProps) {
   const left = useRef<HTMLDivElement>(null);
   useTight(left, barRef);
   return (
@@ -63,16 +66,14 @@ export function TopBar({ barRef, project, projectId, film, cut, workspaces, view
             another. Elsewhere the wrapper takes no box of its own (display: contents). */}
         <span class="tproj">
           <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg></span>
-          <span class="proj" data-tip={projectId ? `${project} · ${projectId}` : project}>
-            <span class="pname">{project}</span>
-            {projectId && <span class="pid vh"> {projectId}</span>}
-          </span>
+          {/* §45.1: the project's name opens the Desks menu: every project on this computer. */}
+          <DesksMenu project={project} projectId={projectId} />
           {film}
         </span>
         {cut}
       </div>
       {workspaces}
-      <div class="tright">{view}{share}{agent}{notesToggle}{more}</div>
+      <div class="tright">{view}{share}{agent}{notesToggle}{settings}{more}</div>
     </header>
   );
 }

@@ -11,7 +11,7 @@ import { addVersion } from "../../src/core/project.js";
 // several, leaving it out is an error that lists the films. A batch names its film.
 
 async function connect(films: string[]) {
-  const { root, store } = await tmpProject("caffeine");
+  const { root, store } = await tmpProject("lumen");
   await store.update("project", (p) => {
     for (const f of films) addVersion(p, { video: f, file: `renders/${f}.mp4` });
   });

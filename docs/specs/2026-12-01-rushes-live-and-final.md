@@ -54,5 +54,5 @@ bars and menus that are already there; anything automatic is quiet, its manual c
 ## Outside Rushes
 
 - `tools/html-render/render.mjs` in Video Production renders any page with a seek hook across several browsers.
-  Measured on ChatT film 3: 1 browser at 2x 0.84 fps; 4 at 2x 1.39 fps; 4 at 1x 8.76 fps. RULE 171: review renders at
+  Measured on one of Red's HTML films: 1 browser at 2x 0.84 fps; 4 at 2x 1.39 fps; 4 at 1x 8.76 fps. RULE 171: review renders at
   1x in parallel, with a Live preview first; 2x only for Final render.

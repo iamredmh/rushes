@@ -146,6 +146,19 @@
 .monitor .proxyrow .btn { height: 30px; padding: 0 12px; font-size: var(--t-ui); border-radius: 6px; }
 .monitor .srcswitch button { font-size: var(--t-ui); }
 
+/* §47.6: a reference beside the cut, over the frame box's bottom right, clear of its title bar and format switch. It sits on the dark surround,
+   so it takes the monitor's dark tokens like the frame box does. */
+.refbeside { --raised: var(--k-raised); --hover: var(--k-hover); --line: var(--k-line); --line-2: var(--k-line-2); --text: var(--k-text); --text-2: var(--k-text-2); --text-3: var(--k-text-3); --seg: var(--k-hover); --seg-on: var(--k-line-2); color: var(--k-text); }
+.refbeside { position: absolute; bottom: 10px; right: 10px; z-index: 34; display: flex; flex-direction: column; gap: 6px; width: min(36%, 420px); min-width: 220px; padding: 6px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--raised); box-shadow: 0 10px 26px var(--shadow); }
+.refbeside .rbhd { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 4px; font-size: var(--t-ui); }
+.refbeside .rbtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.refbeside .rbt { flex: none; color: var(--text-3); font-size: var(--t-small); }
+.refbeside video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; background: var(--black); object-fit: contain; }
+.refbeside .rbfoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.refbeside .rbfoot .seg button { height: 24px; padding: 0 10px; font-size: var(--t-small); }
+.refbeside .ib.sm { width: 28px; height: 28px; }
+.refpick .dmenu.up { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; }
+
 /* The transport: timecode at the left, play in the middle, volume and full screen at the right. */
 .transport { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; height: 42px; padding: 0 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .transport .tleft, .transport .tmid, .transport .tright { display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -1811,3 +1824,25 @@ span.knm, span.knm:hover { cursor: default; background: none; }
   .top .sharebtn .sharelbl { display: none; }
   .shell > .top .sharebtn { padding: 0 9px; }
 }
+
+/* §45.1: the Desks menu, from the project's name. */
+.proj.desks { position: relative; display: inline-flex; min-width: 0; }
+.proj.desks .pbtn { font-weight: 600; }
+.dmenu.desksmenu { min-width: 320px; }
+.desksmenu .drow { display: flex; align-items: center; gap: 2px; }
+.desksmenu .drow .nm { display: grid; }
+.desksmenu .drow .nm small { color: var(--text-3); font-size: var(--t-small); font-weight: 400; }
+.desksmenu .drow .c { flex: none; color: var(--text-3); font-size: var(--t-small); }
+.desksmenu .drow .c.run { color: var(--done-ink); }
+.desksmenu .dnote { padding: 6px 8px; color: var(--text-3); font-size: var(--t-small); }
+.desksmenu .dnote.err { color: var(--over); }
+/* §45.3: the other computers under this one's desks: a header with the computer's glyph, name and whether it's online;
+   an offline computer's projects stay, greyed. "on Mac mini" beside the project when the desk is on another computer. */
+.desksmenu .dcomputer { display: grid; gap: 1px; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.desksmenu .dchd { display: flex; align-items: center; gap: 6px; }
+.desksmenu .dchd .ic { width: 14px; height: 14px; color: var(--text-3); }
+.desksmenu .dchd .dcname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.desksmenu .dchd .dcstate { flex: none; font-weight: 400; }
+.desksmenu .dcomputer:not(.off) .dcstate { color: var(--done-ink); }
+.desksmenu .dcomputer.off .drow .nm { color: var(--text-3); }
+.proj .pon { flex: none; margin-left: 6px; color: var(--text-3); font-weight: 400; white-space: nowrap; }

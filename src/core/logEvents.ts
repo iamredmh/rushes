@@ -249,6 +249,11 @@ export function noteRemovedEvent(note: Pick<Note, "id" | "text" | "stage" | "vid
   };
 }
 
+/** §46.3: the project's brand pack and style set or cleared. "Brand set: Lumen · Demo video." */
+export function brandEvent(label: string | null): LogEvent {
+  return { area: "project", kind: "brand", merge: "replace", text: label ? `Brand set: ${named(label, 120)}` : "Brand cleared" };
+}
+
 /** §41: a house rule made, offered, kept, switched, edited or removed. "House rule kept: Never end on a chord." */
 export type RuleAction = "added" | "offered" | "kept" | "declined" | "edited" | "on" | "off" | "removed";
 export function ruleEvent(action: RuleAction, rule: { id: string; text: string }): LogEvent {

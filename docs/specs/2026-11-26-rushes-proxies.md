@@ -2,7 +2,7 @@
 
 ## 36.1 The problem
 
-Red, 26 Nov 2026, reviewing Cloud Engines Shorts from the DFINITY MacBook through the `mini rushes` tunnel. Tailscale goes through its London relay there, and a 30 MB ranged fetch ran at 0.64–0.75 MB/s (5–6 Mbps). The cuts are 1080p H.264 at 36–44 Mbps, 33–156 MB. They pass every §19.5 check (not 4K, under 1.5 GB, a codec browsers play), so Rushes never offers a proxy, and they stall constantly.
+Red, 26 Nov 2026, reviewing a six-film project from a work laptop through the `mini rushes` tunnel. Tailscale goes through its London relay there, and a 30 MB ranged fetch ran at 0.64–0.75 MB/s (5–6 Mbps). The cuts are 1080p H.264 at 36–44 Mbps, 33–156 MB. They pass every §19.5 check (not 4K, under 1.5 GB, a codec browsers play), so Rushes never offers a proxy, and they stall constantly.
 
 §19.5's machinery works. What's missing is the choice: when a proxy is made, at what quality, and one way to switch.
 
@@ -133,7 +133,7 @@ The test holds ffmpeg to 2 threads so its encodes don't starve the timing-sensit
 
 With `-maxrate` at the full peak (the first build), the same clip measured 12.01 / 4.57 / 4.21 / 1.71 on the mini and 14.32 / 5.68 / **5.22** / 2.13 on CI's Windows nightly ffmpeg, which is what moved `-maxrate` to 90%.
 
-**Hands-on** (26 Nov, the Mac mini, a copy of Cloud Engines Shorts served from the branch on port 4598): turning the switch on at 1080p Low made the latest cut of all six films in 25 s, one at a time; changing to 720p Low showed all six as older, queued them and remade them in 17 s. Toggling Proxies while playing swapped the file and kept playing from the same place, four times out of four. The stall hint showed after two simulated stalls, and its button turned Proxies on and played the 720p Low proxy. The originals are 1080p H.264 at 9–55 Mbps. Final settings, per film (time is ffmpeg alone):
+**Hands-on** (26 Nov, the Mac mini, a copy of that six-film project served from the branch on port 4598): turning the switch on at 1080p Low made the latest cut of all six films in 25 s, one at a time; changing to 720p Low showed all six as older, queued them and remade them in 17 s. Toggling Proxies while playing swapped the file and kept playing from the same place, four times out of four. The stall hint showed after two simulated stalls, and its button turned Proxies on and played the 720p Low proxy. The originals are 1080p H.264 at 9–55 Mbps. Final settings, per film (time is ffmpeg alone):
 
 | Film | Original | 1080p Low: size, time, avg / peak | 720p Low: size, time, avg / peak |
 |---|---|---|---|

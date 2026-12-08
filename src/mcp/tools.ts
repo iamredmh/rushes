@@ -4,6 +4,8 @@ import { ApiError, dashboardUrlFor, type RushesClient } from "./client.js";
 import { VERSION } from "../version.js";
 import { FileKindSchema, StageSchema } from "../core/schema.js";
 import { withHere } from "../server/lock.js";
+import { listDesks } from "../server/desks.js";
+import { otherComputers } from "../server/link.js";
 import { BRING_IN_MAX } from "../server/found.js";
 import { LABEL_MAX, oneLineOf } from "../core/labels.js";
 import { LOG_AREAS } from "../core/logText.js";
@@ -250,6 +252,16 @@ export function createMcpServer(ctx: ToolContext): McpServer {
       }
       return r;
     }),
+  );
+
+  server.registerTool(
+    "rushes_desks",
+    {
+      title: "Rushes desks on this computer",
+      description: "Every Rushes project this computer has opened (§45.1), from the user's own list: `name`, `root` (the project folder), `films`, `running` (checked now: its server answers) with its `port`, `missing` (the folder has gone) and `changedAt`. Read-only: use it to find a project's folder instead of guessing ports. To start one, call any other tool with its folder as `project`. With Other computers on (§45, the user's choice in Settings), `computers` lists the user's other computers (`name`, `online`, `lastSeen`) and their projects, without folders: those are opened by the user, from the Desks menu, and their agent work happens on that computer.",
+      inputSchema: {},
+    },
+    safe(async () => ({ desks: await listDesks(), computers: await otherComputers().catch(() => []) })),
   );
 
   server.registerTool(
@@ -591,6 +603,124 @@ export function createMcpServer(ctx: ToolContext): McpServer {
       inputSchema: { project },
     },
     safe(async ({ project }) => (await ctx.client(project)).get("/api/rules")),
+  );
+
+  server.registerTool(
+    "rushes_get_brand",
+    {
+      title: "Get the project's brand",
+      description:
+        "The brand pack and style this project uses (§46): the pack's colours, type, logos and written guidelines, and the style's parts for this kind of film: lower third (an HTML template with {{name}} and {{role}} slots, its in, hold and out times), end card, captions, sound effects with their levels in dB, motion rules and rules. Every file is an absolute path in the user's own brand library: copy a template or sound into the film's project, never edit it in place. Read it before changing anything visual or adding sound. `brand` is null with a `why` when the project uses none or this computer hasn't got it. The style's rules also come with every batch, after the house rules. With `pack` (a slug from rushes_list_brands), reads that pack instead, whichever project uses it: what it has so far, each file's absolute `path` (its guidelines to read, for rushes_propose_brand), and any proposal of yours still `waiting`.",
+      inputSchema: { project, pack: z.string().max(64).optional() },
+    },
+    safe(async ({ project, pack }) => (await ctx.client(project)).get(pack ? `/api/brands/${encodeURIComponent(pack)}/agent` : "/api/brand/agent")),
+  );
+
+  server.registerTool(
+    "rushes_propose_brand",
+    {
+      title: "Propose a brand pack's colours, type and first style",
+      description:
+        "Fill in a brand pack (§46.6), when the user asks you to: read its guidelines first (rushes_get_brand with `pack`; they're files you can open), then propose what they say. `colours`: each with a `name` and `hex` (#RRGGBB). `type`: each `role` (Headings, Body, Captions…) with its `family`, and `file` only if it is one of the pack's own font files. `style`: a first style for one kind of film, with its `name` (Demo video, Announcement card…), `rules` and `motion` rules as short lines. Give each item a short `why` (where in the guidelines it comes from). Propose only what the guidelines say or show: leave out anything you'd be guessing, and say in `note` what they don't cover. It waits on the desk; the user keeps what they want, edited, or says no. A new proposal replaces one still waiting. Never write the pack's files yourself.",
+      inputSchema: {
+        project,
+        pack: z.string().max(64),
+        colours: z.array(z.object({ name: z.string().max(120), hex: z.string().max(7), why: z.string().max(200).optional() })).max(20).optional(),
+        type: z.array(z.object({ role: z.string().max(120), family: z.string().max(120), file: z.string().max(300).optional(), why: z.string().max(200).optional() })).max(10).optional(),
+        style: z.object({ name: z.string().max(120), rules: z.array(z.string().max(300)).max(20).optional(), motion: z.array(z.string().max(300)).max(20).optional(), why: z.string().max(200).optional() }).optional(),
+        note: z.string().max(400).optional(),
+      },
+    },
+    safe(async ({ project, pack, ...fill }) => (await ctx.client(project)).post(`/api/brands/${encodeURIComponent(pack)}/fill`, fill)),
+  );
+
+  server.registerTool(
+    "rushes_list_brands",
+    {
+      title: "List the brand packs",
+      description: "Every brand pack on this computer (§46.1), each with its `slug`, `name` and `styles` (slug and name), for choosing the one a project uses with rushes_use_brand.",
+      inputSchema: { project },
+    },
+    safe(async ({ project }) => (await ctx.client(project)).get("/api/brands")),
+  );
+
+  server.registerTool(
+    "rushes_use_brand",
+    {
+      title: "Set the project's brand",
+      description:
+        "Set the brand pack and style this project uses (§46.3), when the user names the brand or kind of film (\"this is a Lumen demo video\" is pack lumen, style demo-video). Find the names with rushes_list_brands. `style` may be left out when the pack has one. `pack: null` clears it. The desk tells the user you set it and they can change it. Refused when the pack or style isn't on this computer: don't make one up.",
+      inputSchema: { project, pack: z.string().max(64).nullable(), style: z.string().max(64).nullable().optional() },
+    },
+    safe(async ({ project, pack, style }) => (await ctx.client(project)).put("/api/brand", { pack, ...(style !== undefined ? { style } : {}) })),
+  );
+
+  server.registerTool(
+    "rushes_save_to_brand",
+    {
+      title: "Offer a piece to the brand pack",
+      description:
+        "Offer something you made to the project's brand pack (§46.4), so later films get it: a `rule` or `motion` rule (its words in `text`), or a `lowerThird`, `endCard`, `sound` (named in `text`, level in `db`, `when` it plays) or `example`, each with its file at `path`. It goes to the project's style unless you name another `style` of the same pack. It waits on the desk with Keep, Look first and No thanks; the pack changes only when the user keeps it, so say in `why` what it's for. At most three offers wait at once. The pack is the user's own: never edit its files yourself.",
+      inputSchema: {
+        project,
+        kind: z.enum(["rule", "motion", "lowerThird", "endCard", "sound", "example"]),
+        text: z.string().max(300).optional(),
+        path: z.string().max(2000).optional(),
+        style: z.string().max(64).optional(),
+        db: z.number().min(-60).max(12).optional(),
+        when: z.string().max(120).optional(),
+        holdSec: z.number().positive().max(30).optional(),
+        why: z.string().max(300).optional(),
+      },
+    },
+    safe(async ({ project, ...offer }) => (await ctx.client(project)).post("/api/brand/offers", offer)),
+  );
+
+  server.registerTool(
+    "rushes_get_references",
+    {
+      title: "Get the references",
+      description:
+        "The films the user wants this one to learn from (§47), for `film` (its own and the project-wide ones): each with its `file` (absolute path), `link`, what Rushes `measured` (length, shape, shot starts, cuts a minute, average and shortest shot, loudness), the moments the user `pins` (a word or two each: what they like), your `study` if you wrote one, and `shots`: a folder of one JPEG a shot, so you can look without video input. Read them before changing pace, type or motion. They are for study only: never use their footage, characters, exact layouts or music.",
+      inputSchema: {
+        project,
+        film: filmArg,
+        study: z.string().min(1).max(32).optional().describe("A reference's id when you're about to write its study: the desk shows that a study is being written until you write it with rushes_study_reference."),
+      },
+    },
+    safe(async ({ project, film, study }) => {
+      const q = new URLSearchParams();
+      if (film) q.set("video", film);
+      if (study) q.set("study", study);
+      return (await ctx.client(project)).get(`/api/references/agent${q.size ? `?${q}` : ""}`);
+    }),
+  );
+
+  server.registerTool(
+    "rushes_study_reference",
+    {
+      title: "Write a reference's study",
+      description:
+        "Write your study of a reference (§47.5) after reading it with rushes_get_references. `sections` in this order: Pace, Type, Motion, Colour and light, Sound, End card, What to take, What not to copy; each a `head` and a short `body`. \"What to take\" is instructions you can follow on this film; \"What not to copy\" covers anything that would make it a copy. Name the pins you used. It shows on the References page and stays with the film; writing it again keeps the old one in the reference's history.",
+      inputSchema: { project, id: z.string().min(1).max(32), sections: z.array(z.object({ head: z.string().min(1).max(60), body: z.string().max(4000) })).min(1).max(20) },
+    },
+    safe(async ({ project, id, sections }) => (await ctx.client(project)).put(`/api/references/${encodeURIComponent(id)}/study`, { sections })),
+  );
+
+  server.registerTool(
+    "rushes_add_reference",
+    {
+      title: "Add a reference",
+      description:
+        "Add a reference the user gave you or you fetched (§47.4): `path` to a video or image on this computer (copied into the project), or `url` alone for a link Rushes keeps without a file. `title` names it (\"Launch film\"); `films` are the films it's for (leave out for every film). It shows on Plan › References as added by you, and Rushes measures it.",
+      inputSchema: { project, path: z.string().min(1).max(4096).optional(), url: z.string().max(2000).optional(), title: z.string().max(200).optional(), films: z.array(z.string()).max(100).optional() },
+    },
+    safe(async ({ project, path, url, title, films }) => {
+      const c = await ctx.client(project);
+      if (path) return c.post("/api/references/add-file", { path, ...(url ? { link: url } : {}), ...(title ? { title } : {}), ...(films ? { films } : {}) });
+      if (url) return c.post("/api/references", { link: url, ...(title ? { title } : {}), ...(films ? { films } : {}) });
+      throw new Error("Give a path to a file, or a url");
+    }),
   );
 
   server.registerTool(

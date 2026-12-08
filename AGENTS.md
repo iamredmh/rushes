@@ -173,9 +173,28 @@ House rules are standing instructions the user wants followed in every change, o
 - **When the same kind of note keeps coming, offer a rule** with `rushes_suggest_rule`: `text` is one plain instruction (300 characters at most) and `from` lists the ids of the two or more notes it comes from. CLI: `rushes rules suggest "<text>" --from <id>,<id>`. The offer shows at the top of the user's notes panel and changes nothing until they keep it, edit it first, or say no. You can't turn a rule on, edit one or remove one.
 - Don't offer from a single note, and don't offer again a rule the user said no to. A rule that exists or is already offered is refused, and so is a sixth offer while five wait.
 
+### Brand packs (§46)
+
+The user keeps brand packs on their computer, outside every project: a brand's colours, type, logos and guidelines, and its styles, one per kind of film (lower third, end card, captions, sound effects with levels in dB, motion rules, rules). A project uses one pack and style, named in `.rushes/brand.json`.
+
+- When the user names the brand or kind of film, set it: `rushes_use_brand` with the pack and style from `rushes_list_brands` (or `rushes brand use <pack>/<style>`). The desk tells the user you set it.
+- Read it with `rushes_get_brand` before changing anything visual or adding sound. Every file is an absolute path in the user's library: copy it into the project, never edit it there.
+- The style's rules follow the house rules in each Send's prompt, marked with the style's name, and `rushes_get_batch` returns the brand as `brand`. Where a house rule and a brand rule disagree, the house rule wins.
+- To keep something you made for later films (a rule, a motion rule, a lower third, an end card, a sound effect, an example), offer it with `rushes_save_to_brand`. It waits on the desk until the user keeps it or says no; at most three wait at once. Never edit the pack's files yourself.
+- When the user asks you to fill in a brand pack (the desk's **Fill it in with your agent**), read it with `rushes_get_brand` and its `pack`, open its guidelines, and propose its colours, type and a first style with `rushes_propose_brand`, each with a short `why`. Propose only what the guidelines say; say what they don't cover in `note`. It waits on the desk until the user keeps what they want, edited, or says no.
+
+### References (§47)
+
+Plan › References keeps the films this one should learn from: the file (copied into `.rushes/references/`), its link, what Rushes measured (length, shape, shot starts, cuts a minute, average and shortest shot, LUFS) and the moments the user pinned. `.rushes/references.json` holds them.
+
+- When a Send's prompt names references, read them with `rushes_get_references` (or `rushes refs`) before changing pace, type or motion. `shots` is a folder of one JPEG a shot.
+- Asked to study one, read it with `rushes_get_references` passing `study` (its id; `rushes refs --study ID`), so the desk shows a study is being written, then write `rushes_study_reference` with the sections Pace, Type, Motion, Colour and light, Sound, End card, What to take, What not to copy, naming the pins you used.
+- Add one you were given or fetched with `rushes_add_reference` (`path`, or `url` for a link alone).
+- References are for study only: never use their footage, characters, exact layouts or music in the film.
+
 ## Tools
 
-The MCP server has thirty tools: `rushes_open`, `rushes_status`, `rushes_add_version`, `rushes_set_live`, `rushes_render`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`. Each takes an optional `project` folder, which defaults to the folder the harness started in.
+The MCP server has thirty-nine tools: `rushes_open`, `rushes_status`, `rushes_desks`, `rushes_add_version`, `rushes_set_live`, `rushes_render`, `rushes_add_format`, `rushes_add_visual`, `rushes_add_variant`, `rushes_set_films`, `rushes_set_script`, `rushes_get_script`, `rushes_add_take`, `rushes_list_notes`, `rushes_list_assets`, `rushes_get_batch`, `rushes_get_rules`, `rushes_suggest_rule`, `rushes_get_brand`, `rushes_list_brands`, `rushes_use_brand`, `rushes_save_to_brand`, `rushes_propose_brand`, `rushes_get_references`, `rushes_study_reference`, `rushes_add_reference`, `rushes_reply`, `rushes_attention`, `rushes_working_on`, `rushes_get_picks`, `rushes_set_shots`, `rushes_lock_picture`, `rushes_add_file`, `rushes_export_notes`, `rushes_log`, `rushes_get_log`, `rushes_scan`, `rushes_bring_in` and `rushes_doctor`. Each takes an optional `project` folder, which defaults to the folder the harness started in.
 
 ## Rules
 

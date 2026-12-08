@@ -112,8 +112,12 @@ export const OPEN_SAFE_EXT: ReadonlySet<string> = new Set([
 export const activeRules = <R extends { status: string }>(file: { rules: R[] }): R[] => file.rules.filter((r) => r.status === "on");
 
 /** §41: what leads every prompt the agent gets: the rules that are on, numbered. Empty with none on. */
-export function rulesPreamble(file: { rules: { text: string; status: string }[] }): string {
-  const on = activeRules(file);
-  if (!on.length) return "";
-  return ["House rules for this project. Follow them in every change, on every film:", ...on.map((r, i) => `${i + 1}. ${r.text}`)].join("\n");
+// §46.4: the project's brand style adds its own rules after the house rules, numbered with them and each marked with the
+// style it comes from. The project's own rules come first and win where the two disagree.
+export function rulesPreamble(file: { rules: { text: string; status: string }[] }, styleRules: readonly string[] = []): string {
+  const lines = [...activeRules(file).map((r) => r.text), ...styleRules];
+  if (!lines.length) return "";
+  const head = "House rules for this project. Follow them in every change, on every film:";
+  const wins = styleRules.length && lines.length > styleRules.length ? ["Where a house rule and a brand rule disagree, the house rule wins."] : [];
+  return [head, ...lines.map((t, i) => `${i + 1}. ${t}`), ...wins].join("\n");
 }

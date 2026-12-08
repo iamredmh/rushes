@@ -2,7 +2,7 @@
 
 ## 37.1 The problem
 
-Red, 26 Nov 2026, after using 0.16.0 on Cloud Engines Shorts through the relay:
+Red, 26 Nov 2026, after using 0.16.0 on a six-film project of Red's through the relay:
 
 - The progress bar in a Proxies tab row is "massive". It should be a thin line.
 - Tooltips near a panel's edge are cut off (Test connection's, in the Proxies tab, on the left).
@@ -79,5 +79,5 @@ Every `data-tip` is drawn by one fixed-position layer at the root of the page (`
 
 ## 37.6 Choices made
 
-- **`legacy` proxies are never played.** §36 played a §19.5 proxy as "1080p (older)". With a ladder of ticked qualities it has no rung, so it is Not in use. Red's Cloud Engines Shorts proxies were all made at 1080p Low and 720p Low by 0.16.0, so they keep playing.
+- **`legacy` proxies are never played.** §36 played a §19.5 proxy as "1080p (older)". With a ladder of ticked qualities it has no rung, so it is Not in use. the proxies on one six-film project of Red's were all made at 1080p Low and 720p Low by 0.16.0, so they keep playing.
 - **A proxy that finishes mid-review can change the picture** if the player hasn't stepped down and it is now the best ready one. This is §36's behaviour when a proxy arrives; stepping up after a stall never happens by itself.

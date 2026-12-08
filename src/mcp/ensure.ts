@@ -20,6 +20,9 @@ export interface EnsureOptions {
   /** Command that starts a server in the foreground, given the project root. Defaults to this package's CLI. */
   spawnServer?: (root: string) => void;
   timeoutMs?: number;
+  /** §45.2: minutes with nothing connected before the server stops; null for never (a desk another computer started).
+   *  Defaults to BACKGROUND_IDLE_MINUTES. */
+  idleMinutes?: number | null;
 }
 
 /** Background servers started for an agent stop after this long with nothing connected. */
@@ -30,7 +33,7 @@ export function serverLogPath(root: string): string {
   return join(root, RUSHES_DIR, "server.log");
 }
 
-function defaultSpawn(root: string): void {
+function defaultSpawn(root: string, idleMinutes: number | null = BACKGROUND_IDLE_MINUTES): void {
   const cli = fileURLToPath(new URL("../cli/index.js", import.meta.url));
   let log: number | "ignore" = "ignore";
   try {
@@ -40,7 +43,7 @@ function defaultSpawn(root: string): void {
     // No log if the folder can't be written; the start may still work.
   }
   try {
-    const child = spawn(process.execPath, [cli, "serve", root, "--idle-minutes", String(BACKGROUND_IDLE_MINUTES)], { detached: true, stdio: ["ignore", log, log], windowsHide: true });
+    const child = spawn(process.execPath, [cli, "serve", root, ...(idleMinutes === null ? [] : ["--idle-minutes", String(idleMinutes)])], { detached: true, stdio: ["ignore", log, log], windowsHide: true });
     child.on("error", () => undefined);
     child.unref();
   } finally {
@@ -64,7 +67,8 @@ export async function ensureServer(rootDir: string, opts: EnsureOptions = {}): P
 async function ensure(root: string, opts: EnsureOptions): Promise<RushesClient> {
   const found = await findServer(root);
   if (found) return new RushesClient(found);
-  (opts.spawnServer ?? defaultSpawn)(root);
+  if (opts.spawnServer) opts.spawnServer(root);
+  else defaultSpawn(root, opts.idleMinutes === undefined ? BACKGROUND_IDLE_MINUTES : opts.idleMinutes);
   const deadline = Date.now() + (opts.timeoutMs ?? 8000);
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 150));

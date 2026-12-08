@@ -35,6 +35,8 @@ import { shortLabel } from "../versions.js";
 import { LiveFrame } from "./desk/LiveFrame.js";
 import { DockLegend, useOpenTracks } from "./desk/dock.js";
 import { noteJump } from "./desk/noteJump.js";
+import { RefBeside, RefPicker, playableRefs } from "./desk/RefBeside.js";
+import { refsFor } from "../../../src/core/referenceText.js";
 
 /**
  * Before / After: the other cut's frame over the player, paused at the note's time there. Both sides stay loaded while
@@ -193,6 +195,9 @@ export function Picture({
   const overlay = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const [t, setT] = useState(0);
+  // §47.6: the reference beside the cut, and where it is (a note left now records both).
+  const [besideId, setBesideId] = useState<string | null>(null);
+  const besideTime = useRef<number | null>(null);
   const [duration, setDuration] = useState(version.duration ?? 0);
   // The frame's shape: the video's own aspect ratio once metadata loads, 16:9 before then.
   // §21.5: the format on screen. The primary is the version's own file; any other plays its own
@@ -712,6 +717,9 @@ export function Picture({
     return noteTarget(sel, shotAt(shots, sel.kind === "frame" || sel.kind === "range" ? sel.t : at), fps);
   };
 
+  const besideRefs = playableRefs(refsFor(state.references ?? [], video.id));
+  const besideRef = besideRefs.find((r) => r.id === besideId) ?? null;
+
   const add = async (text: string) => {
     const target = targetAt(now());
     if (target.stage !== "picture") {
@@ -744,6 +752,8 @@ export function Picture({
       ...(pin ? { pin } : {}),
       ...(drawing ? { drawing: { strokes: drawing.strokes, colors: drawing.colors } } : {}),
       grab,
+      // §47.6: the reference beside the cut, and where it was.
+      ...(besideRef && besideTime.current !== null ? { beside: { ref: besideRef.id, t: Math.round(besideTime.current * 100) / 100 } } : {}),
       // §42.3: made on the Live page: it moves to the next cut when that lands.
       ...(showLive ? { live: true } : {}),
       // §21.2 (4): the format on screen, or every format. A one-format cut names none (R4; Task 2
@@ -1112,6 +1122,8 @@ export function Picture({
               from the box's size (container units): Safari doesn't narrow a width from a height through aspect-ratio. */}
           <div class="framebox">
             {titleBar}
+            {/* §47.6: the reference beside the cut, over the frame box's foot (the box is what's positioned in every view). */}
+            {besideRef && <RefBeside key={besideRef.id} r={besideRef} cutT={t} playing={playing} onTime={(x) => (besideTime.current = x)} onClose={() => setBesideId(null)} />}
             <div class="fitbox">
               <div class="frame" ref={frameRef} style={{ aspectRatio: String(aspect), "--ar": String(aspect) }}>
                 {/* One message, never two: with ffmpeg, the proxy offer over the foot of the monitor speaks
@@ -1285,6 +1297,7 @@ export function Picture({
           loudness={mix.inUse && (cutView.view === null || cutView.view === "cutting") ? <LoudnessReadout loudness={mix.loudness} balance={mix.balance} /> : null}
           note={docked ? <div class="dnote" ref={setDockSlot} /> : null}
           notes={{ prev: jump.prev && (() => showNote(jump.prev!.n, jump.prev!.t)), next: jump.next && (() => showNote(jump.next!.n, jump.next!.t)) }}
+          reference={<RefPicker refs={besideRefs} current={besideRef?.id ?? null} onPick={setBesideId} />}
         />
 
         <SplitDivider column={columnRef} split={split} />

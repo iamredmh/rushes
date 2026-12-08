@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { FORMAT_ID_RE, MAX_FORMATS, isPictureSize, labelOfId, ratioId, ratioLabel } from "./formats.js";
+import { ProjectBrandSchema, type ProjectBrand } from "./brand.js";
+import { ReferencesFileSchema, type ReferencesFile } from "./references.js";
 import { oneLineOf } from "./labels.js";
 import { LOG_AREAS, LOG_BY, LOG_KINDS, LOG_MAX, LOG_TEXT_MAX } from "./logText.js";
 
@@ -431,6 +433,9 @@ export const NoteSchema = z.preprocess(withThread, fileObject({
     // §42.3: made while the Live preview was on screen, ahead of the note's version (the newest cut then). Moves to the
     // next cut when it lands, and gets its marked frame from it.
     live: z.boolean().optional(),
+    // §47.6: left while a reference played beside the cut: which one (its id and title, stamped by the server) and where
+    // it was, so the agent compares with that moment. Absent on every other note.
+    beside: fileObject({ ref: z.string().max(40), title: z.string().max(200), t: seconds }).nullable().optional(),
     shot: fileObject({ n: z.number().int().positive(), name: z.string() }).nullable().default(null),
     // §38.4: on a storyboard note, the still (a project path) the box or pin was drawn on, so a later still doesn't show it.
     still: z.string().nullable().default(null),
@@ -903,6 +908,10 @@ export const FILES = {
   scriptVersions: { name: "script-versions.json", schema: ScriptVersionsFileSchema },
   // §41: created by its first write.
   rules: { name: "rules.json", schema: RulesFileSchema },
+  // §46.3: the brand pack and style the project uses, by name. Created by its first write.
+  brand: { name: "brand.json", schema: ProjectBrandSchema },
+  // §47: the project's references. Created by its first write.
+  references: { name: "references.json", schema: ReferencesFileSchema },
 } as const;
 export type FileKey = keyof typeof FILES;
 export type FileData = {
@@ -919,4 +928,6 @@ export type FileData = {
   agent: AgentSettings;
   scriptVersions: ScriptVersionsFile;
   rules: RulesFile;
+  brand: ProjectBrand;
+  references: ReferencesFile;
 };

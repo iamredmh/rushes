@@ -520,7 +520,7 @@ Release (push, CI, tag, npm publish) is a separate ask of Red's, by the usual fl
 - [ ] **Step 1:** Run against a local Rushes desk with a two-second test page: `node tools/html-render/render.mjs --page /tmp/t.html --duration 4 --out /tmp/t.mp4 --progress-url <reportUrl> --progress-header <id>`; with the flags not yet parsed, expect the record to stay at no progress (`GET /api/renders`).
 - [ ] **Step 2:** Implement the flags.
 - [ ] **Step 3:** Re-run; expect `GET /api/renders` to show progress rising to 0.95 during the run, and a failed record when `--page` points at a page that throws on `--ready` timeout.
-- [ ] **Step 4:** README: a "Reporting to Rushes" section with the command. RULE 171: "Before a review render, call rushes_render and pass its reportUrl to render.mjs as --progress-url". Offer the same line for the ChatT and Cloud One house rules through `rushes_suggest_rule` for Red to accept (the agent can only offer a rule).
+- [ ] **Step 4:** README: a "Reporting to Rushes" section with the command. RULE 171: "Before a review render, call rushes_render and pass its reportUrl to render.mjs as --progress-url". Offer the same line for the house rules of Red's other projects through `rushes_suggest_rule` for Red to accept (the agent can only offer a rule).
 - [ ] **Step 5: Commit** (in `~/Documents/Projects`, Video Production's repo)
 
 ```bash

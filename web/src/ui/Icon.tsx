@@ -14,6 +14,8 @@ const PATHS: Record<string, string> = {
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   zap: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
+  // §45.2, §46.6: Settings, a cog.
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/><circle cx="12" cy="12" r="6.5"/>',
   sliders: '<path d="M5 21v-7M5 10V3M12 21v-9M12 8V3M19 21v-5M19 12V3M2 14h6M9 8h6M16 16h6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v1"/>',
@@ -85,6 +87,9 @@ const PATHS: Record<string, string> = {
   spin: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/>',
   // Task T (design package): Share, an arrow up out of a tray, as the mockup's.
   share: '<path d="M5 12v7h14v-7M12 4v11M8 8l4-4 4 4"/>',
+  // §45.3: the other computers in the Desks menu and Settings.
+  laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/>',
+  desktop: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
 };
 
 // Design package, details pass (Red, 5 Dec 2026): play, the note steps, the volume and the tools are the mockup's own drawings.

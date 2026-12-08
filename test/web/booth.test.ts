@@ -21,6 +21,12 @@ describe("the prompter's position", () => {
     expect(followPos(lines, 9.5)).toBeCloseTo(1.98);
     expect(followPos(lines, 99)).toBeCloseTo(2.98);
   });
+  it("counts a seek that reads back a hair short of a section's start as that section", () => {
+    expect(followPos(lines, 5.999999)).toBe(1);
+    expect(followPos(lines, 9.999999)).toBe(2);
+    // Further short than that is still the section before.
+    expect(followPos(lines, 5.9)).toBeCloseTo(0.98);
+  });
   it("goes at your pace by the words read", () => {
     expect(pacePos(lines, 0)).toBe(0);
     expect(pacePos(lines, 15)).toBeCloseTo(1.5);

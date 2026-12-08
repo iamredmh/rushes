@@ -34,6 +34,8 @@ export interface NewNote {
   marks?: Note["marks"];
   /** §21.3: a Format id, or null for every format. User-owned, like text. */
   format?: string | null;
+  /** §47.6: the reference beside the cut when the note was left, stamped by the server. */
+  beside?: Note["beside"];
   by?: Note["by"];
 }
 
