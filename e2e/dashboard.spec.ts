@@ -2,7 +2,7 @@ import { access, copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext, Page } from "@playwright/test";
-import { expect, hasFfmpeg, needsH264, pickVersion, type Rushes, test, cutButton, videoReady, reviewTab, openWorkspace, openMore, workspaceTab, openReviewTab, currentFilm, pickFilm, filmButton, proxiesButton, turnProxiesOn, openProxiesTab, rangeChip, ruler, shotBlocks, toolButton, transport, pictureTrack, CUT_SOUND_LANE, CUT_SOUND_WAVE, sendButton, sentDialog, statusSend, baselineText, shownTip } from "./fixture.js";
+import { expect, hasFfmpeg, needsH264, pickVersion, type Rushes, test, cutButton, videoReady, reviewTab, openWorkspace, openMore, workspaceTab, openReviewTab, currentFilm, pickFilm, filmButton, proxiesButton, turnProxiesOn, openProxiesTab, rangeChip, ruler, shotBlocks, toolButton, transport, pictureTrack, CUT_SOUND_LANE, CUT_SOUND_WAVE, cutSoundIn, sendButton, sentDialog, statusSend, baselineText, shownTip } from "./fixture.js";
 
 const CLIP = fileURLToPath(new URL("./fixtures/clip.mp4", import.meta.url));
 // A 1x1 transparent PNG, reused for every screenshot the library tests need on disk: its
@@ -1451,6 +1451,7 @@ test.describe("proxies (§19.5)", () => {
     await rushes.addProResCut({ long: true });
     await page.goto(rushes.url);
     const offer = page.locator(".proxybar");
+    await cutSoundIn(page);
     await offer.getByRole("button", { name: "Create proxy" }).click();
     await expect(offer).toContainText("Creating proxy");
     await expect(offer.locator(".proxyrow.working .mono")).toHaveText(/^\d+%$/);
@@ -1469,6 +1470,7 @@ test.describe("proxies (§19.5)", () => {
     await page.goto(rushes.url);
     await other.goto(rushes.url);
     await expect(other.locator(".proxybar").getByRole("button", { name: "Create proxy" })).toBeVisible();
+    await cutSoundIn(page);
     await page.locator(".proxybar").getByRole("button", { name: "Create proxy" }).click();
     await expect(other.locator(".proxybar")).toContainText("Creating proxy");
     // A tab opened mid-job picks the job up from the state, before the next progress tick.
@@ -1505,6 +1507,7 @@ test.describe("proxies (§19.5)", () => {
     const offer = page.locator(".proxybar");
     await expect(offer).toContainText("Creating proxy");
     await expect(offer.locator(".proxyrow.working .mono")).toHaveText(/^\d+%$/);
+    await cutSoundIn(page);
     await offer.getByRole("button", { name: "Cancel" }).click();
     await expect(offer.getByRole("button", { name: "Create proxy" })).toBeVisible();
   });
@@ -1554,6 +1557,7 @@ test.describe("proxies (§19.5)", () => {
     await page.goto(rushes.url);
     const offer = page.locator(".proxybar");
     await expect(offer.getByRole("button", { name: "Create proxy" })).toBeVisible();
+    await cutSoundIn(page);
     await expectPlayerOnScreen(page);
     await offer.getByRole("button", { name: "Create proxy" }).click();
     await expect(offer.locator(".proxyrow.working .mono")).toHaveText(/^\d+%$/);
@@ -1586,6 +1590,7 @@ test.describe("proxies (§19.5)", () => {
     await page.goto(rushes.url);
     const bar = page.locator(".proxybar");
     await expect(cutButton(page)).toHaveAttribute("data-version", "v2");
+    await cutSoundIn(page);
     await bar.getByRole("button", { name: "Create proxy" }).click();
     await expect(bar).toContainText("Creating proxy");
     await pickVersion(page, "v1");
@@ -1732,6 +1737,7 @@ test.describe("tabs share one live connection (§19.8)", () => {
       await expect(tab.locator(".proxybar").getByRole("button", { name: "Create proxy" })).toBeVisible();
     }
     await expect.poll(() => streams(rushes)).toBe(1);
+    await cutSoundIn(tabs[0]);
     await tabs[0].locator(".proxybar").getByRole("button", { name: "Create proxy" }).click();
     const fourth = tabs[3].locator(".proxybar");
     await expect(fourth).toContainText("Creating proxy");

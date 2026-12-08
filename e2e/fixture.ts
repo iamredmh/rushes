@@ -785,6 +785,15 @@ export const CUT_SOUND_LANE = '[role="group"][aria-label="Cut sound track"] .tla
 /** The picture's own waveform, on the Cut sound row. */
 export const CUT_SOUND_WAVE = `${CUT_SOUND_LANE} canvas.pwave`;
 
+/**
+ * Wait until a cut with sound has its Cut sound row. The row waits for the waveform's answer (§19.9), and its arrival
+ * makes the timeline taller and moves everything over the monitor's foot (the proxy bar) up. A click made before then
+ * can land on the old place: on a slow machine the press and the release straddle the move, and no click happens.
+ */
+export async function cutSoundIn(page: Page): Promise<void> {
+  await expect(page.locator('[role="group"][aria-label="Cut sound track"]')).toBeVisible({ timeout: 15_000 });
+}
+
 /** The loudness readout, in the transport while a take is in use. */
 export function loudness(page: Page): Locator {
   return transport(page).getByRole("group", { name: "Loudness" });
