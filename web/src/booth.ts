@@ -20,6 +20,8 @@ export const PACE_MIN = 0.6;
 export const PACE_MAX = 1.6;
 /** A line is "well into" once this share of its words is read: the first notch up then goes to its start. */
 const INTO = 0.2;
+/** How far short of a section's start a seek may read back and still be at that section, in seconds. */
+const SEEK_SLACK = 0.005;
 const WHEEL_PX = 40;
 const WHEEL_GAP_MS = 180;
 const WHEEL_RESET_MS = 400;
@@ -119,7 +121,9 @@ export function timeSections(blocks: readonly Block[], film: readonly Line[], le
 export function followPos(lines: readonly Line[], t: number): number {
   if (lines.length === 0 || t <= lines[0].start) return 0;
   let i = 0;
-  while (i < lines.length - 1 && t >= lines[i + 1].start) i++;
+  // A seek to a section's start can read back a hair short of it (Chromium on Linux keeps media time in whole
+  // microseconds: 1.4 comes back as 1.399999), which would put you at the end of the section before.
+  while (i < lines.length - 1 && t >= lines[i + 1].start - SEEK_SLACK) i++;
   const l = lines[i];
   return i + Math.min(0.98, Math.max(0, (t - l.start) / (l.end - l.start)));
 }
