@@ -123,7 +123,9 @@ export function thisComputer(platform: NodeJS.Platform = process.platform): { na
 
 /** The name this computer joins the account under: rushes-, then its name in lower case letters, digits and hyphens. */
 export function nodeName(computer: string): string {
+  // An apostrophe joins its word, as Tailscale names the computer itself: "Red's Mac mini" is reds-mac-mini.
   const slug = computer
+    .replace(/['\u2019\u02bc]/g, "")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()

@@ -34,7 +34,8 @@ describe("the helper's names", () => {
   });
 
   it("joins the account as rushes- and the computer's name, plain", () => {
-    expect(nodeName("Red's Mac mini")).toBe("rushes-red-s-mac-mini");
+    expect(nodeName("Red's Mac mini")).toBe("rushes-reds-mac-mini");
+    expect(nodeName("Red\u2019s Mac mini")).toBe("rushes-reds-mac-mini");
     expect(nodeName("Café   Büro")).toBe("rushes-cafe-buro");
     expect(nodeName("!!!")).toBe("rushes-computer");
     expect(nodeName("x".repeat(80)).length).toBeLessThanOrEqual(57);
