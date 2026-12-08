@@ -1,7 +1,7 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test, videoReady, cutButton, pickVersion, currentFilm, filmButton, openWorkspace, pickFilm, reviewTab, workspaceTab, type FormatSize, type Rushes, ELEVEN_FILMS, ELEVEN_FILMS_PROJECT, monitor, pictureTrack, ruler, rulerMarkers, shotBlocks, TOOL_TIPS, toolButton, toolStrip, transport, hasFfmpeg, loudness, playButton, soundBlock, soundButton, soundLabel, soundLevel, soundTrack, expectReadableInRow, timelinePanel, activity, openActivity, notesPanel, noteTargetLine, noteTargetLabel, noteTargetMenu, noteTargetName, noteTargetWhen, panelTab, panelToggle, rangeChip, sendButton, sentDialog, statusSend, openReviewTab, takesList, takeHeadings, takeRow, takeRows, takeCircle, takeName, takeTag, takeBlock, putAwayButton, pressRowButton, foldToggle, shownTip } from "./fixture.js";
+import { expect, test, videoReady, cutButton, pickVersion, currentFilm, filmButton, openWorkspace, pickFilm, reviewTab, workspaceTab, type FormatSize, type Rushes, ELEVEN_FILMS, ELEVEN_FILMS_PROJECT, monitor, pictureTrack, ruler, rulerMarkers, shotBlocks, TOOL_TIPS, toolButton, toolStrip, transport, hasFfmpeg, loudness, playButton, soundBlock, soundButton, soundLabel, soundLevel, soundTrack, expectReadableInRow, timelinePanel, activity, openActivity, notesPanel, noteTargetLine, noteTargetLabel, noteTargetMenu, noteTargetName, noteTargetWhen, panelTab, panelToggle, rangeChip, sendButton, sentDialog, statusSend, openReviewTab, takesList, takeHeadings, takeRow, takeRows, takeCircle, takeName, takeTag, takeBlock, putAwayButton, pressRowButton, foldToggle, shownTip, filterNotes } from "./fixture.js";
 
 // §27, 5.1 to 5.3 and 5.9: the desk's frame. A top bar and a status bar that never move, the Film and Cut menus,
 // the workspaces with Review's tabs, and the one line that says what to do next.
@@ -912,9 +912,9 @@ test("a note is amber to do, blue once sent, green when done: on the ruler, its 
   await expect(dot).toHaveAccessibleName("With your agent · Mark done");
   await expect(dot).toHaveAttribute("data-tip", "With your agent · Mark done");
   // Still to do: the To do filter lists it.
-  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "To send" });
+  await filterNotes(page, "To do");
   await expect(notesPanel(page).locator(`.note[data-note="${pic.id}"]`)).toBeVisible();
-  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "All" });
+  await filterNotes(page, "All");
   // The take's own row, on its tab.
   await page.keyboard.press("Shift+Digit4");
   const takeMark = takeBlock(page, "Warm keys").locator(`.mk[data-note="${mus.id}"]`);

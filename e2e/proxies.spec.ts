@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { expect, hasFfmpeg, openProxiesTab, proxiesButton, shownTip, test, turnProxiesOn, videoReady, type Rushes } from "./fixture.js";
+import { expect, hasFfmpeg, openProxiesTab, proxiesButton, shownTip, test, turnProxiesOn, videoReady, type Rushes, filterNotes } from "./fixture.js";
 
 /** The cut's proxies as the server has them. */
 const proxiesOf = async (rushes: Rushes, n = 0) => (await rushes.api("GET", "/api/state")).project.videos[0].versions[n].proxies as Record<string, { file: string; preset?: string }>;
@@ -33,18 +33,21 @@ const isAccent = (b: Locator) =>
 test.describe("proxies you can choose and switch on (§36)", () => {
   test.skip(!hasFfmpeg, "needs ffmpeg and ffprobe");
 
-  test("the Proxies view is in the notes panel's filter menu, with four quality checkboxes, 1080p Low ticked, and the two Make buttons", async ({ page, rushes }) => {
+  test("the Proxies tab sits after Activity, with four quality checkboxes, 1080p Low ticked, and the two Make buttons", async ({ page, rushes }) => {
     await rushes.addCut();
     await page.goto(rushes.url);
-    // Design package, task N: the tabs are Notes, Activity and Picks; Proxies moved into the filter menu, as a view.
+    // Red, 8 Dec 2026: the tabs are Notes, Activity and Proxies again; the filter menu only filters.
     const tabs = page.getByRole("tablist", { name: "Notes panel" }).getByRole("tab");
-    await expect(tabs).toHaveText(["Notes", "Activity", "Picks"]);
-    const filter = page.getByRole("combobox", { name: "Filter notes" });
-    await expect(filter.locator("optgroup[label='View'] option")).toHaveText(["Proxies"]);
+    await expect(tabs).toHaveText(["Notes", "Activity", "Proxies"]);
+    await page.locator(".npanel").getByRole("button", { name: "Filter notes" }).click();
+    await expect(page.getByRole("menu", { name: "Filter notes" }).getByRole("menuitemradio")).toHaveText(["All", "To do", "Done"]);
+    await page.keyboard.press("Escape");
     const panel = await openProxiesTab(page);
-    await expect(page.locator(".nfilter")).toHaveAttribute("data-tip", "Showing Proxies");
-    // No tab is chosen while Proxies shows.
-    for (const t of await tabs.all()) await expect(t).toHaveAttribute("aria-selected", "false");
+    await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+    // The arrows move between the tabs.
+    await tabs.nth(2).press("ArrowLeft");
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await tabs.nth(2).click();
     const presets = panel.getByRole("group", { name: "Quality" }).getByRole("checkbox");
     await expect(presets).toHaveCount(4);
     await expect(panel.getByRole("radio")).toHaveCount(0);
@@ -55,7 +58,7 @@ test.describe("proxies you can choose and switch on (§36)", () => {
     await expect(panel.getByRole("button", { name: /Make proxies for this cut/ })).toContainText("1");
     await expect(panel.getByRole("button", { name: /Make proxies for all films/ })).toContainText("1");
     // Choosing a filter goes back to the notes.
-    await filter.selectOption("all");
+    await filterNotes(page, "All");
     await expect(page.getByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
     await expect(panel).toBeHidden();
   });

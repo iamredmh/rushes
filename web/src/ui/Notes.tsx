@@ -11,8 +11,9 @@ import { NoteBadge, NoteThread, type NotesAgent } from "./agent/NoteThread.js";
 import { FormatScope } from "./FormatScope.js";
 import { MakeRule } from "./HouseRules.js";
 import { Icon } from "./Icon.js";
+import { useMenu } from "./desk/useMenu.js";
 
-/** The list's All / To do / Done filter, and To check (the fix check: done notes the agent fixed, to Keep or Send back). */
+/** The list's All / To do / Done filter, and Check (the fix check: done notes the agent fixed, to Keep or Send back). */
 export type Filter = "all" | "todo" | "done" | "check";
 
 /** Whether a note shows under a filter. */
@@ -53,7 +54,7 @@ export function FixCheck({ n, open, onOpen, onClose, keys = false, toast, onChan
     try {
       await api.post(`/api/notes/${n.id}/send-back`, { reply: text.trim() });
       onClose();
-      toast("Sent back to To send");
+      toast("Sent back to To do");
     } catch (e) {
       toast(`Couldn't send that note back: ${(e as Error).message}`);
     }
@@ -93,7 +94,7 @@ export function FixCheck({ n, open, onOpen, onClose, keys = false, toast, onChan
   ) : (
     <div class="ncheck" role="group" aria-label="Check the fix" onClick={stop} onKeyDown={stopPress}>
       <button type="button" class="btn sm nkeep" data-tip={keys ? "Keep this fix · K" : "Keep this fix"} onClick={() => void keepFix(n, toast, onChanged)}>Keep</button>
-      <button type="button" class="btn sm nsendback" data-tip={keys ? "Not fixed: back to To send · X" : "Not fixed: back to To send"} onClick={onOpen}>Send back</button>
+      <button type="button" class="btn sm nsendback" data-tip={keys ? "Not fixed: back to To do · X" : "Not fixed: back to To do"} onClick={onOpen}>Send back</button>
     </div>
   );
 }
@@ -170,55 +171,74 @@ export interface NotesProps {
 const FILTERS: readonly Filter[] = ["all", "todo", "done", "check"];
 const isFilter = (v: string): v is Filter => (FILTERS as readonly string[]).includes(v);
 
-const FILTER_WORDS: Readonly<Record<Filter, string>> = { all: "All", todo: "To send", done: "Done", check: "To check" };
+const FILTER_WORDS: Readonly<Record<Filter, string>> = { all: "All", todo: "To do", done: "Done", check: "Check" };
 
 /**
  * All, To do and Done as one menu, for the notes panel's tab row (Red, round 2), where the Notes tab already counts to-dos.
- * To check, with its count, while any note waits for the user's check (or while it is the filter in use). Design package,
- * task N (Red, 4 Dec 2026, the mockup's filter icon): drawn as an icon, the menu itself still the browser's own list over
- * it; the filter in use is its tooltip, and a dot on the icon while it isn't All. Proxies, where there are proxies, is in
- * the same menu as a view of the panel.
+ * Check, with its count, while any note waits for the user's check (or while it is the filter in use). Design package,
+ * task N (Red, 4 Dec 2026, the mockup's filter icon): drawn as an icon; the filter in use is its tooltip, and a dot on the
+ * icon while it isn't All. Red, 8 Dec 2026: the desk's own menu, not the browser's, so it opens inside the window (the
+ * browser's list was drawn by the system and could run off the screen's edge), and To send / To check read To do / Check.
  */
-export function NoteFilterMenu({ filter, onChange, check = 0, proxies }: {
+export function NoteFilterMenu({ filter, onChange, check = 0 }: {
   filter: Filter;
   onChange(f: Filter): void;
   check?: number;
-  proxies?: { open: boolean; onOpen(): void };
 }) {
-  const value = proxies?.open ? "proxies" : filter;
-  const tip = proxies?.open ? "Showing Proxies" : `Filter: ${FILTER_WORDS[filter]}`;
+  const shown = FILTERS.filter((f) => f !== "check" || check > 0 || filter === "check");
+  const menu = useMenu(shown.length, (text) => {
+    const i = shown.findIndex((f) => FILTER_WORDS[f].toLowerCase().startsWith(text));
+    return i < 0 ? null : i;
+  });
   return (
-    <span class={`nfilter${filter !== "all" && !proxies?.open ? " on" : ""}`} data-tip={tip}>
-      <Icon name="filter" />
-      <select class="sel" aria-label="Filter notes" value={value} onChange={(e) => {
-        const v = (e.target as HTMLSelectElement).value;
-        if (v === "proxies") proxies?.onOpen();
-        else if (isFilter(v)) onChange(v);
-        (e.target as HTMLSelectElement).blur();
-      }}>
-        <option value="all">All</option>
-        <option value="todo">To send</option>
-        <option value="done">Done</option>
-        {(check > 0 || filter === "check") && <option value="check">{check > 0 ? `To check (${check})` : "To check"}</option>}
-        {proxies && (
-          <optgroup label="View">
-            <option value="proxies">Proxies</option>
-          </optgroup>
-        )}
-      </select>
-      {filter !== "all" && !proxies?.open && <i class="nfdot" aria-hidden="true" />}
+    <span class={`mwrap nfilter${filter !== "all" ? " on" : ""}`} ref={menu.wrap}>
+      <button
+        ref={menu.button}
+        type="button"
+        class="ibtn"
+        aria-label="Filter notes"
+        data-tip={menu.open ? undefined : `Filter: ${FILTER_WORDS[filter]}`}
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        onClick={() => menu.toggle(Math.max(0, shown.indexOf(filter)))}
+      >
+        <Icon name="filter" />
+      </button>
+      {filter !== "all" && <i class="nfdot" aria-hidden="true" />}
+      {menu.open && (
+        <div class="dmenu nfmenu" role="menu" aria-label="Filter notes" onKeyDown={menu.onKeyDown}>
+          {shown.map((f, i) => (
+            <button
+              ref={menu.row(i)}
+              type="button"
+              role="menuitemradio"
+              aria-checked={filter === f}
+              class="mi"
+              tabIndex={-1}
+              onClick={() => {
+                menu.close(true);
+                onChange(f);
+              }}
+            >
+              <span class="nm">{FILTER_WORDS[f]}</span>
+              {f === "check" && check > 0 && <span class="c">{check}</span>}
+              {filter === f && <Icon name="check" />}
+            </button>
+          ))}
+        </div>
+      )}
     </span>
   );
 }
 
-/** All, To do (with its count), Done, and To check (with its count) while any note waits for the user's check. */
+/** All, To do (with its count), Done, and Check (with its count) while any note waits for the user's check. */
 export function NoteFilter({ filter, onChange, todo, check = 0 }: { filter: Filter; onChange(f: Filter): void; todo: number; check?: number }) {
   const shown = FILTERS.filter((f) => f !== "check" || check > 0 || filter === "check");
   return (
     <div class="seg" role="group" aria-label="Filter notes">
       {shown.map((f) => (
         <button aria-pressed={filter === f} onClick={() => onChange(f)}>
-          {f === "all" ? "All" : f === "todo" ? "To send" : f === "done" ? "Done" : "To check"}
+          {FILTER_WORDS[f]}
           {f === "todo" && todo > 0 && <span class="n">{todo}</span>}
           {f === "check" && check > 0 && <span class="n">{check}</span>}
         </button>

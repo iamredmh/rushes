@@ -21,7 +21,6 @@ import { Icon } from "../Icon.js";
 import type { Rule } from "../../types.js";
 import { type Filter, NoteFilterMenu, Notes, type NotesProps } from "../Notes.js";
 import { ActivityList, type ActivityListProps } from "./ActivityList.js";
-import { PicksTab, type PicksTabProps } from "./PicksTab.js";
 import { ProxiesTab, type ProxiesTabProps } from "./ProxiesTab.js";
 
 /** The panel's width: 368 px until dragged (the mockup's, design package task L; Red, 16 Nov: room for the notes), kept between these. */
@@ -52,11 +51,8 @@ export interface PanelShared {
   unfinished?: Readonly<Record<string, string>>;
   /** §28: the Send to AI row, from the agent's status; null before the first answer and from a server without Send to AI. */
   agent: AgentPanel | null;
-  /** §36.7: the Proxies view: whether it is on show (over Notes and Activity), and what it shows. Design package, task N:
-   *  no longer a tab; it is opened from the filter menu, as a view of the panel. */
+  /** §36.7: the Proxies tab, after Activity: whether it is the tab on show (over Notes and Activity), and what it shows. */
   proxies?: { open: boolean; setOpen(open: boolean): void; view: ProxiesTabProps };
-  /** Desk views, round 3, task N: the Picks tab, after Activity, where there is a film: whether it is on show, and its rows. */
-  picks?: { open: boolean; setOpen(open: boolean): void; view: PicksTabProps };
   /** On screen: not hidden (wide), or the drawer open (narrow). */
   shown: boolean;
   /** Under 1100 px: the panel is a drawer. */
@@ -84,7 +80,7 @@ export function useNoteBox(box: RefObject<HTMLTextAreaElement>): () => void {
   const desk = useContext(PanelContext);
   return () => {
     if (box.current?.closest(".dnote")) box.current.focus();
-    else if (desk && (!desk.shown || desk.log.open || desk.proxies?.open || desk.picks?.open)) desk.revealNotes(() => box.current?.focus());
+    else if (desk && (!desk.shown || desk.log.open || desk.proxies?.open)) desk.revealNotes(() => box.current?.focus());
     else box.current?.focus();
   };
 }
@@ -188,7 +184,7 @@ export function NotesPanel(props: NotesPanelProps) {
   const desk = useContext(PanelContext);
   const notesTab = useRef<HTMLButtonElement>(null);
   const activityTab = useRef<HTMLButtonElement>(null);
-  const picksTab = useRef<HTMLButtonElement>(null);
+  const proxiesTab = useRef<HTMLButtonElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLElement>(null);
   const drag = useRef<{ right: number } | null>(null);
@@ -214,19 +210,18 @@ export function NotesPanel(props: NotesPanelProps) {
   // I3: notes that read "With your agent" but never reached it get their own way out, so they are never stranded.
   const again = send.again && send.again.count > 0 ? send.again : null;
   const proxies = desk.proxies;
-  const picks = desk.picks;
-  type Tab = "notes" | "activity" | "picks" | "proxies";
-  const tab: Tab = proxies?.open ? "proxies" : log.open ? "activity" : picks?.open ? "picks" : "notes";
+  type Tab = "notes" | "activity" | "proxies";
+  const tab: Tab = proxies?.open ? "proxies" : log.open ? "activity" : "notes";
   const todo = props.todoCount ?? props.notes.filter((n) => n.status === "todo").length;
   const choose = (to: Tab, focusList = true) => {
-    if (picks && picks.open !== (to === "picks")) picks.setOpen(to === "picks");
     if (to === "proxies") return proxies?.setOpen(true);
     if (proxies?.open) proxies.setOpen(false);
     if ((to === "activity") !== log.open) log.setOpen(to === "activity", focusList);
   };
-  // A radio-like tablist: the arrows move between the tabs. Proxies is a view the filter menu opens, not a tab (task N).
-  const order: Tab[] = ["notes", "activity", ...(picks ? ["picks" as const] : [])];
-  const refs: Record<Tab, typeof notesTab> = { notes: notesTab, activity: activityTab, picks: picksTab, proxies: notesTab };
+  // A radio-like tablist: the arrows move between the tabs. Red, 8 Dec 2026: Proxies is a tab again, after Activity (task N
+  // had put it in the filter menu, where it didn't belong), and the Picks tab is gone.
+  const order: Tab[] = ["notes", "activity", ...(proxies ? ["proxies" as const] : [])];
+  const refs: Record<Tab, typeof notesTab> = { notes: notesTab, activity: activityTab, proxies: proxiesTab };
   const onTabKey = (e: KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
@@ -330,21 +325,20 @@ export function NotesPanel(props: NotesPanelProps) {
           >
             Activity{(log.dot || log.alert) && <span class={`cdot${log.alert ? " alert" : ""}`} aria-hidden="true" />}
           </button>
-          {picks && (
+          {proxies && (
             <button
-              ref={picksTab}
+              ref={proxiesTab}
               type="button"
               role="tab"
-              id="ntab-picks"
+              id="ntab-proxies"
               class="ntab"
-              aria-selected={tab === "picks"}
-              aria-controls="npanel-picks"
-              data-tip="The takes this cut uses"
-              tabIndex={tab === "picks" ? 0 : -1}
-              onClick={() => choose("picks")}
+              aria-selected={tab === "proxies"}
+              aria-controls="npanel-proxies"
+              tabIndex={tab === "proxies" ? 0 : -1}
+              onClick={() => choose("proxies")}
               onKeyDown={onTabKey}
             >
-              Picks
+              Proxies
             </button>
           )}
         </div>
@@ -361,8 +355,8 @@ export function NotesPanel(props: NotesPanelProps) {
             All tabs
           </button>
         )}
-        {/* Design package, task N: the filter as an icon (its choice shows as a dot and in its tooltip), with Proxies in its
-            menu as a view; then the fold, as N and \\ do. */}
+        {/* Design package, task N: the filter as an icon (its choice shows as a dot and in its tooltip); then the fold, as
+            N and \\ do. */}
         <NoteFilterMenu
           filter={noteFilter}
           onChange={(f) => {
@@ -370,7 +364,6 @@ export function NotesPanel(props: NotesPanelProps) {
             if (tab !== "notes") choose("notes", false);
           }}
           check={props.notes.filter(toCheck).length}
-          proxies={proxies ? { open: tab === "proxies", onOpen: () => choose("proxies") } : undefined}
         />
         <button type="button" class="ibtn nfold" aria-label={FOLD} data-tip={FOLD} onClick={() => desk.setShown(false)}>
           <Icon name="side" />
@@ -382,13 +375,8 @@ export function NotesPanel(props: NotesPanelProps) {
         {desk.rules && <RuleOffers rules={desk.rules.list} toast={desk.rules.toast} onChanged={desk.rules.onChanged} />}
         <Notes {...props} filter={noteFilter} newSince={newSince} agent={{ status: agent?.status ?? null, onJump: activity.onJump, unfinished: desk.unfinished }} />
       </div>
-      {tab === "picks" && picks && (
-        <div class="ntabpanel" role="tabpanel" id="npanel-picks" aria-labelledby="ntab-picks">
-          <PicksTab {...picks.view} />
-        </div>
-      )}
       {tab === "proxies" && proxies && (
-        <div class="ntabpanel" role="tabpanel" id="npanel-proxies" aria-label="Proxies">
+        <div class="ntabpanel" role="tabpanel" id="npanel-proxies" aria-labelledby="ntab-proxies">
           <ProxiesTab {...proxies.view} />
         </div>
       )}

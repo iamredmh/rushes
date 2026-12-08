@@ -246,8 +246,6 @@ export function App() {
   };
   // §36.7: the notes panel's Proxies tab is the one on show.
   const [proxiesTab, setProxiesTab] = useState(false);
-  // Desk views, round 3, task N: the notes panel's Picks tab is on show.
-  const [picksTab, setPicksTab] = useState(false);
   // §21.5: each film's chosen format, in memory only; a fresh load shows the primary.
   const [formatChoice, setFormatChoice] = useState<Record<string, string>>({});
   // R2: the primary's shape as the player measured it, for a cut stored with no size.
@@ -913,7 +911,6 @@ export function App() {
     show(sendTo as Stage);
     notesOpenAfter(sendTo !== stage);
     setProxiesTab(false);
-    setPicksTab(false);
     changeLog.setOpen(false);
     setReveal(true);
   };
@@ -1007,16 +1004,6 @@ export function App() {
         onChanged: () => void refresh(),
       },
     },
-    // Task N: what this film's cut uses, each sound's take in use, from the picks already loaded (sounds, above).
-    picks: video ? {
-      open: picksTab,
-      setOpen: setPicksTab,
-      view: {
-        film: video.id,
-        rows: (["voice", "music", "sfx"] as const).map((sound) => ({ sound, take: sounds[sound].inUse, count: takeCount(sounds[sound]).all })),
-        onOpen: (to) => jump(to),
-      },
-    } : undefined,
     shown: notesOpen,
     narrow: panel.narrow,
     setShown: setNotesOpen,
@@ -1028,9 +1015,8 @@ export function App() {
       afterReveal.current = then;
       setNotesOpen(true);
       if (proxiesTab) setProxiesTab(false);
-      if (picksTab) setPicksTab(false);
       if (changeLog.open) changeLog.setOpen(false, false);
-      else if (notesOpen && !proxiesTab && !picksTab) {
+      else if (notesOpen && !proxiesTab) {
         afterReveal.current = null;
         then();
       }

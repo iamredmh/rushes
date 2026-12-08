@@ -613,7 +613,7 @@ for (const width of [1440, 1280, 1100]) {
     // At 1100 px and wider the panel is the right-hand column, not a drawer.
     await expect(notesPanel(page)).toBeVisible();
     const row = await barRow(page);
-    // Notes, Activity and Picks (round 3, task N), on one line; Proxies is a view in the filter menu (design package, task N).
+    // Notes, Activity and Proxies (Red, 8 Dec 2026: Proxies a tab again, Picks gone), on one line.
     expect(row).toHaveLength(3);
     const mids = row.map((c) => c.mid);
     expect(Math.max(...mids) - Math.min(...mids), JSON.stringify(row)).toBeLessThanOrEqual(2);

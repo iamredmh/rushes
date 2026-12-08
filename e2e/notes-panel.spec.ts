@@ -1,8 +1,8 @@
 // Desk views, round 3, task N (Red, 4 Dec 2026): the notes panel. The list in headed groups, each card naming who wrote it
-// and its mark, Fixed in <v> or Kept · <v> on the right; the Picks tab; the slim tab left on the window's edge when the
+// and its mark, Fixed in <v> or Kept · <v> on the right; the slim tab left on the window's edge when the
 // panel is folded; and Undo at the foot of the tool strip (and Cmd/Ctrl+Z) for the last change you made to notes.
 import type { Locator, Page } from "@playwright/test";
-import { expect, filmButton, notesPanel, reviewTab, test, toolStrip, videoReady } from "./fixture.js";
+import { expect, filmButton, notesPanel, reviewTab, test, toolStrip, videoReady, filterNotes } from "./fixture.js";
 
 const card = (page: Page, id: string): Locator => page.locator(`.npanel .note[data-note="${id}"]`);
 const groups = (page: Page): Locator => page.locator(".npanel .ngrp");
@@ -10,7 +10,7 @@ const undo = (page: Page): Locator => toolStrip(page).locator(".undotool");
 const noteState = async (rushes: { api(m: string, p: string): Promise<any> }, id: string): Promise<string> =>
   (await rushes.api("GET", "/api/notes")).notes.find((n: { id: string }) => n.id === id).state;
 
-test("the notes are grouped To send, With your agent, To check and Done; each card names who wrote it and its mark", async ({ page, rushes }) => {
+test("the notes are grouped To do, With your agent, Check and Done; each card names who wrote it and its mark", async ({ page, rushes }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await rushes.addCut();
   const add = async (body: Record<string, unknown>) => (await rushes.api("POST", "/api/notes", { stage: "picture", video: "hero", version: "v1", scope: "point", ...body })).note.id as string;
@@ -24,10 +24,10 @@ test("the notes are grouped To send, With your agent, To check and Done; each ca
   await page.goto(rushes.url);
   await videoReady(page);
 
-  await expect(groups(page)).toHaveText(["To send · 1", "To check · 1", "Done · 2"]);
-  // Each card under its heading, To check before Done.
+  await expect(groups(page)).toHaveText(["To do · 1", "Check · 1", "Done · 2"]);
+  // Each card under its heading, Check before Done.
   const order = await page.locator(".npanel .list > .ngrp, .npanel .list > .note").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.note ?? e.textContent));
-  expect(order).toEqual(["To send · 1", plain, "To check · 1", boxed, "Done · 2", kept, done]);
+  expect(order).toEqual(["To do · 1", plain, "Check · 1", boxed, "Done · 2", kept, done]);
 
   // Who, the time and the mark, numbered as the picture numbers them; Fixed in v1, or Kept · v1 once kept.
   await expect(card(page, plain).locator(".nav")).toHaveText("Y");
@@ -40,10 +40,10 @@ test("the notes are grouped To send, With your agent, To check and Done; each ca
   await expect(card(page, done).locator(".nchip")).toHaveCount(0);
 
   // The filter works inside the groups; an empty group doesn't show.
-  await page.getByRole("combobox", { name: "Filter notes" }).selectOption("done");
-  await expect(groups(page)).toHaveText(["To check · 1", "Done · 2"]);
-  await page.getByRole("combobox", { name: "Filter notes" }).selectOption("todo");
-  await expect(groups(page)).toHaveText(["To send · 1"]);
+  await filterNotes(page, "Done");
+  await expect(groups(page)).toHaveText(["Check · 1", "Done · 2"]);
+  await filterNotes(page, "To do");
+  await expect(groups(page)).toHaveText(["To do · 1"]);
 });
 
 test("a sent note, waiting on the agent, gets its own heading", async ({ page, rushes }) => {
@@ -54,41 +54,6 @@ test("a sent note, waiting on the agent, gets its own heading", async ({ page, r
   await videoReady(page);
   await page.getByRole("button", { name: /^Send/ }).first().click();
   await expect(groups(page)).toHaveText(["With your agent · 1"]);
-});
-
-test("Picks lists the take each sound uses, and Open in Voice goes to it", async ({ page, rushes }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await rushes.addCut();
-  const a = await rushes.addVariant("voice", "Voice A", { seconds: 2, freq: 220, video: "hero" });
-  await rushes.addVariant("voice", "Voice B", { seconds: 2, freq: 330, video: "hero" });
-  await rushes.addVariant("music", "Warm pad", { seconds: 2, freq: 110, video: "hero" });
-  await rushes.api("PUT", "/api/picks", { video: "hero", lanes: { [a.lane.id]: a.variant.id } });
-  await page.goto(rushes.url);
-  await videoReady(page);
-
-  const tab = notesPanel(page).getByRole("tab", { name: "Picks" });
-  await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
-  const rows = notesPanel(page).locator(".pkrow");
-  await expect(rows.locator(".pkname")).toHaveText(["Voice A", /Warm pad|Nothing in use/]);
-  await expect(rows.first().locator(".pkmeta")).toContainText("Voice");
-  // The arrows move between the tabs, as on the others.
-  await tab.press("ArrowLeft");
-  await expect(notesPanel(page).getByRole("tab", { name: /^Activity/ })).toHaveAttribute("aria-selected", "true");
-  await notesPanel(page).getByRole("tab", { name: "Picks" }).click();
-
-  await rows.first().getByRole("button", { name: "Open in Voice: Voice A" }).click();
-  await expect(reviewTab(page, "Voice")).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(`.take[data-take="${a.lane.id}/${a.variant.id}"] .knm`)).toBeFocused();
-
-  // N (the Note tool) still reaches the note box from Picks.
-  await reviewTab(page, "Timeline").click();
-  await videoReady(page);
-  await notesPanel(page).getByRole("tab", { name: "Picks" }).click();
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("m");
-  await expect(notesPanel(page).getByRole("textbox", { name: "New note" })).toBeFocused();
-  await expect(notesPanel(page).getByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
 });
 
 test("folded, the notes leave a tab on the window's edge with the count, in every view; clicking it opens them", async ({ page, rushes }) => {
@@ -133,7 +98,7 @@ test("Undo takes back marking a note done or reopening it, on the button or Cmd/
   await expect(undo(page)).toHaveAttribute("data-tip", /^Undo marking done: Title lands a beat late\. · (⌘|Ctrl\+)Z$/);
   await undo(page).click();
   await expect.poll(() => noteState(rushes, id)).toBe("todo");
-  await expect(groups(page)).toHaveText(["To send · 1"]);
+  await expect(groups(page)).toHaveText(["To do · 1"]);
   await expect(undo(page)).toHaveAttribute("aria-disabled", "true");
 
   // Reopening, and the keys.

@@ -631,13 +631,18 @@ export async function turnProxiesOn(page: Page): Promise<void> {
   await expect(b).toHaveAttribute("aria-pressed", "true");
 }
 
-/** §36.7: opens the notes panel's Proxies view and returns its panel. Design package, task N: Proxies is a view in the
- *  panel's filter menu now, not a tab. */
+/** §36.7: opens the notes panel's Proxies tab and returns its panel (Red, 8 Dec 2026: a tab again, after Activity). */
 export async function openProxiesTab(page: Page): Promise<Locator> {
-  await page.getByRole("combobox", { name: "Filter notes" }).selectOption("proxies");
+  await page.getByRole("tablist", { name: "Notes panel" }).getByRole("tab", { name: "Proxies" }).click();
   const panel = page.getByRole("tabpanel", { name: "Proxies" });
   await expect(panel).toBeVisible();
   return panel;
+}
+
+/** Chooses a filter in the notes panel's filter menu (All, To do, Done or Check), the way a person would. */
+export async function filterNotes(page: Page, name: "All" | "To do" | "Done" | "Check"): Promise<void> {
+  await page.locator(".npanel").getByRole("button", { name: "Filter notes" }).click();
+  await page.getByRole("menu", { name: "Filter notes" }).getByRole("menuitemradio", { name: new RegExp(`^${name}`) }).click();
 }
 
 /** Picks a version from the version list, the way a person would, and waits until it's on screen. */
