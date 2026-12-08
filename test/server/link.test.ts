@@ -130,7 +130,8 @@ describe("the login service", () => {
   });
 });
 
-describe("Other computers over HTTP, with a stand-in helper", () => {
+// The stand-in helper is a Node script run by its #! line, which Windows can't do; the real helper has its own Go tests.
+describe.skipIf(process.platform === "win32")("Other computers over HTTP, with a stand-in helper", () => {
   const saved = { bin: process.env.RUSHES_LINK_BIN };
   beforeEach(async () => {
     process.env.RUSHES_LINK_BIN = FAKE;

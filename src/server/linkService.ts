@@ -6,7 +6,7 @@
 import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, posix, win32 } from "node:path";
 import { promisify } from "node:util";
 
 export const SERVICE_LABEL = "com.rushes.link";
@@ -34,7 +34,7 @@ export function serviceSpec(o: { platform: NodeJS.Platform; bin: string; args: s
   const keep = ["XDG_CONFIG_HOME", "XDG_CACHE_HOME"].filter((k) => env[k]);
   if (o.platform === "darwin") {
     const uid = o.uid ?? userInfo().uid;
-    const path = join(home, "Library", "LaunchAgents", `${SERVICE_LABEL}.plist`);
+    const path = posix.join(home, "Library", "LaunchAgents", `${SERVICE_LABEL}.plist`);
     const args = [o.bin, ...o.args].map((a) => `    <string>${xml(a)}</string>`).join("\n");
     const envs = keep.length ? `  <key>EnvironmentVariables</key>\n  <dict>\n${keep.map((k) => `    <key>${k}</key><string>${xml(env[k]!)}</string>`).join("\n")}\n  </dict>\n` : "";
     const text = `<?xml version="1.0" encoding="UTF-8"?>
@@ -63,7 +63,7 @@ ${envs}  <key>RunAtLoad</key><true/>
     };
   }
   if (o.platform === "linux") {
-    const path = join(env.XDG_CONFIG_HOME || join(home, ".config"), "systemd", "user", "rushes-link.service");
+    const path = posix.join(env.XDG_CONFIG_HOME || posix.join(home, ".config"), "systemd", "user", "rushes-link.service");
     const text = `[Unit]
 Description=Rushes link helper (Other computers)
 
@@ -85,8 +85,8 @@ WantedBy=default.target
     };
   }
   if (o.platform === "win32") {
-    const appData = env.APPDATA || join(home, "AppData", "Roaming");
-    const path = join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "rushes-link.cmd");
+    const appData = env.APPDATA || win32.join(home, "AppData", "Roaming");
+    const path = win32.join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "rushes-link.cmd");
     const sets = keep.map((k) => `@set ${cmdWord(`${k}=${env[k]}`)}`).join("\r\n");
     const text = `${sets}${sets ? "\r\n" : ""}@start "" /b ${[o.bin, ...o.args].map(cmdWord).join(" ")} >> ${cmdWord(o.log)} 2>&1\r\n`;
     return { path, text, start: [], stop: [] };
