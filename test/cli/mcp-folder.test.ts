@@ -5,6 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { afterEach, expect, it } from "vitest";
 import { tmpProject } from "../helpers/tmp.js";
+import { stdioEnv } from "../helpers/stdioEnv.js";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => { while (cleanup.length) await cleanup.pop()!(); });
@@ -18,6 +19,7 @@ it("rushes mcp <folder> serves that folder, not the working directory", async ()
     command: resolve("node_modules/.bin/tsx"),
     args: [resolve("src/cli/index.ts"), "mcp", root],
     cwd: elsewhere,
+    env: stdioEnv(),
     stderr: "ignore",
   });
   const client = new Client({ name: "test", version: "0" });
