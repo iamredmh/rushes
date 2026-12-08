@@ -328,8 +328,6 @@
 .npanel .panel.side { flex: 1; height: auto; min-height: 0; border-radius: 0; background: transparent; }
 .npanel .ph { padding: 8px 10px 4px; justify-content: flex-end; }
 .npanel .seg button { font-size: var(--t-ui); }
-.ntabs .nfilter .sel { height: 28px; padding: 0 28px 0 10px; border-radius: 6px; color: var(--text-2); font-size: var(--t-ui); }
-.ntabs .nfilter .sel:hover { color: var(--text); }
 /* §35.3: the sound tabs' "All tabs" switch, a small pill beside the filter. */
 .ntabs-all { height: 24px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--text-3); font: 500 var(--t-small)/1 var(--sans); white-space: nowrap; cursor: pointer; }
 .ntabs-all:hover { color: var(--text); }
@@ -996,9 +994,8 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .dltog.open .ic { transform: none; }
 
 /* ---- Desk views, round 3, task N (Red, 4 Dec 2026): the notes panel. The list in headed groups (To do, With your agent,
-   To check, Done), each note a card: who wrote it in a circle and by name, its time, its mark ("Box 1", as numbered on the
-   picture) and, on the right, Fixed in <v> or Kept · <v>. A fix to check is tinted amber. The Picks tab lists the takes
-   the cut uses; folded, the panel leaves a slim tab on the window's right edge; Undo sits at the foot of the tool strip. ---- */
+   Check, Done), each note a card: who wrote it in a circle and by name, its time, its mark ("Box 1", as numbered on the
+   picture) and, on the right, Fixed in <v> or Kept · <v>. A fix to check is tinted amber. Folded, the panel leaves a slim tab on the window's right edge; Undo sits at the foot of the tool strip. ---- */
 /* ---- Design package, task N (Red, 4 Dec 2026: "match the mockup as closely as possible"): the notes panel's inside, in
    every view, at the mockup's values (docs/plans/design-package/tokens.md §1, §2, §5). In Theatre, T owns the panel's
    glass box and this everything inside it. The --n-* tokens are the mockup's translucent whites (the glass's, Task A's
@@ -1075,7 +1072,7 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .note .nbadge.nchip { flex: none; margin: 0 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--done-soft); color: var(--done-ink); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
 .nnew { flex: none; margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--n-chip); color: var(--text); font: 600 var(--t-chip)/1.35 var(--sans); white-space: nowrap; }
 
-/* The tab row: Notes (its count in bold), Activity and Picks as pills; the filter and the fold as 32 px icons at the right. */
+/* The tab row: Notes (its count in bold), Activity and Proxies as pills; the filter and the fold as 32 px icons at the right. */
 .npanel > .ntabs { height: auto; gap: 6px; padding: 12px 12px 10px 14px; border-bottom: 0; border-radius: 0; }
 .npanel .ntablist { gap: 6px; }
 .npanel .ntab { height: auto; gap: 4px; padding: 5px 10px; border-radius: var(--r-8); color: var(--n-t60); font: 500 var(--t-ui)/var(--lh) var(--sans); }
@@ -1083,16 +1080,18 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .npanel .ntab[aria-selected="true"] { background: var(--n-tab-on); color: var(--text); font-weight: 500; }
 .npanel .ntab .n { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; font: 700 var(--t-ui)/var(--lh) var(--sans); text-align: left; }
 .npanel .ntab:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
-.npanel .ntabs .ibtn, .npanel .ntabs .nfilter { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-8); background: transparent; color: var(--n-t70); cursor: pointer; }
-.npanel .ntabs .ibtn:hover, .npanel .ntabs .nfilter:hover { background: var(--n-hover); color: var(--text); }
+.npanel .ntabs .ibtn { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-8); background: transparent; color: var(--n-t70); cursor: pointer; }
+.npanel .ntabs .ibtn:hover, .npanel .ntabs .ibtn[aria-expanded="true"] { background: var(--n-hover); color: var(--text); }
+.npanel .ntabs .ibtn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
 .npanel .ntabs .ibtn .ic { width: 16px; height: 16px; }
-.npanel .ntabs .nfilter > .ic { position: static; width: 16px; height: 16px; transform: none; pointer-events: none; }
-/* The browser's own menu, over the icon and as large: the icon is what shows, the list is what opens. */
-.npanel .ntabs .nfilter > .sel { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; color: transparent; font-size: var(--t-ui); opacity: 0; cursor: pointer; appearance: none; }
-.npanel .ntabs .nfilter > .sel option, .npanel .ntabs .nfilter > .sel optgroup { color: var(--k-text); background: var(--k-raised); }
-.npanel .ntabs .nfilter:has(> .sel:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+/* The filter: the desk's own menu under the icon (Red, 8 Dec 2026), its right edge on the icon's so it opens leftwards,
+   into the panel, never past the window's edge. */
+.npanel .ntabs .nfilter { flex: none; }
+.npanel .ntabs .nfilter .nfmenu { left: auto; right: 0; min-width: 168px; }
+.npanel .ntabs .nfilter .nfmenu .mi .ic { width: 14px; height: 14px; margin-left: auto; color: var(--accent); }
+.npanel .ntabs .nfilter .nfmenu .mi .c + .ic { margin-left: 0; }
 .npanel .ntabs .nfilter .nfdot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); pointer-events: none; }
-.npanel .ntabs .nfilter.on { color: var(--text); }
+.npanel .ntabs .nfilter.on > .ibtn { color: var(--text); }
 .npanel .ntabs-all { height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--n-t60); font: 500 var(--t-small)/1 var(--sans); }
 .npanel .ntabs-all.on { background: var(--n-tab-on); color: var(--text); }
 
@@ -1204,20 +1203,6 @@ span.knm, span.knm:hover { cursor: default; background: none; }
 .npanel > .nfoot > .sendbtn:hover { background: var(--accent-hover); }
 .shell.dv-theatre .npanel > .nfoot > .sendbtn { padding: 10px 16px; border-radius: var(--r-12); }
 .npanel > .nfoot .sendagain .sendbtn { justify-content: center; height: 32px; border-radius: var(--r-8); }
-/* The Picks tab: a row per sound with a take in use. */
-.pklist { display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; }
-.pkempty { padding: 14px 12px; color: var(--text-3); font-size: var(--t-ui); }
-.pkrow { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--tint); }
-.pkic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--hover); color: var(--text-2); }
-.pkic .ic { width: 16px; height: 16px; }
-.pkrow.voice .pkic { color: var(--vo); }
-.pkrow.music .pkic { color: var(--music); }
-.pkrow.sfx .pkic { color: var(--sfx); }
-.pkinfo { flex: 1 1 auto; min-width: 0; }
-.pkname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
-.pkrow:not(.inuse) .pkname { color: var(--text-3); font-weight: 500; }
-.pkmeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--t-small); }
-.pkopen { flex: none; }
 /* Folded: the edge tab, the word turned on its side and the to-do count under it. */
 .nedge { position: fixed; z-index: 30; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 30px; min-height: 112px; padding: 12px 0; border: 1px solid var(--line-2); border-right: 0; border-radius: 10px 0 0 10px; background: var(--raised); color: var(--text-2); font: 600 var(--t-small)/1 var(--sans); cursor: pointer; box-shadow: -8px 0 24px -12px var(--shadow); }
 .nedge:hover { color: var(--text); background: var(--hover); }

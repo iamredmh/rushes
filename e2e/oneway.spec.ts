@@ -2,7 +2,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { activity, expect, notesPanel, openActivity, panelTab, test, videoReady } from "./fixture.js";
+import { activity, expect, notesPanel, openActivity, panelTab, test, videoReady, filterNotes } from "./fixture.js";
 
 const card = (page: Page, id: string) => notesPanel(page).locator(`.note[data-note="${id}"]`);
 const videoAt = (page: Page) => page.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime);
@@ -43,12 +43,12 @@ test("a Voice note shows on the Timeline with its tab label, a take not in use s
 
   // The To do filter covers them all.
   await card(page, notInUse.id).locator(".chk").click();
-  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "To send" });
+  await filterNotes(page, "To do");
   await expect(card(page, notInUse.id)).toHaveCount(0);
   await expect(card(page, inUse.id)).toBeVisible();
-  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "Done" });
+  await filterNotes(page, "Done");
   await expect(card(page, notInUse.id)).toBeVisible();
-  await notesPanel(page).getByRole("combobox", { name: "Filter notes" }).selectOption({ label: "All" });
+  await filterNotes(page, "All");
 
   // On Voice, the list is the tab's own until All tabs is switched on; then the picture's note shows, labelled.
   await page.keyboard.press("Shift+Digit3");

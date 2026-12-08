@@ -5,7 +5,10 @@ import { cutButton, expect, type Rushes, test, videoReady } from "./fixture.js";
 
 const card = (page: Page, id: string): Locator => page.locator(`.npanel .note[data-note="${id}"]`);
 const label = (page: Page): Locator => page.locator(".monitor .cmplabel");
-const filter = (page: Page): Locator => page.getByRole("combobox", { name: "Filter notes" });
+const filterMenu = async (page: Page): Promise<Locator> => {
+  await page.locator(".npanel").getByRole("button", { name: "Filter notes" }).click();
+  return page.getByRole("menu", { name: "Filter notes" });
+};
 const main = (page: Page): Locator => page.locator(".monitor .frame video:not(.cmpvid)");
 const timeOf = (v: Locator): Promise<number> => v.evaluate((el: HTMLVideoElement) => el.currentTime);
 
@@ -89,15 +92,17 @@ test("Keep: a fixed note is to check, under its own filter, until it is kept; K 
   await videoReady(page);
   const ca = card(page, a);
   await expect(ca.getByRole("group", { name: "Check the fix" })).toBeVisible();
-  // To check, with its count, only while there is something to check.
-  await expect(filter(page).locator("option[value=check]")).toHaveText("To check (2)");
-  await filter(page).selectOption("check");
+  // Check, with its count, only while there is something to check.
+  const menu = await filterMenu(page);
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["All", "To do", "Done", "Check2"]);
+  await menu.getByRole("menuitemradio", { name: /^Check/ }).click();
   await expect(page.locator(".npanel .note")).toHaveCount(2);
 
   await ca.getByRole("button", { name: "Keep" }).click();
   await expect.poll(async () => (await rushes.api("GET", "/api/notes")).notes.find((n: { id: string }) => n.id === a).checked).toBe(true);
   await expect(page.locator(".npanel .note")).toHaveCount(1);
-  await expect(filter(page).locator("option[value=check]")).toHaveText("To check (1)");
+  await expect((await filterMenu(page)).getByRole("menuitemradio", { name: /^Check/ })).toHaveText("Check1");
+  await page.keyboard.press("Escape");
 
   // K on the selected note.
   const cb = card(page, b);
@@ -107,8 +112,9 @@ test("Keep: a fixed note is to check, under its own filter, until it is kept; K 
   await expect(page.locator(".npanel .none")).toHaveText("Nothing to check.");
 
   // Kept: a quiet mark on the card, no buttons, still done.
-  await filter(page).selectOption("all");
-  await expect(filter(page).locator("option[value=check]")).toHaveCount(0);
+  await (await filterMenu(page)).getByRole("menuitemradio", { name: "All" }).click();
+  await expect((await filterMenu(page)).getByRole("menuitemradio", { name: /^Check/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   // Desk views, round 3 (Red, 4 Dec 2026): the card's chip says so, with the cut the fix is in.
   await expect(ca.locator(".nchip")).toHaveText("Kept · v2");
   await expect(ca.getByRole("group", { name: "Check the fix" })).toHaveCount(0);
@@ -146,6 +152,6 @@ test("Send back: the one line, Esc cancels, and the note lands in To do with the
   await expect(c).not.toHaveClass(/\bdone\b/);
   await expect(c.locator(".nline.user .ntext")).toHaveText("Still cut off at the end");
   await expect(c.getByRole("group", { name: "Check the fix" })).toHaveCount(0);
-  await filter(page).selectOption("todo");
+  await (await filterMenu(page)).getByRole("menuitemradio", { name: "To do" }).click();
   await expect(page.locator(`.npanel .note[data-note="${id}"]`)).toBeVisible();
 });

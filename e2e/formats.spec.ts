@@ -1,7 +1,7 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, hasFfmpeg, pickVersion, test, cutButton, videoReady, openWorkspace, workspaceTab, pickFilm, filmButton, cutLength, rangeChip, ruler, rulerMarkers, shotBlocks, shapeButton, turnProxiesOn, CUT_SOUND_LANE, CUT_SOUND_WAVE } from "./fixture.js";
+import { expect, hasFfmpeg, pickVersion, test, cutButton, videoReady, openWorkspace, workspaceTab, pickFilm, filmButton, cutLength, rangeChip, ruler, rulerMarkers, shotBlocks, shapeButton, turnProxiesOn, CUT_SOUND_LANE, CUT_SOUND_WAVE, filterNotes } from "./fixture.js";
 
 test.skip(!hasFfmpeg, "formats are generated with ffmpeg and measured with ffprobe");
 
@@ -1134,13 +1134,12 @@ test("the Other formats row follows the To do and Done filter", async ({ page, r
   await page.goto(rushes.url);
   await videoReady(page);
   // Red, round 2: the filter is a menu in the notes panel's tab row.
-  const filter = page.getByRole("combobox", { name: "Filter notes" });
   await expect(page.locator(".otherrow")).toContainText("Other formats (2)");
-  await filter.selectOption({ label: "To send" });
+  await filterNotes(page, "To do");
   await expect(page.locator(".otherrow")).toContainText("Other formats (1)");
   await page.locator(".otherrow").click();
   await expect(page.locator(".otherfmts .note .nx")).toHaveText(["Still to do."]);
-  await filter.selectOption({ label: "Done" });
+  await filterNotes(page, "Done");
   await expect(page.locator(".otherrow")).toContainText("Other formats (1)");
   await expect(page.locator(".otherfmts .note .nx")).toHaveText(["Already done."]);
   await rushes.api("PATCH", `/api/notes/${note.id}`, { status: "todo" });

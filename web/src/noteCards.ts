@@ -1,5 +1,5 @@
 // Desk views, round 3, task N (Red, 4 Dec 2026): what the notes panel's cards and headings say. The list is grouped by where
-// each note stands (To do, With your agent, To check, Done: the desk's own note states, noteState.ts, and the fix check),
+// each note stands (To do, With your agent, Check, Done: the desk's own note states, noteState.ts, and the fix check),
 // and each card names who wrote it and the mark it carries, numbered as the picture numbers it (markNumbers).
 import { markNumbers, NOTE_STATE_LABEL, noteState, toCheck } from "./desk.js";
 import type { Note } from "./types.js";
@@ -9,10 +9,11 @@ export const NOTE_GROUPS = ["todo", "sent", "check", "done"] as const;
 export type NoteGroup = (typeof NOTE_GROUPS)[number];
 
 export const NOTE_GROUP_LABEL: Readonly<Record<NoteGroup, string>> = {
-  // Agreed 4 Dec 2026 (design package, "Already agreed"): the notes are grouped To send, To check and Done.
-  todo: "To send",
+  // Agreed 4 Dec 2026 (design package, "Already agreed"): the notes are grouped by where they stand. Red, 8 Dec 2026: To do
+  // (the list being worked through) and Check, as the filter names them.
+  todo: "To do",
   sent: NOTE_STATE_LABEL.sent,
-  check: "To check",
+  check: "Check",
   done: NOTE_STATE_LABEL.done,
 };
 
