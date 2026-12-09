@@ -1437,7 +1437,7 @@ kbd { font: 500 var(--t-small) var(--mono); background: var(--bg); border-radius
 .brand .bhd { justify-content: flex-start; }
 .brand .bname { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); }
 .brand .bhd h2 { color: var(--text-3); font-weight: 500; }
-.brand .bmenu { left: auto; right: 0; min-width: 260px; }
+.brand .brmenu { left: auto; right: 0; min-width: 260px; }
 .bstagerow { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
 .bstagewrap { display: grid; gap: 8px; min-width: 0; }
 .bstage { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-lg, 10px); overflow: hidden; background: var(--ground-dark); border: 1px solid var(--line); }
@@ -1458,7 +1458,7 @@ kbd { font: 500 var(--t-small) var(--mono); background: var(--bg); border-radius
 .bkv { display: grid; grid-template-columns: 70px 1fr; gap: 6px 10px; margin: 0; font-size: 13px; }
 .bkv dt { color: var(--text-3); }
 .bkv dd { margin: 0; color: var(--text); font-variant-numeric: tabular-nums; }
-.bnum { width: 64px; height: 26px; padding: 0 6px; border-radius: var(--r-6, 6px); border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
+.brnum { width: 64px; height: 26px; padding: 0 6px; border-radius: var(--r-6, 6px); border: 1px solid var(--line-2); background: var(--bg); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
 .btiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .bwide { grid-column: 1 / -1; }
 .bsw { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }

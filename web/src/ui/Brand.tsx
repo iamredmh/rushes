@@ -227,7 +227,7 @@ function LineList({ lines, ordered, label, onSave }: { lines: string[]; ordered?
 function Seconds({ value, label, onSave }: { value: number; label: string; onSave(v: number): void }) {
   return (
     <input
-      class="bnum"
+      class="brnum"
       type="number"
       min={0.1}
       max={30}
@@ -308,7 +308,7 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
         Change
       </button>
       {menu.open && (
-        <div class="dmenu bmenu" role="menu" aria-label="Brand packs" onKeyDown={menu.onKeyDown}>
+        <div class="dmenu brmenu" role="menu" aria-label="Brand packs" onKeyDown={menu.onKeyDown}>
           <div class="hd">Brand packs on this computer</div>
           {options.map((p, i) => (
             <button key={p.slug} ref={menu.row(i)} type="button" role="menuitem" tabIndex={-1} class="mi" aria-current={p.slug === slug ? "true" : undefined} onClick={() => { menu.close(true); void use(p.slug, p.styles[0]?.slug ?? null); }}>
@@ -476,7 +476,7 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
         {style?.captions && (
           <section class="bpanel">
             <h4>Captions</h4>
-            <div class="bcap"><span style={{ fontFamily: style.captions.font, color: style.captions.colour, background: style.captions.box ?? "transparent" }}>The rota took an afternoon to build.</span></div>
+            <div class="bcap"><span style={{ fontFamily: captionFont(pack, typeFaces, style.captions.font), color: style.captions.colour, background: style.captions.box ?? "transparent" }}>The rota took an afternoon to build.</span></div>
             <p class="sub">{style.captions.font} · {style.captions.size} px · {style.captions.wordsPerLine} words a line · {style.captions.position}</p>
           </section>
         )}
@@ -491,7 +491,7 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
                   </button>
                   <span class="nm">{s.name}{s.when ? <small>{s.when}</small> : null}</span>
                   <input
-                    class="bnum"
+                    class="brnum"
                     type="number"
                     min={-60}
                     max={12}
@@ -550,6 +550,16 @@ export function BrandPage({ brand, videos, film, toast, onChanged }: { brand: Br
       <audio ref={audio} onEnded={() => setPlayingSound(null)} />
     </div>
   );
+}
+
+/**
+ * The caption sample's font: the face the pack carries for that family when there is one (it loads under its own name,
+ * so the family's name alone would fall back to the browser's default serif), else the family, then the system sans.
+ */
+export function captionFont(pack: Pick<BrandPack, "type">, faces: (string | null)[], family: string): string {
+  const i = pack.type.findIndex((t) => t.family.trim().toLowerCase() === family.trim().toLowerCase());
+  const face = i >= 0 ? faces[i] : null;
+  return [face && `"${face}"`, `"${family}"`, "system-ui", "sans-serif"].filter(Boolean).join(", ");
 }
 
 /** Loads the pack's font files so each family is set in itself; the name each loaded under, by type row. */

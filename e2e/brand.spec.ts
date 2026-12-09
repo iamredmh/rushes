@@ -1,7 +1,8 @@
 // §46.5: Assets › Brand. A fixture pack in the test's own config folder; the agent sets the project's brand, the desk
 // says so with Change, and the page shows the style working: the lower third in a sandboxed frame over the cut, swatches,
 // and rules edited in place.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { expect, test, videoReady, workspaceTab } from "./fixture.js";
 
@@ -61,6 +62,57 @@ test("the agent sets the brand; Change opens Assets › Brand with the style pla
   await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Announcement card" }).click();
   await expect(page.locator(".bnone")).toContainText("no lower third or end card");
   await expect.poll(async () => (await rushes.api("GET", "/api/brand")).style).toBe("announcement");
+});
+
+test("the Brand page's own fields and menu keep their shape beside the Booth's styles, and captions are set in the pack's font (0.27.1)", async ({ page, rushes }) => {
+  const dir = await writeFixturePack(rushes.root);
+  // A pack with a caption font it carries, a held lower third and end card, and a sound with a level.
+  await copyFile(fileURLToPath(new URL("../node_modules/@fontsource/geist/files/geist-latin-400-normal.woff2", import.meta.url)), join(dir, "files", "Caption.woff2"));
+  await writeFile(join(dir, "files", "end-card.html"), "<p>Lumen</p>");
+  await writeFile(join(dir, "files", "chime.wav"), Buffer.alloc(64));
+  const pack = JSON.parse(await readFile(join(dir, "pack.json"), "utf8"));
+  pack.type = [{ role: "Captions", family: "Caption Sans", file: "files/Caption.woff2" }];
+  Object.assign(pack.styles[0], {
+    lowerThird: { file: "files/lower-third.html", inSec: 0.2, holdSec: 3, outSec: 0.2 },
+    endCard: { file: "files/end-card.html", holdSec: 2.5 },
+    captions: { font: "Caption Sans", size: 42, colour: "#FFFFFF", box: null },
+    sounds: [{ name: "Chime", file: "files/chime.wav", db: -10 }],
+  });
+  await writeFile(join(dir, "pack.json"), JSON.stringify(pack));
+  await rushes.addCut();
+  await rushes.api("PUT", "/api/brand", { pack: "lumen", style: "demo-video" });
+  await page.goto(rushes.url);
+  await videoReady(page);
+  await workspaceTab(page, "Assets").click();
+  await page.locator(".afolder-btn.abrand").click();
+
+  // Each number field shows its value at full width, inside its own row (the Booth's .bnum once made them 26 px,
+  // pushed off to the left).
+  for (const [name, value] of [["Lower third holds, seconds", "3"], ["End card holds, seconds", "2.5"]] as const) {
+    const field = page.getByRole("spinbutton", { name });
+    await expect(field).toHaveValue(value);
+    const box = (await field.boundingBox())!;
+    const row = (await field.locator("xpath=..").boundingBox())!;
+    expect(box.width).toBeGreaterThan(50);
+    expect(box.x).toBeGreaterThanOrEqual(row.x);
+  }
+  const level = page.getByRole("spinbutton", { name: "Chime level, dB" });
+  await expect(level).toHaveValue("-10");
+  expect((await level.boundingBox())!.width).toBeGreaterThan(50);
+
+  // Change opens its menu below the button, not above it (the Booth's .bmenu opens upwards).
+  const change = page.getByRole("button", { name: "Change", exact: true });
+  await change.click();
+  const menu = page.getByRole("menu", { name: "Brand packs" });
+  await expect(menu).toBeVisible();
+  expect((await menu.boundingBox())!.y).toBeGreaterThan((await change.boundingBox())!.y);
+  await page.keyboard.press("Escape");
+
+  // The caption sample is set in the face the pack carries, not a fallback.
+  const sample = page.locator(".bcap span");
+  await expect.poll(() => sample.evaluate((el) => getComputedStyle(el).fontFamily.split(",")[0].replace(/"/g, "").trim())).toMatch(/^rushes-brand-lumen-/);
+  const face = await sample.evaluate((el) => getComputedStyle(el).fontFamily.split(",")[0].replace(/"/g, "").trim());
+  expect(await page.evaluate((f) => [...document.fonts].some((x) => x.family.replace(/"/g, "") === f && x.status === "loaded"), face)).toBe(true);
 });
 
 test("with no brand, the packs on this computer are offered as cards", async ({ page, rushes }) => {
