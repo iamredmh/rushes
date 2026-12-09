@@ -30,8 +30,8 @@ describe("package.json, §19.7", () => {
     expect(PLAYWRIGHT_VERSION).toBe(JSON.parse(readFileSync("node_modules/@playwright/test/package.json", "utf8")).version);
   });
 
-  it("is at 0.27.0", () => {
-    expect(pkg.version).toBe("0.27.0");
+  it("is at 0.27.1", () => {
+    expect(pkg.version).toBe("0.27.1");
   });
 
   it("the runtime VERSION constant (the CLI's --version and help banner) matches package.json, so they can't drift apart", () => {
