@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADAPTERS, AGENT_MODE, ASK_MODE, adapterSpec, modeFor, rushesMcp, sessionSetup } from "../../../src/server/agent/adapters.js";
+import { ADAPTERS, AGENT_MODE, ASK_MODE, CODEX_CHATGPT_MODELS, adapterSpec, chatgptFallback, chatgptRefusal, modeFor, rushesMcp, sessionSetup } from "../../../src/server/agent/adapters.js";
+import { modelIds } from "../../../src/server/agent/acp.js";
 import type { AgentInfo } from "../../../src/server/agent/detect.js";
 
 const root = "/tmp/some project";
@@ -77,5 +78,32 @@ describe("rushesMcp", () => {
     expect(spec.args[0].endsWith(join("dist", "cli", "index.js"))).toBe(true);
     // dist/cli/index.js sits under the package root, the folder holding package.json.
     expect(existsSync(join(dirname(dirname(dirname(spec.args[0]))), "package.json"))).toBe(true);
+  });
+});
+
+describe("Codex and a ChatGPT sign-in", () => {
+  it("reads the refused model from Codex's raw error, and nothing from any other failure", () => {
+    const raw = `{"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account."}}`;
+    expect(chatgptRefusal(raw)).toBe("gpt-6.3-astra");
+    expect(chatgptRefusal("The 'gpt-6.2-sol' model is not supported when using Codex with a ChatGPT account.")).toBe("gpt-6.2-sol");
+    expect(chatgptRefusal("The model is overloaded.")).toBeNull();
+    expect(chatgptRefusal("The 'x' model is not supported in this region.")).toBeNull();
+  });
+
+  it("moves only to an offered model, never the refused one", () => {
+    expect(CODEX_CHATGPT_MODELS[0]).toBe("gpt-6.1-sol");
+    expect(chatgptFallback(["gpt-6.3-astra", "gpt-6.1-sol"], "gpt-6.3-astra")).toBe("gpt-6.1-sol");
+    expect(chatgptFallback(["gpt-6.3-astra"], "gpt-6.3-astra")).toBeNull();
+    expect(chatgptFallback(["gpt-6.1-sol"], "gpt-6.1-sol")).toBeNull();
+    expect(chatgptFallback([], "gpt-6.3-astra")).toBeNull();
+  });
+
+  it("reads a setup response's models, flat or grouped, and none when there is no model option", () => {
+    const flat = { configOptions: [{ id: "mode", options: [{ value: "read-only" }] }, { id: "model", type: "select", options: [{ value: "a" }, { value: "b" }] }] };
+    expect(modelIds(flat)).toEqual(["a", "b"]);
+    const grouped = { configOptions: [{ id: "model", options: [{ group: "g1", name: "G1", options: [{ value: "a" }] }, { group: "g2", name: "G2", options: [{ value: "b" }] }] }] };
+    expect(modelIds(grouped)).toEqual(["a", "b"]);
+    expect(modelIds({})).toEqual([]);
+    expect(modelIds(null)).toEqual([]);
   });
 });

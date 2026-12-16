@@ -10,6 +10,7 @@ import { fakeModesEnv } from "../../helpers/fakeModes.js";
 import { tmpProject } from "../../helpers/tmp.js";
 import { AcpConnection, type AdapterSpec, type McpServerSpec } from "../../../src/server/agent/acp.js";
 import { AGENT_START_MS, AgentRunner, type AgentStatus, type RunnerOptions } from "../../../src/server/agent/runner.js";
+import { chatgptRefusalWords } from "../../../src/server/agent/adapters.js";
 import type { AgentInfo } from "../../../src/server/agent/detect.js";
 import { AGENT_LINES } from "../../../src/core/agentActivity.js";
 import { createBatch } from "../../../src/core/batches.js";
@@ -449,8 +450,8 @@ describe("AgentRunner", () => {
     expect((await notesOf(r.store, b.noteIds)).map(noteState)).toEqual(["done"]);
   });
 
-  it("a Codex turn that ends in an error (a model it can't use) fails the run with the adapter's words (Task 10, 1)", async () => {
-    const message = "The 'gpt-6.2-astra' model is not supported when using Codex with a ChatGPT account.";
+  it("a Codex turn that ends in an error (a service error) fails the run with the adapter's words (Task 10, 1)", async () => {
+    const message = "The model is overloaded. Try again later.";
     const codexOn: AgentInfo = { ...codex, installed: true, signedIn: true, path: "/usr/local/bin/codex" };
     const r = await rig({ turns: [[{ fail: message }]] }, { agents: [claude(), codexOn], settings: { agent: "codex" } });
     const b = await r.batch("One", "Two");
@@ -470,6 +471,80 @@ describe("AgentRunner", () => {
     const init = r.log().find((m) => m.method === "initialize");
     expect(init.params.clientCapabilities._meta).toEqual({ jetbrains: { air: { version: 1, capabilities: ["sessionFailure"] } } });
     expect(r.runner.busy()).toBe(false);
+  });
+
+  describe("Codex refusing a model for a ChatGPT sign-in", () => {
+    const codexOn: AgentInfo = { ...codex, installed: true, signedIn: true, path: "/usr/local/bin/codex" };
+    const refusal = (m: string) =>
+      `{"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The '${m}' model is not supported when using Codex with a ChatGPT account."}}`;
+    const models = { current: "gpt-6.3-astra", available: ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-sol"] };
+    const modelOf = (log: any[]) => log.filter((m) => "promptModel" in m).map((m) => m.promptModel);
+
+    it("moves the session to a model it can use and sends the same notes again, once", async () => {
+      const r = await rig({ models, turns: [[{ fail: refusal("gpt-6.3-astra") }], [{ stop: "end_turn" }]] }, { agents: [claude(), codexOn], settings: { agent: "codex" } });
+      const b = await r.batch("One");
+      await r.runner.send(b);
+      await r.phase("finished");
+      const set = r.log().filter((m) => m.method === "session/set_config_option");
+      expect(set.map((m) => m.params)).toEqual([{ sessionId: "fake-session-1", configId: "model", value: "gpt-6.1-sol" }]);
+      const sent = prompts(r.log());
+      expect(sent).toHaveLength(2);
+      expect(sent[1].params.prompt).toEqual(sent[0].params.prompt);
+      expect(modelOf(r.log())).toEqual(["gpt-6.3-astra", "gpt-6.1-sol"]);
+      const texts = r.runner.status().lines.map((l) => l.text);
+      expect(texts).toContain("Codex can't use gpt-6.3-astra with a ChatGPT sign-in, so it's on gpt-6.1-sol now and has the notes again");
+      expect(texts.some((t) => t.includes("couldn't finish"))).toBe(false);
+      expect(r.runner.status().error).toBeNull();
+    });
+
+    it("keeps the moved model for the next Send in the same session: no second refusal", async () => {
+      const r = await rig({ models, turns: [[{ fail: refusal("gpt-6.3-astra") }], [{ stop: "end_turn" }], [{ stop: "end_turn" }]] }, { agents: [claude(), codexOn], settings: { agent: "codex" } });
+      await r.runner.send(await r.batch("One"));
+      await r.phase("finished");
+      await r.runner.send(await r.batch("Two"));
+      await r.waitFor("the second Send's prompt", () => prompts(r.log()).length === 3);
+      await r.phase("finished");
+      expect(modelOf(r.log())).toEqual(["gpt-6.3-astra", "gpt-6.1-sol", "gpt-6.1-sol"]);
+      expect(r.log().filter((m) => m.method === "session/set_config_option")).toHaveLength(1);
+    });
+
+    it("fails in plain words when the session offers no model to move to", async () => {
+      const r = await rig({ models: { current: "gpt-6.3-astra", available: ["gpt-6.3-astra", "gpt-6.2-sol"] }, turns: [[{ fail: refusal("gpt-6.3-astra") }]] }, { agents: [claude(), codexOn], settings: { agent: "codex" } });
+      await r.runner.send(await r.batch("One"));
+      await r.phase("failed");
+      const words = chatgptRefusalWords("gpt-6.3-astra");
+      expect(r.runner.status().error).toBe(words);
+      expect(r.runner.status().lines.map((l) => l.text)).toContain(`Codex couldn't finish: ${words}`);
+      expect(words).toBe(`gpt-6.3-astra isn't available to Codex with a ChatGPT sign-in. Set one that is for this project: model = "gpt-6.1-sol" in .codex/config.toml`);
+      expect(prompts(r.log())).toHaveLength(1);
+      expect(r.log().some((m) => m.method === "session/set_config_option")).toBe(false);
+    });
+
+    it("fails in plain words, without a third try, when the model it moved to is refused too", async () => {
+      const r = await rig({ models, turns: [[{ fail: refusal("gpt-6.3-astra") }], [{ fail: refusal("gpt-6.1-sol") }]] }, { agents: [claude(), codexOn], settings: { agent: "codex" } });
+      const b = await r.batch("One");
+      await r.runner.send(b);
+      await r.phase("failed");
+      expect(r.runner.status().error).toBe(chatgptRefusalWords("gpt-6.1-sol"));
+      expect(prompts(r.log())).toHaveLength(2);
+      expect((await notesOf(r.store, b.noteIds)).map(noteState)).toEqual(["todo"]);
+    });
+
+    it("fails in plain words when the move itself is refused", async () => {
+      const r = await rig({ models, setModelFails: "No.", turns: [[{ fail: refusal("gpt-6.3-astra") }]] }, { agents: [claude(), codexOn], settings: { agent: "codex" } });
+      await r.runner.send(await r.batch("One"));
+      await r.phase("failed");
+      expect(r.runner.status().error).toBe(chatgptRefusalWords("gpt-6.3-astra"));
+      expect(prompts(r.log())).toHaveLength(1);
+    });
+
+    it("leaves Claude Code's failures alone, whatever their words", async () => {
+      const r = await rig({ models, turns: [[{ fail: refusal("gpt-6.3-astra") }]] });
+      await r.runner.send(await r.batch("One"));
+      await r.phase("finished");
+      expect(r.log().some((m) => m.method === "session/set_config_option")).toBe(false);
+      expect(prompts(r.log())).toHaveLength(1);
+    });
   });
 
   it("a job queued while a failed turn is being settled runs next, as after any turn (Task 10 round 2, 3)", async () => {

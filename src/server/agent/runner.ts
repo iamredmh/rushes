@@ -26,7 +26,7 @@ import type { AgentId, AgentPermissions, AgentRules, AgentSettings, AlwaysRule, 
 import type { ChangeEvent, Store } from "../../core/store.js";
 import { logBookFor } from "../logbook.js";
 import { AcpConnection, type AcpPermissionOutcome, type AcpPermissionParams, type AdapterSpec, type McpServerSpec } from "./acp.js";
-import { AUTO_FALLBACK, adapterSpec, clientMeta, modeFor, rushesMcp, sessionSetup } from "./adapters.js";
+import { AUTO_FALLBACK, adapterSpec, chatgptFallback, chatgptRefusal, chatgptRefusalWords, clientMeta, modeFor, rushesMcp, sessionSetup } from "./adapters.js";
 import { noteToolCall, withSeen, type SeenCalls } from "./seenCalls.js";
 import { isOwnRushesTool, noteMcpCall, type McpCalls } from "./ownTools.js";
 import { PermissionBroker, addRule, allowOutcome, dropRule, toRequest, type AskChoice, type PendingAsk } from "./broker.js";
@@ -191,7 +191,7 @@ export class AgentRunner {
    * Per adapter: which agent it runs, (Codex only) its MCP calls by tool call id (R16), and its session's mode as
    * last reported (round 2, item 3).
    */
-  private readonly adapters = new WeakMap<AcpConnection, { agent: AgentId; level: AgentPermissions; calls: McpCalls; seen: SeenCalls; mode: string | null; modeReported: boolean; activity: ActivityTracker }>();
+  private readonly adapters = new WeakMap<AcpConnection, { agent: AgentId; level: AgentPermissions; calls: McpCalls; seen: SeenCalls; mode: string | null; modeReported: boolean; models: string[]; activity: ActivityTracker }>();
   /** §33: the row the last batch was sent under. */
   private lastLevel: AgentPermissions | null = null;
   private readonly mcp: (root: string) => McpServerSpec;
@@ -228,6 +228,8 @@ export class AgentRunner {
 
   private conn: AcpConnection | null = null;
   private sessionId: string | null = null;
+  /** The model Codex was moved to after it refused one for a ChatGPT sign-in: later sessions start on it (adapters.ts). */
+  private chatgptModel: string | null = null;
   /** §42.1: the agent's latest report of the conversation's context, used of size (Claude reports it; Codex doesn't). */
   private usage: { used: number; size: number } | null = null;
   /** §42.1: the next prompt opens a fresh conversation that replaced an older one, so it leads with where things stand. */
@@ -550,9 +552,10 @@ export class AgentRunner {
     let sessionId: string | null = null;
     let modes: string[] = [];
     let current: string | null = null;
+    let models: string[] = [];
     if (kept && kept.agent === info.id && loadSession) {
       try {
-        ({ modes, current } = await c.loadSession(kept.id, root, mcp, setup));
+        ({ modes, current, models } = await c.loadSession(kept.id, root, mcp, setup));
         sessionId = kept.id;
       } catch (e) {
         // An agent prunes old conversations. With the adapter still up, start a new one rather than fail
@@ -566,7 +569,7 @@ export class AgentRunner {
       const opened = await c.newSession(root, mcp, setup);
       const made = opened.sessionId;
       sessionId = made;
-      ({ modes, current } = opened);
+      ({ modes, current, models } = opened);
       check();
       const startedAt = this.now().toISOString();
       const { data } = await this.store.update("agent", (f) => {
@@ -577,6 +580,18 @@ export class AgentRunner {
     check();
     await this.agentMode(c, info, sessionId, modes, current, level);
     check();
+    const adapter = this.adapters.get(c);
+    if (adapter) adapter.models = models;
+    // A model Codex was already moved to in this run: the new session starts on it, so it isn't refused again.
+    const moved = this.chatgptModel;
+    if (info.id === "codex" && moved !== null && models.includes(moved)) {
+      try {
+        await c.setConfigOption(sessionId, "model", moved);
+      } catch (e) {
+        if (c.hasExited) throw e;
+      }
+      check();
+    }
     if (c.hasExited) throw new Error("the adapter exited as it started");
     this.sessionId = sessionId;
   }
@@ -657,7 +672,7 @@ export class AgentRunner {
     // Task 10 (3): each adapter's tool calls are followed from announced to run, so a command says it ran only then.
     // Task 10 round 2 (1): every tool call's kind, input and paths, so an ask that lacks them (Codex under AIR) gets them.
     const seen: SeenCalls = new Map();
-    const adapter = { agent, level, calls, seen, mode: null as string | null, modeReported: false, activity: new ActivityTracker(this.store.root) };
+    const adapter = { agent, level, calls, seen, mode: null as string | null, modeReported: false, models: [] as string[], activity: new ActivityTracker(this.store.root) };
     this.adapters.set(conn, adapter);
     conn.on("update", (u: unknown) => {
       if (agent === "codex") noteMcpCall(calls, u);
@@ -787,7 +802,7 @@ export class AgentRunner {
     this.handover = false;
     this.track(this.countSend(sessionId));
     this.track(
-      (lead ? whereThingsStand(this.store).then((w) => `${w}\n\n${job.prompt}`, () => job.prompt) : Promise.resolve(job.prompt)).then((prompt) => conn.prompt(sessionId, prompt)).then(
+      (lead ? whereThingsStand(this.store).then((w) => `${w}\n\n${job.prompt}`, () => job.prompt) : Promise.resolve(job.prompt)).then((prompt) => this.promptTurn(conn, sessionId, prompt, gen, job)).then(
         (r) => {
           done();
           return r.failure !== null ? this.turnFailedInPlace(gen, job, r.failure) : this.turnEnded(gen, job, r.stopReason);
@@ -883,6 +898,33 @@ export class AgentRunner {
   /** M3, §35: a note the ended turn left with the agent: still sent in the turn's batch. */
   private leftOver(job: TurnJob, n: Note): boolean {
     return n.batch === job.batchId && noteState(n) === "sent";
+  }
+
+  /**
+   * One turn's prompt. When Codex refuses the session's model for a ChatGPT sign-in, the session moves to a model it can
+   * use (adapters.ts chatgptFallback) and the same prompt goes again, once: Codex refuses before it does anything. When it
+   * offers none, or refuses that one too, the turn fails in plain words instead of Codex's raw error.
+   */
+  private async promptTurn(conn: AcpConnection, sessionId: string, text: string, gen: number, job: TurnJob): Promise<{ stopReason: string; failure: string | null }> {
+    const r = await conn.prompt(sessionId, text);
+    const refused = r.failure !== null && this.adapters.get(conn)?.agent === "codex" ? chatgptRefusal(r.failure) : null;
+    if (refused === null) return r;
+    const plain = { ...r, failure: chatgptRefusalWords(refused) };
+    const next = chatgptFallback(this.adapters.get(conn)?.models ?? [], refused);
+    if (next === null || gen !== this.gen || this.turn?.job !== job) return plain;
+    try {
+      await conn.setConfigOption(sessionId, "model", next);
+    } catch (e) {
+      if (conn.hasExited) throw e;
+      return plain;
+    }
+    if (gen !== this.gen || this.turn?.job !== job) return plain;
+    this.chatgptModel = next;
+    this.said = "";
+    this.addLine(`Codex can't use ${refused} with a ChatGPT sign-in, so it's on ${next} now and has the notes again`, null);
+    const again = await conn.prompt(sessionId, text);
+    const still = again.failure !== null ? chatgptRefusal(again.failure) : null;
+    return still === null ? again : { ...again, failure: chatgptRefusalWords(still) };
   }
 
   /**

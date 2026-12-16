@@ -54,16 +54,27 @@ describe("AcpConnection", () => {
     expect(await c2.initialize()).toEqual({ loadSession: false });
   });
 
+  it("newSession and loadSession return the models offered, and setConfigOption moves the session's model", async () => {
+    const { c, log } = await start({ loadSession: true, models: { current: "a", available: ["a", "b"] }, turns: [[{ stop: "end_turn" }]] });
+    await c.initialize();
+    expect((await c.newSession("/tmp", [])).models).toEqual(["a", "b"]);
+    expect((await c.loadSession("old-1", "/tmp", [])).models).toEqual(["a", "b"]);
+    await c.setConfigOption("fake-session-1", "model", "b");
+    await c.prompt("fake-session-1", "go");
+    expect((await log()).filter((m) => "promptModel" in m).map((m) => m.promptModel)).toEqual(["b"]);
+    await expect(c.setConfigOption("fake-session-1", "model", "z")).rejects.toThrow();
+  });
+
   it("newSession and loadSession return the available mode ids and the current one", async () => {
     const { c, log } = await start({ loadSession: true, modes: ["default", "plan"], turns: [] });
     await c.initialize();
-    expect(await c.newSession("/tmp", [])).toEqual({ sessionId: "fake-session-1", modes: ["default", "plan"], current: "default" });
-    expect(await c.loadSession("old-1", "/tmp", [], { configOptions: [{ configId: "mode", value: "plan" }] })).toEqual({ modes: ["default", "plan"], current: "plan" });
+    expect(await c.newSession("/tmp", [])).toEqual({ sessionId: "fake-session-1", modes: ["default", "plan"], current: "default", models: [] });
+    expect(await c.loadSession("old-1", "/tmp", [], { configOptions: [{ configId: "mode", value: "plan" }] })).toEqual({ modes: ["default", "plan"], current: "plan", models: [] });
     await c.setMode("fake-session-1", "plan");
     expect((await log()).some((m) => m.loaded === "old-1")).toBe(true);
     const { c: c2 } = await start({ turns: [] });
     await c2.initialize();
-    expect(await c2.newSession("/tmp", [])).toEqual({ sessionId: "fake-session-1", modes: [], current: null });
+    expect(await c2.newSession("/tmp", [])).toEqual({ sessionId: "fake-session-1", modes: [], current: null, models: [] });
   });
 
   it("a prompt streams updates and ends with the stop reason", async () => {

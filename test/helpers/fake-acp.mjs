@@ -24,6 +24,10 @@
 //   ignoreModeChanges  configOptions and set_mode leave the mode as it is; set_mode then sends a
 //                current_mode_update with the mode it stayed in before it answers, as an adapter that falls back does
 //   setModeFails session/set_mode answers a JSON-RPC error with this message
+//   models       { current, available }: session/new and session/load answer a "model" select config option, as
+//                codex-acp does; session/set_config_option "model" to an available one changes it (to another, an
+//                error). Each session/prompt logs { promptModel }.
+//   setModelFails session/set_config_option answers a JSON-RPC error with this message
 //   exitOnStart  exit with that code before reading anything
 //   hangOnInitialize  never answer initialize (an adapter that stalls as it starts)
 //   ignoreSigterm  trap SIGTERM and carry on, so only SIGKILL ends the process
@@ -98,6 +102,12 @@ function openMode(sessionId, params) {
   if (!scenario.ignoreModeChanges && offered?.includes(asked)) mode = asked;
   modeOf.set(sessionId, mode);
 }
+const modelOf = new Map(); // sessionId -> current model id
+const modelsBlock = (sessionId) => {
+  if (!scenario.models) return {};
+  if (!modelOf.has(sessionId)) modelOf.set(sessionId, scenario.models.current);
+  return { configOptions: [{ id: "model", name: "Model", category: "model", type: "select", currentValue: modelOf.get(sessionId), options: scenario.models.available.map((value) => ({ value, name: value, description: null })) }] };
+};
 const modesBlock = (sessionId) =>
   offered ? { modes: { currentModeId: modeOf.get(sessionId), availableModes: offered.map((id) => ({ id, name: id })) } } : {};
 
@@ -232,7 +242,7 @@ function onMessage(msg) {
     case "session/new": {
       const sessionId = `fake-session-${++sessions}`;
       openMode(sessionId, msg.params);
-      send({ id: msg.id, result: { sessionId, ...modesBlock(sessionId) } });
+      send({ id: msg.id, result: { sessionId, ...modesBlock(sessionId), ...modelsBlock(sessionId) } });
       break;
     }
     case "session/load":
@@ -240,7 +250,7 @@ function onMessage(msg) {
       if (typeof scenario.loadFails === "string") send({ id: msg.id, error: { code: -32603, message: scenario.loadFails } });
       else {
         openMode(msg.params?.sessionId, msg.params);
-        send({ id: msg.id, result: { ...modesBlock(msg.params?.sessionId) } });
+        send({ id: msg.id, result: { ...modesBlock(msg.params?.sessionId), ...modelsBlock(msg.params?.sessionId) } });
       }
       break;
     case "session/set_mode": {
@@ -255,8 +265,19 @@ function onMessage(msg) {
       }
       break;
     }
+    case "session/set_config_option": {
+      const { sessionId, configId, value } = msg.params ?? {};
+      if (typeof scenario.setModelFails === "string") send({ id: msg.id, error: { code: -32603, message: scenario.setModelFails } });
+      else if (configId !== "model" || !scenario.models?.available.includes(value)) send({ id: msg.id, error: { code: -32602, message: `Unknown value ${value} for ${configId}` } });
+      else {
+        modelOf.set(sessionId, value);
+        send({ id: msg.id, result: modelsBlock(sessionId) });
+      }
+      break;
+    }
     case "session/prompt": {
       log({ promptMode: modeOf.get(msg.params?.sessionId) ?? null });
+      if (scenario.models) log({ promptModel: modelOf.get(msg.params?.sessionId) ?? null });
       const turn = { id: msg.id, sessionId: msg.params?.sessionId, index: promptCount++, cancelled: false, wake: null };
       openTurn = turn;
       void runTurn(turn);

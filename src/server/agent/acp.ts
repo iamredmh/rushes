@@ -30,6 +30,19 @@ function modeIds(result: any): string[] {
   return Array.isArray(list) ? list.map((m: any) => String(m.id)) : [];
 }
 
+/**
+ * The models a setup response offers: the values of its "model" config option (codex-acp 2.7.0 answers session/new and
+ * session/load with one, a select). Options may come flat or in groups (ACP session config options), so both are read.
+ */
+export function modelIds(result: any): string[] {
+  const opt = Array.isArray(result?.configOptions) ? result.configOptions.find((o: any) => o?.id === "model") : undefined;
+  const list: any[] = Array.isArray(opt?.options) ? opt.options : [];
+  return list
+    .flatMap((o) => (Array.isArray(o?.options) ? o.options : [o]))
+    .map((o) => o?.value)
+    .filter((v): v is string => typeof v === "string");
+}
+
 /** The session's current mode as the setup response reports it, or null. */
 function currentMode(result: any): string | null {
   const id = result?.modes?.currentModeId;
@@ -105,14 +118,19 @@ export class AcpConnection extends EventEmitter {
   }
 
   /** `extra` is merged into the request's params (an adapter's own setup fields, such as Claude's configOptions). */
-  async newSession(cwd: string, mcp: McpServerSpec[], extra: Record<string, unknown> = {}): Promise<{ sessionId: string; modes: string[]; current: string | null }> {
+  async newSession(cwd: string, mcp: McpServerSpec[], extra: Record<string, unknown> = {}): Promise<{ sessionId: string; modes: string[]; current: string | null; models: string[] }> {
     const r = await this.rpc.request<any>("session/new", { cwd, mcpServers: mcp, ...extra });
-    return { sessionId: String(r.sessionId), modes: modeIds(r), current: currentMode(r) };
+    return { sessionId: String(r.sessionId), modes: modeIds(r), current: currentMode(r), models: modelIds(r) };
   }
 
-  async loadSession(id: string, cwd: string, mcp: McpServerSpec[], extra: Record<string, unknown> = {}): Promise<{ modes: string[]; current: string | null }> {
+  async loadSession(id: string, cwd: string, mcp: McpServerSpec[], extra: Record<string, unknown> = {}): Promise<{ modes: string[]; current: string | null; models: string[] }> {
     const r = await this.rpc.request<any>("session/load", { sessionId: id, cwd, mcpServers: mcp, ...extra });
-    return { modes: modeIds(r), current: currentMode(r) };
+    return { modes: modeIds(r), current: currentMode(r), models: modelIds(r) };
+  }
+
+  /** session/set_config_option: one of the session's config options (codex-acp: "model", among others) to `value`. */
+  async setConfigOption(sessionId: string, configId: string, value: string): Promise<void> {
+    await this.rpc.request("session/set_config_option", { sessionId, configId, value });
   }
 
   async setMode(sessionId: string, modeId: string): Promise<void> {

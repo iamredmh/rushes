@@ -99,6 +99,33 @@ export function clientMeta(agent: AgentId): Record<string, unknown> | undefined 
 }
 
 /**
+ * Codex signed in with a ChatGPT account refuses its newest models when a client like Rushes drives it (codex-acp 2.7.0,
+ * codex-cli 0.163.0: gpt-6.2-astra and gpt-6.2-sol on 18 Nov 2026, gpt-6.3-astra on 15 Dec 2026). The Codex app moves
+ * ~/.codex/config.toml to its newest model, so a first Send from a new user often fails on it. Rushes keeps the user's own
+ * model and only when Codex refuses it for that reason moves the session to the first of these that it offers, then
+ * sends the turn again, once. The refusal comes before Codex does anything, so nothing runs twice.
+ * gpt-6.1-sol is the one seen working with a ChatGPT account (18 Nov and 16 Dec 2026, the Mac mini).
+ */
+export const CODEX_CHATGPT_MODELS: readonly string[] = ["gpt-6.1-sol"];
+
+const CHATGPT_REFUSAL = /'([^']+)' model is not supported when using Codex with a ChatGPT account/i;
+
+/** The model Codex refused for a ChatGPT sign-in, from a failed turn's words, or null for any other failure. */
+export function chatgptRefusal(failure: string): string | null {
+  return CHATGPT_REFUSAL.exec(failure)?.[1] ?? null;
+}
+
+/** The model to move a refused Codex session to: the first of CODEX_CHATGPT_MODELS the session offers, never `refused`. */
+export function chatgptFallback(offered: readonly string[], refused: string): string | null {
+  return CODEX_CHATGPT_MODELS.find((m) => m !== refused && offered.includes(m)) ?? null;
+}
+
+/** What a refusal Rushes can't get past says, in place of Codex's raw error. */
+export function chatgptRefusalWords(model: string): string {
+  return `${model} isn't available to Codex with a ChatGPT sign-in. Set one that is for this project: model = "${CODEX_CHATGPT_MODELS[0]}" in .codex/config.toml`;
+}
+
+/**
  * The model and effort a Claude session starts on: Sonnet at medium effort. Notes are mostly small edits to existing
  * work, so the cheaper model is the default. "sonnet" is the adapter's family alias (resolveModelPreference,
  * dist/session-model.js), the newest Sonnet the account offers. The adapter skips an entry it refuses (an unknown
