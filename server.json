@@ -9,12 +9,12 @@
     "source": "github",
     "id": "1402105550"
   },
-  "version": "0.27.1",
+  "version": "0.27.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "rushes",
-      "version": "0.27.1",
+      "version": "0.27.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
